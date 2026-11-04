@@ -6,7 +6,7 @@ namespace WinFrame.Tests
     /// <summary>uxtheme 系统菜单深色：smoke（P/Invoke 签名运行不炸；1809+ 恒成功）。</summary>
     public class UxThemeWindowTests
     {
-        private sealed class TestWindow : WindowBase
+        private sealed class TestWindow : SystemWindow
         {
         }
 

@@ -4,7 +4,7 @@ using System.Windows.Controls;
 namespace WinFrame.Demo
 {
     /// <summary>模态对话框：ShowDialog 持有期间 owner 被 WS_DISABLED，演示禁用遮罩。</summary>
-    internal class DialogWindow : WindowBase
+    internal class DialogWindow : SystemWindow
     {
         public DialogWindow()
         {

@@ -1,4 +1,4 @@
-<wf:WindowBase x:Class="WinFrame.Demo.MainWindow"
+<wf:SystemWindow x:Class="WinFrame.Demo.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wf="clr-namespace:WinFrame;assembly=WinFrame"
@@ -40,6 +40,8 @@
             <Button x:Name="ProgrammaticMaximizeButton" Content="程序化最大化（不触发事件）" Padding="12,4" Margin="0,4" />
             <TextBlock x:Name="StateEventText" Margin="0,4,0,0" Foreground="Gray" TextAlignment="Center"
                        Text="StateChanging: —" />
+            <!-- SystemWindow 演示：原生 chrome 窗口，深色跟随主窗勾选 -->
+            <Button x:Name="OpenSystemWindowButton" Content="打开 SystemWindow（原生 chrome）" Padding="12,4" Margin="0,4" />
             <!-- DwmUseDarkMode 演示：切换后标题栏/边框换深色、系统菜单换深色（右键标题栏验证），
                  Win11 上 DWM 阴影随之变深变大（Win10 无此变化）；
                  Win10 设完不自动重绘（21H2 实测），补偿开关供老系统对比，Win11 已自动重绘 -->
@@ -121,4 +123,4 @@
             </Border.Style>
         </Border>
     </Grid>
-</wf:WindowBase>
+</wf:SystemWindow>

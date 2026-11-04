@@ -7,7 +7,7 @@ namespace WinFrame.Tests
     /// <summary>DWM 窗口圆角：DwmCorner 默认值、启动应用、运行时切换（读回 attr 33 验证，Win11）。</summary>
     public class DwmCornerTests
     {
-        private sealed class TestWindow : WindowBase
+        private sealed class TestWindow : SystemWindow
         {
         }
 

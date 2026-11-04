@@ -8,7 +8,7 @@ namespace WinFrame.Tests
     /// <summary>背景材质：默认值、运行时切换读回（Win11 22H2+）、IsBackdropActive。</summary>
     public class DwmBackdropTests
     {
-        private sealed class TestWindow : WindowBase
+        private sealed class TestWindow : SystemWindow
         {
         }
 

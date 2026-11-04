@@ -7,7 +7,7 @@ namespace WinFrame.Tests
     /// <summary>DwmColor 三态语义、字符串转换、DWM 三色属性读回（Win11）。</summary>
     public class DwmColorTests
     {
-        private sealed class TestWindow : WindowBase
+        private sealed class TestWindow : SystemWindow
         {
         }
 

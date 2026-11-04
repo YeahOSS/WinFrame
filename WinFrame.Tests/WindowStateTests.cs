@@ -9,7 +9,7 @@ namespace WinFrame.Tests
     /// <summary>窗口状态只读 DP：WM_ENABLE / SIZEMOVE 循环 / 拖拽类型推定。</summary>
     public class WindowStateTests
     {
-        private sealed class TestWindow : WindowBase
+        private sealed class TestWindow : SystemWindow
         {
             // 合成的 SC_MOVE/SC_SIZE / 边框 NCLBUTTONDOWN 若落到 DefWindowProc 会进入
             // 模态拖拽循环挂死测试——认领这三类，其余命令（如 SC_MAXIMIZE）放行

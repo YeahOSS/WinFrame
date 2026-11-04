@@ -1,4 +1,4 @@
-<wf:WindowBase x:Class="WinFrame.Labs.GdiCorner.LabWindow"
+<wf:SystemWindow x:Class="WinFrame.Labs.GdiCorner.LabWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wf="clr-namespace:WinFrame;assembly=WinFrame"
@@ -27,4 +27,4 @@
             <Button Content="关闭窗口" Click="CloseWindow"/>
         </StackPanel>
     </Border>
-</wf:WindowBase>
+</wf:SystemWindow>

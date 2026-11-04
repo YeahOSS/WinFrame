@@ -6,7 +6,7 @@ namespace WinFrame.Tests
     /// <summary>WindowBase 时序契约：OnHandleReady 先于 DWM 状态采集，消息经 OnWndProc 主干。</summary>
     public class WindowBasePipelineTests
     {
-        private sealed class ProbeWindow : WindowBase
+        private sealed class ProbeWindow : SystemWindow
         {
             public bool DwmSeenDuringHandleReady;
             public bool HandleReadySawHwnd;

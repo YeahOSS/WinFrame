@@ -12,6 +12,11 @@ namespace WinFrame
     /// </summary>
     public abstract partial class WindowBase : Window
     {
+        // 关闭外部继承：基座只由库内窗口类型扩展；消费者选 SystemWindow/ChromeWindow
+        private protected WindowBase()
+        {
+        }
+
         private nint _hwnd;
         private bool _isDwmEnabled;
 

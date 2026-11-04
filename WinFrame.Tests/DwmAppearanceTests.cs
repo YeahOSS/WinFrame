@@ -7,7 +7,7 @@ namespace WinFrame.Tests
     /// <summary>DWM 深色标题栏：DwmUseDarkMode 默认值、启动应用、运行时切换（读回 DWM 属性验证）。</summary>
     public class DwmAppearanceTests
     {
-        private sealed class TestWindow : WindowBase
+        private sealed class TestWindow : SystemWindow
         {
         }
 

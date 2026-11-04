@@ -22,9 +22,17 @@ flowchart LR
 
 ## WndProc 管线
 
-基座主干当前不消费消息，一律转交子类 `OnWndProc(msg, wParam, lParam, ref handled)`；
-`handled = true` 时返回值即消息结果。基座按需消费的消息（尺寸移动循环、擦除等）
-随对应特性提交逐条加入。
+基座消费六条消息，其余转交子类 `OnWndProc(msg, wParam, lParam, ref handled)`；
+`handled = true` 时返回值即消息结果。
+
+| 消息 | 基座行为 |
+| --- | --- |
+| `WM_ENTERSIZEMOVE` | `SizeMoveState` → Moving/Resizing（类型由 WM_SYSCOMMAND 的 SC_MOVE/SC_SIZE 或 WM_NCLBUTTONDOWN 的 HT 码预记） |
+| `WM_EXITSIZEMOVE` | `SizeMoveState` → None |
+| `WM_ENABLE` | `IsWin32Enabled` 翻转（模态对话框持有/释放） |
+| `WM_SYSCOMMAND` | SC_MOVE/SC_SIZE 预记移动/调整类型；SC_MAXIMIZE/MINIMIZE/RESTORE 触发 `StateChanging`（可取消，取消即吞命令） |
+| `WM_NCLBUTTONDOWN` | HT 码补移动/调整类型（鼠标拖边框不经 WM_SYSCOMMAND） |
+| `WM_NCACTIVATE` | `KeepActiveVisuals`：wParam 固定 1 转 DefWindowProc（失活保持激活观感） |
 
 ## API 面
 

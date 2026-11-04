@@ -13,6 +13,25 @@ namespace WinFrame.Demo
                 StatusText.Text = $"Handle=0x{Handle:X}  DWM={(IsDwmEnabled ? "on" : "off")}";
             OpenDialogButton.Click += (s, e) => new DialogWindow { Owner = this }.ShowDialog();
             ProgrammaticMaximizeButton.Click += (s, e) => WindowState = WindowState.Maximized;
+            // SystemWindow 演示：原生 chrome，深色跟随主窗勾选（基座能力照常生效）
+            OpenSystemWindowButton.Click += (s, e) =>
+            {
+                var w = new SystemWindow
+                {
+                    Owner = this,
+                    Title = "SystemWindow",
+                    Width = 420,
+                    Height = 260,
+                    DwmUseDarkMode = DarkModeCheck.IsChecked == true,
+                    Content = new System.Windows.Controls.TextBlock
+                    {
+                        Text = "系统原生 chrome：标题栏/边框/caption 按钮全部系统渲染，基座能力照常生效。",
+                        Margin = new System.Windows.Thickness(16),
+                        TextWrapping = System.Windows.TextWrapping.Wrap,
+                    },
+                };
+                w.Show();
+            };
             StateChanging += (s, e) =>
             {
                 StateEventText.Text = $"StateChanging: {e.NewState}";
