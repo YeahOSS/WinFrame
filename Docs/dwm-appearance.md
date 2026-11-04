@@ -1,4 +1,8 @@
-# DWM 深色标题栏
+# DWM 外观
+
+句柄就绪时统一经 `ApplyDwmAppearance` 应用一次，属性运行时变更即时重设。
+
+## 深色标题栏
 
 `DwmUseDarkMode`（bool，默认 false）：DWM 非客户区（标题栏/边框）按沉浸式
 深色渲染。句柄就绪时应用一次，运行时切换即时生效。
@@ -41,3 +45,27 @@ Win10 设置属性后**不自动重绘标题栏**。补偿做法：`WM_NCACTIVAT
   应用与运行时切换（本机 Win11 走 20 路径，不触发补偿）。
 - Demo：勾选「深色标题栏」标题栏变深、阴影变浓变大；「Win10 NC 刷新补偿」
   开关在老系统（Win10）上对比验证。
+
+## 窗口圆角
+
+`DwmCorner`（`DwmCornerPreference`，默认 `Default`）：Win11+ 窗口圆角偏好。
+
+| 档位 | 值 | 效果 |
+| --- | --- | --- |
+| Default | 0 | 交给系统策略（按窗口类型/系统设置） |
+| DoNotRound | 1 | 强制直角 |
+| Round | 2 | 强制圆角（约 8px，随 DPI 缩放） |
+| RoundSmall | 3 | 强制小圆角（约 4px，随 DPI 缩放） |
+
+Win11 之前系统无此属性（attr 33），`DwmSetWindowAttribute` 拒绝后静默跳过，
+不报错。注意 `Default` 不等于「圆角」，也常被用来显式回退系统给无 chrome
+窗口的默认圆角。
+
+圆角档位还会改变 DWM 阴影：`RoundSmall` 与 `Round` 一样影响阴影颜色深度
+与半径（Win11 实测），Demo 下拉切换时对照窗口外缘即可见。
+
+### 验证
+
+- `DwmCornerTests`：读回 attr 33 断言启动应用与运行时切换（Win11）；非
+  Win11 上读回失败即走静默跳过分支。
+- Demo：下拉四档切换，圆角变化即时可见（Win11）。

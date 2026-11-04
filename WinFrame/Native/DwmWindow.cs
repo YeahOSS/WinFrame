@@ -42,5 +42,24 @@ namespace WinFrame.Native
             NativeMethods.SendMessage(hwnd, NativeConstants.WM_NCACTIVATE, isActive ? 0 : 1, 0);
             NativeMethods.SendMessage(hwnd, NativeConstants.WM_NCACTIVATE, isActive ? 1 : 0, 0);
         }
+
+        /// <summary>
+        /// 设置窗口圆角偏好。Win11 起有效，Win10 上静默跳过（返回 false）。
+        /// </summary>
+        internal static bool ApplyCornerPreference(nint hwnd, DwmCornerPreference preference)
+        {
+            if (!OsInfo.IsWin11OrNewer) return false;
+
+            int value;
+            switch (preference)
+            {
+                case DwmCornerPreference.DoNotRound: value = NativeConstants.DWMWCP_DONOTROUND; break;
+                case DwmCornerPreference.Round: value = NativeConstants.DWMWCP_ROUND; break;
+                case DwmCornerPreference.RoundSmall: value = NativeConstants.DWMWCP_ROUNDSMALL; break;
+                default: value = NativeConstants.DWMWCP_DEFAULT; break;
+            }
+            return NativeMethods.DwmSetWindowAttribute(
+                hwnd, NativeConstants.DWMWA_WINDOW_CORNER_PREFERENCE, ref value, sizeof(int)) >= 0;
+        }
     }
 }

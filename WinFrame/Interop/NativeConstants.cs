@@ -36,5 +36,12 @@ namespace WinFrame.Interop
         // 1809 之前无此能力
         public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
         public const int DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY = 19;
+
+        // 窗口圆角：Win11 起有效（Win10 上 DwmSetWindowAttribute 拒绝该属性）
+        public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+        public const int DWMWCP_DEFAULT = 0;
+        public const int DWMWCP_DONOTROUND = 1;
+        public const int DWMWCP_ROUND = 2;
+        public const int DWMWCP_ROUNDSMALL = 3;
     }
 }

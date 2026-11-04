@@ -16,6 +16,10 @@ namespace WinFrame.Demo
                     e.Cancel = true;
             };
             DarkModeCheck.Click += (s, e) => DwmUseDarkMode = DarkModeCheck.IsChecked == true;
+            foreach (var pref in System.Enum.GetValues(typeof(DwmCornerPreference)))
+                CornerBox.Items.Add(pref);
+            CornerBox.SelectedItem = DwmCornerPreference.Default;
+            CornerBox.SelectionChanged += (s, e) => DwmCorner = (DwmCornerPreference)CornerBox.SelectedItem;
         }
     }
 }

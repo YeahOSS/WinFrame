@@ -9,7 +9,7 @@ namespace WinFrame
     {
         public static readonly DependencyProperty DwmUseDarkModeProperty =
             DependencyProperty.Register(nameof(DwmUseDarkMode), typeof(bool), typeof(WindowBase),
-                new PropertyMetadata(false, OnDwmUseDarkModeChanged));
+                new PropertyMetadata(false, OnDwmAppearanceChanged));
 
         /// <summary>
         /// DWM 非客户区（标题栏/边框）是否按沉浸式深色渲染。
@@ -19,6 +19,19 @@ namespace WinFrame
         {
             get => (bool)GetValue(DwmUseDarkModeProperty);
             set => SetValue(DwmUseDarkModeProperty, value);
+        }
+
+        public static readonly DependencyProperty DwmCornerProperty =
+            DependencyProperty.Register(nameof(DwmCorner), typeof(DwmCornerPreference), typeof(WindowBase),
+                new PropertyMetadata(DwmCornerPreference.Default, OnDwmAppearanceChanged));
+
+        /// <summary>
+        /// DWM 窗口圆角偏好。Win11+ 有效，Win10 上静默无效。
+        /// </summary>
+        public DwmCornerPreference DwmCorner
+        {
+            get => (DwmCornerPreference)GetValue(DwmCornerProperty);
+            set => SetValue(DwmCornerProperty, value);
         }
 
         /// <summary>
@@ -34,9 +47,10 @@ namespace WinFrame
             bool needsRefresh = DwmWindow.ApplyDarkMode(_hwnd, DwmUseDarkMode);
             if (needsRefresh && HasNativeTitleBar)
                 DwmWindow.RefreshNcTitleBar(_hwnd);
+            _ = DwmWindow.ApplyCornerPreference(_hwnd, DwmCorner);
         }
 
-        private static void OnDwmUseDarkModeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        private static void OnDwmAppearanceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var w = (WindowBase)d;
             if (w._hwnd != 0)
