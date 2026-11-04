@@ -59,5 +59,13 @@ namespace WinFrame.Interop
         public const int DWMSBT_MAINWINDOW = 2;
         public const int DWMSBT_TRANSIENTWINDOW = 3;
         public const int DWMSBT_TABBEDWINDOW = 4;
+
+        // ── uxtheme PreferredAppMode（SetPreferredAppMode 参数）──
+        // 社区逆向枚举语义，未读回验证：Default/AllowDark 下
+        // ShouldAppsUseDarkMode() 读系统应用模式，ForceDark/ForceLight 强制
+        public const int AppModeDefault = 0;
+        public const int AppModeAllowDark = 1;
+        public const int AppModeForceDark = 2;
+        public const int AppModeForceLight = 3;
     }
 }

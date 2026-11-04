@@ -15,8 +15,9 @@ namespace WinFrame
                 new PropertyMetadata(false, OnDwmAppearanceChanged));
 
         /// <summary>
-        /// DWM 非客户区（标题栏/边框）是否按沉浸式深色渲染。
-        /// Win10 1809+ 支持（1809–1909 走旧属性值 19）；更早系统静默无效。
+        /// 窗口深色开关，一体驱动两件事：DWM 非客户区（标题栏/边框）沉浸式
+        /// 深色（Win10 1809+，1809–1909 走旧属性值 19）+ 系统菜单深色
+        /// （标题栏右键/Alt+Space，uxtheme 未公开配方，见文档）。更早系统静默无效。
         /// </summary>
         public bool DwmUseDarkMode
         {
@@ -143,6 +144,7 @@ namespace WinFrame
         // 固定顺序：深色 → 圆角 → 颜色 → 材质（顺序敏感性未实测，仅保持统一）
         private protected void ApplyDwmAppearance()
         {
+            ApplyMenuDarkMode();
             if (!_isDwmEnabled) return;
             bool needsRefresh = DwmWindow.ApplyDarkMode(_hwnd, DwmUseDarkMode);
             if (needsRefresh && HasNativeTitleBar)
@@ -172,6 +174,18 @@ namespace WinFrame
 
             if (DwmWindow.TryGetBackdrop(_hwnd, out int actual))
                 SetValue(IsBackdropActivePropertyKey, actual >= DWMSBT_MAINWINDOW && actual <= DWMSBT_TABBEDWINDOW);
+        }
+
+        // 系统菜单深色跟随 DwmUseDarkMode（一体开关）。只在值变化时调 uxtheme：
+        // FlushMenuThemes 全局刷新菜单主题，无谓反复调用有开销。
+        // 未设置=跟随系统默认；值一经变化即强制深/浅（ForceDark/ForceLight）
+        private bool _menuDarkApplied;
+
+        private void ApplyMenuDarkMode()
+        {
+            if (_hwnd == 0 || DwmUseDarkMode == _menuDarkApplied) return;
+            if (UxThemeWindow.ApplyMenuDarkMode(_hwnd, DwmUseDarkMode))
+                _menuDarkApplied = DwmUseDarkMode;
         }
 
         private static void OnDwmAppearanceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

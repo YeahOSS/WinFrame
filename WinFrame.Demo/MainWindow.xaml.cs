@@ -20,6 +20,16 @@ namespace WinFrame.Demo
                     e.Cancel = true;
             };
             DarkModeCheck.Click += (s, e) => DwmUseDarkMode = DarkModeCheck.IsChecked == true;
+            // 应用主题三态：浅/深直接应用；跟随系统 = 订阅感知（SystemThemeWatcher，
+            // 可拷走的示例）+ 按当前值应用，切到其他档退订
+            SystemThemeWatcher.Start();
+            ThemeLightRadio.Checked += (s, e) => { DetachFollow(); ApplyAppTheme(false); };
+            ThemeDarkRadio.Checked += (s, e) => { DetachFollow(); ApplyAppTheme(true); };
+            ThemeFollowRadio.Checked += (s, e) =>
+            {
+                SystemThemeWatcher.IsDarkChanged += OnSystemThemeChanged;
+                ApplyAppTheme(SystemThemeWatcher.IsDark);
+            };
             foreach (var pref in System.Enum.GetValues(typeof(DwmCornerPreference)))
                 CornerBox.Items.Add(pref);
             CornerBox.SelectedItem = DwmCornerPreference.Default;
@@ -93,6 +103,36 @@ namespace WinFrame.Demo
             {
                 StatusText.Text = "Labs 未构建或不存在";
             }
+        }
+
+        // 深浅两套叠层色（最小「应用内主题」示例，完整主题系统不属窗口库）
+        private static readonly Brush LightNav = MakeBrush(0xCD, 0xF3, 0xF3, 0xF3);
+        private static readonly Brush LightContent = MakeBrush(0xCD, 0xEF, 0xEF, 0xEF);
+        private static readonly Brush DarkNav = MakeBrush(0xCC, 0x2B, 0x2B, 0x2B);
+        private static readonly Brush DarkContent = MakeBrush(0xCC, 0x23, 0x23, 0x23);
+        private static readonly Brush LightText = MakeBrush(0xCC, 0xFF, 0xFF, 0xFF);
+        private static readonly Brush DarkText = MakeBrush(0xCC, 0x00, 0x00, 0x00);
+
+        private static Brush MakeBrush(byte a, byte r, byte g, byte b)
+        {
+            var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+            brush.Freeze();
+            return brush;
+        }
+
+        private void OnSystemThemeChanged(bool isDark) => ApplyAppTheme(isDark);
+
+        private void DetachFollow() => SystemThemeWatcher.IsDarkChanged -= OnSystemThemeChanged;
+
+        // 应用主题 → 窗口（DwmUseDarkMode 一体开关）+ 应用内叠层色。
+        // Border 无 Foreground 属性，文字前景用 TextElement 附加属性全树继承
+        private void ApplyAppTheme(bool dark)
+        {
+            DarkModeCheck.IsChecked = dark; // 程序设 IsChecked 不触发 Click，DwmUseDarkMode 显式设
+            DwmUseDarkMode = dark;
+            NavCard.Background = dark ? DarkNav : LightNav;
+            ContentCard.Background = dark ? DarkContent : LightContent;
+            System.Windows.Documents.TextElement.SetForeground(ContentCard, dark ? LightText : DarkText);
         }
 
         // 扩展开关应用：勾选 = 玻璃帧扩至全窗 + 背景透明（透出材质的两条件，

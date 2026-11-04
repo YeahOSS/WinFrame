@@ -6,24 +6,25 @@
         WindowStartupLocation="CenterScreen"
         Background="Transparent">
     <Grid>
-        <!-- 叠层卡片：材质从卡片边缘与留白透出（主题色适配下一期，暂固定浅色半透明） -->
+        <!-- 叠层卡片：材质从卡片边缘与留白透出；深浅两套叠层色在 code 切换
+             （「跟随系统主题」联动，见 ApplyAppTheme） -->
         <Grid Margin="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="190" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Border CornerRadius="8" Background="#CDF3F3F3" BorderBrush="#14000000"
+            <Border x:Name="NavCard" CornerRadius="8" Background="#CDF3F3F3" BorderBrush="#14000000"
                     BorderThickness="1" Margin="0,0,12,0" Padding="8">
                 <StackPanel>
                     <TextBlock Text="WinFrame" FontSize="16" FontWeight="Bold" Margin="8,8,8,4" />
-                    <TextBlock Text="窗口基座实验场" FontSize="11" Foreground="#8A000000" Margin="8,0,8,16" />
+                    <TextBlock Text="窗口基座实验场" FontSize="11" Margin="8,0,8,16" />
                     <!-- 特性清单（非导航、无交互）：右侧卡片统一呈现全部演示 -->
-                    <TextBlock Text="● 状态管线" Margin="12,10,8,10" Foreground="#B3000000" />
-                    <TextBlock Text="● DWM 外观" Margin="12,10,8,10" Foreground="#B3000000" />
-                    <TextBlock Text="● 背景材质" Margin="12,10,8,10" Foreground="#B3000000" />
+                    <TextBlock Text="● 状态管线" Margin="12,10,8,10" />
+                    <TextBlock Text="● DWM 外观" Margin="12,10,8,10" />
+                    <TextBlock Text="● 背景材质" Margin="12,10,8,10" />
                 </StackPanel>
             </Border>
-            <Border Grid.Column="1" CornerRadius="8" Background="#CDEFEFEF" BorderBrush="#14000000"
+            <Border x:Name="ContentCard" Grid.Column="1" CornerRadius="8" Background="#CDEFEFEF" BorderBrush="#14000000"
                     BorderThickness="1" Padding="20,12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel HorizontalAlignment="Center">
@@ -39,9 +40,18 @@
             <Button x:Name="ProgrammaticMaximizeButton" Content="程序化最大化（不触发事件）" Padding="12,4" Margin="0,4" />
             <TextBlock x:Name="StateEventText" Margin="0,4,0,0" Foreground="Gray" TextAlignment="Center"
                        Text="StateChanging: —" />
-            <!-- DwmUseDarkMode 演示：切换后标题栏/边框换深色，Win11 上 DWM 阴影随之变深变大（Win10 无此变化）；
+            <!-- DwmUseDarkMode 演示：切换后标题栏/边框换深色、系统菜单换深色（右键标题栏验证），
+                 Win11 上 DWM 阴影随之变深变大（Win10 无此变化）；
                  Win10 设完不自动重绘（21H2 实测），补偿开关供老系统对比，Win11 已自动重绘 -->
-            <CheckBox x:Name="DarkModeCheck" Content="深色标题栏（DwmUseDarkMode）" Margin="0,8,0,0" />
+            <CheckBox x:Name="DarkModeCheck" Content="深色窗口（DwmUseDarkMode：标题栏+系统菜单）" Margin="0,8,0,0" />
+            <!-- 应用主题三态：浅/深/跟随系统——窗口深色（一体开关）+ 叠层色联动演示；
+                 感知示例在 SystemThemeWatcher（不进库），此处是消费侧接法 -->
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <TextBlock Text="应用主题：" VerticalAlignment="Center" />
+                <RadioButton x:Name="ThemeLightRadio" Content="浅色" GroupName="AppTheme" Margin="4,0" IsChecked="True" />
+                <RadioButton x:Name="ThemeDarkRadio" Content="深色" GroupName="AppTheme" Margin="4,0" />
+                <RadioButton x:Name="ThemeFollowRadio" Content="跟随系统" GroupName="AppTheme" Margin="4,0" />
+            </StackPanel>
             <!-- DwmCorner 演示：Win11 圆角四档，Win10 上静默无效 -->
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Win11 圆角：" VerticalAlignment="Center"/>

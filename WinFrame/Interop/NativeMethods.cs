@@ -40,5 +40,26 @@ namespace WinFrame.Interop
         // RtlGetVersion 不受 manifest 兼容层影响，返回真实版本
         [DllImport("ntdll.dll", ExactSpelling = true)]
         internal static extern int RtlGetVersion(ref RTL_OSVERSIONINFOEXW lpVersionInformation);
+
+        // ── uxtheme.dll（未公开深色主题接口，按 ordinal 导入，Win10 1809 起） ──
+        // ordinal 135 在 1809 是 AllowDarkModeForApp，1903 起换成 SetPreferredAppMode（语义变了）
+
+        // 进程闸门（1903+）：mode 0=Default 1=AllowDark 2=ForceDark 3=ForceLight，返回先前值
+        [DllImport("uxtheme.dll", EntryPoint = "#135", ExactSpelling = true)]
+        internal static extern int SetPreferredAppMode(int appMode);
+
+        // 进程闸门（1809–1903，同一 ordinal 的旧语义）
+        [DllImport("uxtheme.dll", EntryPoint = "#135", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool AllowDarkModeForApp([MarshalAs(UnmanagedType.Bool)] bool allow);
+
+        // 窗口级深色开关（可运行时切换）
+        [DllImport("uxtheme.dll", EntryPoint = "#133", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool AllowDarkModeForWindow(nint hwnd, [MarshalAs(UnmanagedType.Bool)] bool allow);
+
+        // 菜单重取主题（切换后刷新，系统菜单立即换深浅）
+        [DllImport("uxtheme.dll", EntryPoint = "#136", ExactSpelling = true)]
+        internal static extern void FlushMenuThemes();
     }
 }
