@@ -1,0 +1,30 @@
+namespace WinFrame.Interop
+{
+    // Win32 常量（窗口域所需；按需增补，不做全集）
+    internal static class NativeConstants
+    {
+        // ── Window messages ──
+        public const uint WM_ENABLE = 0x000A;
+        public const uint WM_NCLBUTTONDOWN = 0x00A1;
+        public const uint WM_SYSCOMMAND = 0x0112;
+        public const uint WM_ENTERSIZEMOVE = 0x0231;
+        public const uint WM_EXITSIZEMOVE = 0x0232;
+
+        // ── NCHITTEST 码 ──
+        public const int HTCAPTION = 2;
+        public const int HTLEFT = 10;
+        public const int HTRIGHT = 11;
+        public const int HTTOP = 12;
+        public const int HTTOPLEFT = 13;
+        public const int HTTOPRIGHT = 14;
+        public const int HTBOTTOM = 15;
+        public const int HTBOTTOMLEFT = 16;
+        public const int HTBOTTOMRIGHT = 17;
+
+        // ── WM_SYSCOMMAND 命令 ──
+        // wParam 低 4 位系统内部使用，比较前先掩掉（无官方命名常量）
+        public const int SC_MASK = 0xFFF0;
+        public const int SC_MOVE = 0xF010;
+        public const int SC_SIZE = 0xF000;
+    }
+}

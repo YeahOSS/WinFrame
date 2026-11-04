@@ -2,13 +2,14 @@ using System;
 using System.Windows;
 using System.Windows.Interop;
 using WinFrame.Native;
+using static WinFrame.Interop.NativeConstants;
 
 namespace WinFrame
 {
     /// <summary>
     /// 全部窗口类型的基座：统一 WndProc 管线与初始化时序契约。
     /// </summary>
-    public abstract class WindowBase : Window
+    public abstract partial class WindowBase : Window
     {
         private nint _hwnd;
         private bool _isDwmEnabled;
@@ -42,7 +43,32 @@ namespace WinFrame
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-            => OnWndProc(msg, wParam, lParam, ref handled);
+        {
+            switch ((uint)msg)
+            {
+                case WM_ENTERSIZEMOVE:
+                    SetValue(SizeMoveStatePropertyKey, _pendingSizeMove);
+                    break;
+
+                case WM_EXITSIZEMOVE:
+                    SetValue(SizeMoveStatePropertyKey, SizeMoveState.None);
+                    break;
+
+                case WM_ENABLE:
+                    HandleEnable(wParam);
+                    break;
+
+                case WM_SYSCOMMAND:
+                    HandleSysCommandSizeMove(wParam);
+                    break;
+
+                case WM_NCLBUTTONDOWN:
+                    HandleNcLButtonDown(wParam);
+                    break;
+            }
+
+            return OnWndProc(msg, wParam, lParam, ref handled);
+        }
 
         /// <summary>子类消息钩子；handled 置 true 时返回值即消息结果。</summary>
         protected virtual IntPtr OnWndProc(int msg, IntPtr wParam, IntPtr lParam, ref bool handled)

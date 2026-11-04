@@ -7,6 +7,11 @@ namespace WinFrame.Interop
     // 只声明窗口域用到的函数，随特性按需补充。
     internal static class NativeMethods
     {
+        // ── user32.dll ──
+
+        [DllImport("user32.dll", EntryPoint = "SendMessageW", ExactSpelling = true)]
+        internal static extern nint SendMessage(nint hWnd, uint msg, nint wParam, nint lParam);
+
         // ── dwmapi.dll ──
 
         [DllImport("dwmapi.dll", ExactSpelling = true)]
