@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- 实验需 WindowChrome 剥非客户区（.NET 4 起），net30 无此类型故不参与 -->
+    <TargetFrameworks>net45;net8.0-windows</TargetFrameworks>
+    <UseWPF>true</UseWPF>
+    <!-- 输出到 Demo 的 bin（SDK 自动追加 TFM 子目录）：主 Demo 按文件名即启，免去定位协议 -->
+    <OutputPath>..\..\WinFrame.Demo\bin\$(Configuration)\</OutputPath>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\WinFrame\WinFrame.csproj" />
+  </ItemGroup>
+
+</Project>

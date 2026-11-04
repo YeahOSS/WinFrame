@@ -26,6 +26,8 @@
                 <TextBlock Text="Win11 圆角：" VerticalAlignment="Center"/>
                 <ComboBox x:Name="CornerBox" Width="200" Margin="0,8,0,0" SelectedIndex="0" />
             </StackPanel>
+            <!-- Labs 实验入口：实验 exe 与 Demo 同目录输出，按文件名启动 -->
+            <Button x:Name="OpenLabsButton" Content="Labs：GDI vs DWM 圆角比对" Padding="12,4" Margin="0,12,0,0" />
         </StackPanel>
 
         <!-- 禁用遮罩：库只给 IsWin32Enabled 状态，呈现是消费者决策。

@@ -1,0 +1,30 @@
+<wf:WindowBase x:Class="WinFrame.Labs.GdiCorner.LabWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wf="clr-namespace:WinFrame;assembly=WinFrame"
+        Title="Labs: GDI vs DWM 圆角" Width="480" Height="360"
+        WindowStartupLocation="CenterScreen">
+    <!-- 剥非客户区：rgn 圆角直接作用于带原生框架的窗口，DWM 会停用现代帧
+         绘制退回经典蓝框。WindowChrome 收缩客户区（保系统阴影/resize，
+         CaptionHeight=30 保留顶部 caption 行为）；
+         自定义模板（WindowStyle=None）是另一条路，但丢系统阴影。
+         GDI 档即改写此处 CornerRadius（默认 0，不让档位外的状态生效） -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome x:Name="Chrome" GlassFrameThickness="0" CaptionHeight="30" CornerRadius="0" ResizeBorderThickness="6" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <!-- 客户区自绘边框：剥 NC 后窗口边缘的视觉载体，圆角随档位联动 -->
+    <Border x:Name="ClientBorder" Background="#FFF" BorderBrush="#888" BorderThickness="1">
+        <StackPanel Margin="24">
+            <TextBlock Text="同一窗口切换两种圆角实现，对比边缘质量、阴影与 resize 行为：" TextWrapping="Wrap" Margin="0,0,0,12" />
+            <RadioButton x:Name="ModeRect" GroupName="mode" Content="矩形还原（无圆角）" IsChecked="True" Checked="OnModeChecked" Margin="0,4" />
+            <RadioButton x:Name="ModeDwmRound" GroupName="mode" Content="DWM Round（attr 33，合成器抗锯齿）" Checked="OnModeChecked" Margin="0,4" />
+            <RadioButton x:Name="ModeDwmSmall" GroupName="mode" Content="DWM RoundSmall" Checked="OnModeChecked" Margin="0,4" />
+            <RadioButton x:Name="ModeGdi8" GroupName="mode" Content="GDI 圆角 8px = WindowChrome.CornerRadius 8（非抗锯齿）" Checked="OnModeChecked" Margin="0,4" />
+            <RadioButton x:Name="ModeGdi4" GroupName="mode" Content="GDI 圆角 4px = WindowChrome.CornerRadius 4（非抗锯齿）" Checked="OnModeChecked" Margin="0,4" />
+            <TextBlock Margin="0,12,0,0" Foreground="Gray" TextWrapping="Wrap"
+                       Text="观察点：GDI 边缘硬锯齿；DWM 阴影随档位变深浅与半径；拖拽 resize 时 rgn 重建的边缘跳动。" />
+            <Button Content="关闭窗口" Click="CloseWindow"/>
+        </StackPanel>
+    </Border>
+</wf:WindowBase>
