@@ -10,5 +10,37 @@ namespace WinFrame.Native
         {
             return NativeMethods.DwmIsCompositionEnabled(out var enabled) >= 0 && enabled;
         }
+
+        /// <summary>
+        /// 设置沉浸式深色标题栏。正式属性值 20（Win10 20H1+）；Win10 1809–1909
+        /// 用旧值 19；1809 之前无此能力，直接跳过。
+        /// 返回 true = 设置后需要补 NC 刷新（<see cref="RefreshNcTitleBar"/>）：
+        /// Win10 全系设置后不自动重绘（21H2 实测仍如此），Win11 起才自动重绘；
+        /// 确切分界未严格测定，暂按 Win11（build 22000）划线。
+        /// </summary>
+        internal static bool ApplyDarkMode(nint hwnd, bool useDark)
+        {
+            uint build = OsInfo.BuildNumber;
+            if (build < 17763) return false;
+
+            int attribute = build < 19041
+                ? NativeConstants.DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY
+                : NativeConstants.DWMWA_USE_IMMERSIVE_DARK_MODE;
+            var value = useDark ? 1 : 0;
+            _ = NativeMethods.DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
+            return !OsInfo.IsWin11OrNewer;
+        }
+
+        /// <summary>
+        /// 强制标题栏重绘：WM_NCACTIVATE 按当前激活态翻转一次。
+        /// Win10 设置深色后不自动重绘，需此补偿；
+        /// 比 SetWindowPos(SWP_FRAMECHANGED) 轻（不触发整个非客户区重算）。
+        /// </summary>
+        internal static void RefreshNcTitleBar(nint hwnd)
+        {
+            bool isActive = NativeMethods.GetActiveWindow() == hwnd;
+            NativeMethods.SendMessage(hwnd, NativeConstants.WM_NCACTIVATE, isActive ? 0 : 1, 0);
+            NativeMethods.SendMessage(hwnd, NativeConstants.WM_NCACTIVATE, isActive ? 1 : 0, 0);
+        }
     }
 }

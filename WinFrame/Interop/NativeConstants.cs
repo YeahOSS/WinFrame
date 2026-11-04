@@ -5,6 +5,7 @@ namespace WinFrame.Interop
     {
         // ── Window messages ──
         public const uint WM_ENABLE = 0x000A;
+        public const uint WM_NCACTIVATE = 0x0086;
         public const uint WM_NCLBUTTONDOWN = 0x00A1;
         public const uint WM_SYSCOMMAND = 0x0112;
         public const uint WM_ENTERSIZEMOVE = 0x0231;
@@ -29,5 +30,11 @@ namespace WinFrame.Interop
         public const int SC_MINIMIZE = 0xF020;
         public const int SC_MAXIMIZE = 0xF030;
         public const int SC_RESTORE = 0xF120;
+
+        // ── DWMWINDOWATTRIBUTE ──
+        // 沉浸式深色标题栏：正式值 20（Win10 20H1+/Win11）；19 是 Win10 1809–1909 的旧值；
+        // 1809 之前无此能力
+        public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+        public const int DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY = 19;
     }
 }

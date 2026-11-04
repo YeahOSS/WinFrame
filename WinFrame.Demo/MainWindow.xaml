@@ -18,6 +18,9 @@
             <Button x:Name="ProgrammaticMaximizeButton" Content="程序化最大化（不触发事件）" Padding="12,4" Margin="0,4" />
             <TextBlock x:Name="StateEventText" Margin="0,4,0,0" Foreground="Gray" TextAlignment="Center"
                        Text="StateChanging: —" />
+            <!-- DwmUseDarkMode 演示：切换后标题栏/边框换深色，Win11 上 DWM 阴影随之变深变大（Win10 无此变化）；
+                 Win10 设完不自动重绘（21H2 实测），补偿开关供老系统对比，Win11 已自动重绘 -->
+            <CheckBox x:Name="DarkModeCheck" Content="深色标题栏（DwmUseDarkMode）" Margin="0,8,0,0" />
         </StackPanel>
 
         <!-- 禁用遮罩：库只给 IsWin32Enabled 状态，呈现是消费者决策。

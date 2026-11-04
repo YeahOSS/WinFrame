@@ -15,6 +15,7 @@ namespace WinFrame.Demo
                 if (BlockMaximizeCheck.IsChecked == true && e.NewState == System.Windows.WindowState.Maximized)
                     e.Cancel = true;
             };
+            DarkModeCheck.Click += (s, e) => DwmUseDarkMode = DarkModeCheck.IsChecked == true;
         }
     }
 }

@@ -35,6 +35,7 @@ namespace WinFrame
             // 窗口刚创建时 DWM 框架状态未就绪，先采集会让子类拿到半成品状态做分支
             OnHandleReady();
             _isDwmEnabled = DwmWindow.IsCompositionEnabled();
+            ApplyDwmAppearance();
         }
 
         /// <summary>HWND 就绪通知：子类在此做样式/DWM 初始化。</summary>
