@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="WinFrame\WinFrame.csproj" />
+  <Project Path="WinFrame.Demo\WinFrame.Demo.csproj" />
+  <Project Path="WinFrame.Tests\WinFrame.Tests.csproj" />
+</Solution>

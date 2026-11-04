@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- 运行期验证载体，与库同矩阵：net30 覆盖老框架（3.0–4.8），net6/net8 覆盖新运行时 -->
+    <TargetFrameworks>net30;net6.0-windows;net8.0-windows</TargetFrameworks>
+    <UseWPF>true</UseWPF>
+    <!-- 清单声明 PerMonitorV2：多屏/混 DPI 下坐标与缩放行为正确的前提 -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WinFrame\WinFrame.csproj" />
+  </ItemGroup>
+
+</Project>
