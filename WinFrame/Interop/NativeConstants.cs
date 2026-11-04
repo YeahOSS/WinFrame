@@ -51,5 +51,13 @@ namespace WinFrame.Interop
         public const int DWMWA_TEXT_COLOR = 36;
         public const int DWMWA_COLOR_DEFAULT = unchecked((int)0xFFFFFFFF);
         public const int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
+
+        // 背景材质：Win11 22H2（build 22621）起有效，更早系统拒绝该属性
+        public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
+        public const int DWMSBT_AUTO = 0;
+        public const int DWMSBT_NONE = 1;
+        public const int DWMSBT_MAINWINDOW = 2;
+        public const int DWMSBT_TRANSIENTWINDOW = 3;
+        public const int DWMSBT_TABBEDWINDOW = 4;
     }
 }

@@ -15,4 +15,14 @@ namespace WinFrame.Interop
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
         public string szCSDVersion;
     }
+
+    // DwmExtendFrameIntoClientArea 的边距：四字段全 -1 = 玻璃帧扩展至全窗，全 0 = 无扩展
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MARGINS
+    {
+        public int cxLeftWidth;
+        public int cxRightWidth;
+        public int cyTopHeight;
+        public int cyBottomHeight;
+    }
 }

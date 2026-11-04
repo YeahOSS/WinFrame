@@ -3,9 +3,30 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wf="clr-namespace:WinFrame;assembly=WinFrame"
         Title="WinFrame Demo" Width="900" Height="600"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        Background="Transparent">
     <Grid>
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+        <!-- 叠层卡片：材质从卡片边缘与留白透出（主题色适配下一期，暂固定浅色半透明） -->
+        <Grid Margin="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="190" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border CornerRadius="8" Background="#CDF3F3F3" BorderBrush="#14000000"
+                    BorderThickness="1" Margin="0,0,12,0" Padding="8">
+                <StackPanel>
+                    <TextBlock Text="WinFrame" FontSize="16" FontWeight="Bold" Margin="8,8,8,4" />
+                    <TextBlock Text="窗口基座实验场" FontSize="11" Foreground="#8A000000" Margin="8,0,8,16" />
+                    <!-- 特性清单（非导航、无交互）：右侧卡片统一呈现全部演示 -->
+                    <TextBlock Text="● 状态管线" Margin="12,10,8,10" Foreground="#B3000000" />
+                    <TextBlock Text="● DWM 外观" Margin="12,10,8,10" Foreground="#B3000000" />
+                    <TextBlock Text="● 背景材质" Margin="12,10,8,10" Foreground="#B3000000" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="1" CornerRadius="8" Background="#CDEFEFEF" BorderBrush="#14000000"
+                    BorderThickness="1" Padding="20,12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel HorizontalAlignment="Center">
             <TextBlock x:Name="StatusText" Margin="0,0,0,8" />
             <!-- SizeMoveState 演示：拖动标题栏/边缘，文本实时切换 Moving/Resizing -->
             <TextBlock Margin="0,0,0,12" TextAlignment="Center"
@@ -41,7 +62,22 @@
                 <TextBlock Text="Win11 标题前景色：" VerticalAlignment="Center" />
                 <ComboBox x:Name="TextColorBox" Width="150" SelectedIndex="0" />
             </StackPanel>
-        </StackPanel>
+            <!-- 背景材质演示：Win11 22H2+；Mica 取壁纸、Acrylic 实时模糊。
+                 扩展与背景透明仅材质档有意义：Auto/None 时扩展开关禁用且不加背景透明 -->
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Text="Win11 背景材质：" VerticalAlignment="Center" />
+                <ComboBox x:Name="BackdropBox" Width="150" />
+            </StackPanel>
+            <!-- 扩展对比：勾选 = 玻璃帧扩至全窗（联动背景透明），取消 = 仅标题栏有材质；
+                 仅材质档可用 -->
+            <CheckBox x:Name="ExtendBackdropCheck" Content="材质扩展至客户区（需同时背景透明）"
+                      IsChecked="True" Margin="0,4,0,0" />
+            <!-- KeepActiveVisuals 演示：失活时材质亮暗/标题栏前景背景/阴影/边框整体保持激活观感 -->
+            <CheckBox x:Name="KeepActiveCheck" Content="失活保持激活观感（KeepActiveVisuals）" Margin="0,4,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
 
         <!-- 禁用遮罩：库只给 IsWin32Enabled 状态，呈现是消费者决策。
              淡入进（禁用瞬间窗口完整可见，突变色块刺眼）、瞬时出（多留一帧都是障碍） -->

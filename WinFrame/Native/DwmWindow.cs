@@ -73,5 +73,38 @@ namespace WinFrame.Native
             int value = color.ToRaw();
             return NativeMethods.DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int)) >= 0;
         }
+
+        /// <summary>
+        /// 设置系统背景材质。Win11 22H2（build 22621）起有效，更早静默跳过。
+        /// </summary>
+        internal static bool ApplyBackdrop(nint hwnd, DwmBackdrop backdrop)
+        {
+            if (OsInfo.BuildNumber < 22621) return false;
+
+            int value = (int)backdrop;
+            return NativeMethods.DwmSetWindowAttribute(
+                hwnd, NativeConstants.DWMWA_SYSTEMBACKDROP_TYPE, ref value, sizeof(int)) >= 0;
+        }
+
+        /// <summary>读回实际生效的背景材质值（attr 38）。</summary>
+        internal static bool TryGetBackdrop(nint hwnd, out int value)
+        {
+            value = 0;
+            if (OsInfo.BuildNumber < 22621) return false;
+            return NativeMethods.DwmGetWindowAttribute(
+                hwnd, NativeConstants.DWMWA_SYSTEMBACKDROP_TYPE, ref value, sizeof(int)) >= 0;
+        }
+
+        /// <summary>
+        /// 玻璃帧扩展开关：backdrop 材质只画在玻璃帧覆盖范围（默认仅原生
+        /// 标题栏）背后，客户区要透出材质须把帧扩至全窗（四边距全 -1）；
+        /// 还原收 0（纯色档收 0——无材质时透明像素合成出来是黑窗）。
+        /// </summary>
+        internal static bool ExtendFrameIntoClientArea(nint hwnd, bool toWholeWindow)
+        {
+            int m = toWholeWindow ? -1 : 0;
+            var margins = new MARGINS { cxLeftWidth = m, cxRightWidth = m, cyTopHeight = m, cyBottomHeight = m };
+            return NativeMethods.DwmExtendFrameIntoClientArea(hwnd, ref margins) >= 0;
+        }
     }
 }

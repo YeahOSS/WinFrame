@@ -22,6 +22,10 @@
 
 版本判定走 `RtlGetVersion`（manifest 无关），不给「认识 19 的旧系统」误发 20。
 
+> 官方文档（DWMWINDOWATTRIBUTE）对 attr 20 仅标注「Windows 11 Build 22000
+> 起」，未覆盖 Win10 历史档位；上表按实测行为划分——Win10 19041+ 走 20
+>（21H2 实测生效，需刷新补偿）。
+
 > 实测 Win10 21H2（build 19044，值 20 路径）设置后仍不自动重绘标题栏，
 > 「自动重绘」的确切起始版本未严格测定，暂按 Win11（build 22000）划线。
 
@@ -92,3 +96,68 @@ CaptionColor 为准），标题文字在深背景下须显式给 `DwmTextColor` 
   语义、转换器解析、三属性读回断言（Win11）；非 Win11 上读回失败即走
   静默跳过分支。
 - Demo：边框/标题栏/文字三组预设下拉切换，即时生效（Win11）。
+
+## 背景材质
+
+`DwmBackdropType`（`DwmBackdrop`，默认 `Auto`）：Win11 22H2（build 22621）+
+有效，更早系统静默无效（清屏色不动，白底照常）。版本出处：官方文档
+DWMWINDOWATTRIBUTE 对 DWMWA_SYSTEMBACKDROP_TYPE 标注
+「This value is supported starting with Windows 11 Build 22621」
+（同页圆角/三色为 22000）。
+
+| 档 | 材质 | 特性 |
+| --- | --- | --- |
+| Auto | 系统策略 | 通常无材质 |
+| None | 无 | 纯色底 |
+| Mica | Mica 主窗口 | 取自桌面壁纸，静态、低功耗 |
+| Acrylic | Acrylic 临时窗口 | 实时模糊背后内容，开销较高 |
+| MicaAlt | Mica Alt 标签窗口 | 壁纸变体色调 |
+
+`IsBackdropActive`（只读）：读回 attr 38 实际生效值，材质档为 true。
+
+`DwmExtendFrameToClient`（bool，默认 true）：材质档是否把玻璃帧扩至全窗。
+关掉则仅原生标题栏有材质（客户区照常不透明）。
+
+### 失活观感
+
+失活时 DWM 整体转 inactive 渲染：材质变暗淡、标题栏前景/背景变灰、
+阴影变淡变收、边框变灰。`KeepActiveVisuals`（bool，默认 false）拦
+`WM_NCACTIVATE` 按激活态（wParam=1）转发默认处理，失活时上述**全部**
+保持激活观感——不止材质。不与系统版本耦合：标题栏/阴影/边框观感
+Win10 上同样保留，材质亮暗为 Win11 能力。
+
+材质亮暗另受 `DwmUseDarkMode` 影响（深色模式渲染深材质、浅色模式渲染浅
+材质），与激活态叠加决定最终观感。
+
+### 透出的三个条件
+
+材质只画在玻璃帧覆盖范围（默认仅原生标题栏）背后——只开背景透明的客户区
+无材质、显示为黑。全窗透出缺一不可：
+
+1. **玻璃帧扩至全窗**——库管理（`DwmExtendFrameToClient`，默认 true）：
+   `DwmExtendFrameIntoClientArea` 四边距全 -1。
+2. **清屏色**（`HwndSource.CompositionTarget.BackgroundColor`）——库管理：
+   随扩展档透明，非扩展/纯色档还原白（无材质时透明像素合成出来是黑窗）；
+   消费者不要另行修改。
+3. **窗口 `Background`**——消费者决策：设 `Transparent` 才能让 WPF 层
+   不遮挡材质。不透明背景时材质实际未显示（`IsBackdropActive` 仍可能为
+   true——系统层已生效，只是被盖住）。
+
+> 将来的自绘 chrome 窗口（不走 WindowChrome）落地时须实测：剥框架路线
+> 与全窗玻璃扩展的兼容，以及 AllowsTransparency 分层窗口与 DWM 材质是否
+> 冲突（未验证，仅预期风险）。
+
+### 应用顺序
+
+`ApplyDwmAppearance` 统一入口，固定按「深色 → 圆角 → 颜色 → 材质」应用。
+材质渲染深浅跟随色彩模式（深色模式渲染深材质，实测）；设置顺序的先后
+是否影响首帧行为未实测，固定顺序只为行为可预期。
+
+### 验证
+
+- `DwmBackdropTests`：默认值（含 `DwmExtendFrameToClient`/`KeepActiveVisuals`）、
+  读回 attr 38 断言 Mica/None 切换与 `IsBackdropActive`（22H2+）；更早系统
+  读回失败即走静默跳过分支。
+- Demo：背景材质下拉切换 + 「材质扩展至客户区」勾选对比全窗/仅标题栏
+  （窗口 `Background="Transparent"` 已配），建议同时勾选深色标题栏观察
+  Mica 深/浅两种渲染；勾「失活保持激活观感」后点其他窗口对比失活观感。

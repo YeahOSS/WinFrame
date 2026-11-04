@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Interop;
+using WinFrame.Interop;
 using WinFrame.Native;
 using static WinFrame.Interop.NativeConstants;
 
@@ -70,6 +71,18 @@ namespace WinFrame
 
                 case WM_NCLBUTTONDOWN:
                     HandleNcLButtonDown(wParam);
+                    break;
+
+                case WM_NCACTIVATE:
+                    // KeepActiveVisuals：失活仍按激活态渲染 DWM 视觉——标题栏
+                    // 前景/背景色、阴影颜色与半径、边框颜色（Win10 同样生效），
+                    // Win11 上另含背景材质亮暗。wParam 固定 1 转发默认处理，
+                    // lParam 原样保留
+                    if (KeepActiveVisuals)
+                    {
+                        handled = true;
+                        return NativeMethods.DefWindowProc(_hwnd, WM_NCACTIVATE, 1, lParam);
+                    }
                     break;
             }
 

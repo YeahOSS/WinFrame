@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Media;
 
 namespace WinFrame.Demo
 {
@@ -24,7 +25,7 @@ namespace WinFrame.Demo
             CornerBox.SelectedItem = DwmCornerPreference.Default;
             CornerBox.SelectionChanged += (s, e) => DwmCorner = (DwmCornerPreference)CornerBox.SelectedItem;
             // DWM 三色预设：文字色不放 None（官方未定义该态）
-            System.Windows.Media.Color rgb(byte r, byte g, byte b) => System.Windows.Media.Color.FromRgb(r, g, b);
+            Color rgb(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
             var presets = new[]
             {
                 DwmColor.Default,
@@ -50,6 +51,22 @@ namespace WinFrame.Demo
             BorderColorBox.SelectionChanged += (s, e) => DwmBorderColor = (DwmColor)BorderColorBox.SelectedItem;
             CaptionColorBox.SelectionChanged += (s, e) => DwmCaptionColor = (DwmColor)CaptionColorBox.SelectedItem;
             TextColorBox.SelectionChanged += (s, e) => DwmTextColor = (DwmColor)TextColorBox.SelectedItem;
+            foreach (var backdrop in System.Enum.GetValues(typeof(DwmBackdrop)))
+                BackdropBox.Items.Add(backdrop);
+            // 材质档才谈扩帧与背景透明：Auto/None 下两者无意义（库侧纯色档
+            // 恒不扩展），扩展开关禁用且窗口保持不透明底色
+            BackdropBox.SelectionChanged += (s, e) =>
+            {
+                DwmBackdropType = (DwmBackdrop)BackdropBox.SelectedItem;
+                bool wantsMaterial = DwmBackdropType != DwmBackdrop.Auto
+                    && DwmBackdropType != DwmBackdrop.None;
+                ExtendBackdropCheck.IsEnabled = wantsMaterial;
+                if (wantsMaterial) ApplyExtendState();
+                else Background = SystemColors.WindowBrush;
+            };
+            BackdropBox.SelectedItem = DwmBackdrop.Auto;
+            ExtendBackdropCheck.Click += (s, e) => ApplyExtendState();
+            KeepActiveCheck.Click += (s, e) => KeepActiveVisuals = KeepActiveCheck.IsChecked == true;
             OpenLabsButton.Click += (s, e) =>
             {
                 try
@@ -74,6 +91,15 @@ namespace WinFrame.Demo
                     StatusText.Text = "Labs 未构建或不存在";
                 }
             };
+        }
+
+        // 扩展开关应用：勾选 = 玻璃帧扩至全窗 + 背景透明（透出材质的两条件，
+        // 背景属消费者决策故由 Demo 联动）；取消 = 仅标题栏材质，还原窗口底色
+        private void ApplyExtendState()
+        {
+            bool extend = ExtendBackdropCheck.IsChecked == true;
+            DwmExtendFrameToClient = extend;
+            Background = extend ? Brushes.Transparent : SystemColors.WindowBrush;
         }
     }
 }

@@ -16,6 +16,9 @@ namespace WinFrame.Interop
         [DllImport("user32.dll", ExactSpelling = true)]
         internal static extern nint GetActiveWindow();
 
+        [DllImport("user32.dll", EntryPoint = "DefWindowProcW", ExactSpelling = true)]
+        internal static extern nint DefWindowProc(nint hWnd, uint msg, nint wParam, nint lParam);
+
         // ── dwmapi.dll ──
 
         [DllImport("dwmapi.dll", ExactSpelling = true)]
@@ -27,6 +30,10 @@ namespace WinFrame.Interop
         // int 输出重载：读回 bool 类 DWM 属性（如 USE_IMMERSIVE_DARK_MODE）验证设置结果
         [DllImport("dwmapi.dll", ExactSpelling = true)]
         internal static extern int DwmGetWindowAttribute(nint hwnd, int attribute, ref int pvAttribute, int cbAttribute);
+
+        // 玻璃帧扩展：backdrop 材质只画在玻璃帧覆盖范围背后，扩至全窗（-1）才透得到客户区
+        [DllImport("dwmapi.dll", ExactSpelling = true)]
+        internal static extern int DwmExtendFrameIntoClientArea(nint hwnd, ref MARGINS pMarInset);
 
         // ── ntdll.dll ──
 

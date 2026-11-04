@@ -1,11 +1,13 @@
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 using WinFrame.Native;
 using static WinFrame.Interop.NativeConstants;
 
 namespace WinFrame
 {
-    // DWM 外观：深色标题栏。后续材质能力沿用同一应用入口——深色必须先于
-    // 材质设置，首帧合成即按目标色彩模式渲染，避免亮→暗跳变。
+    // DWM 外观：统一经 ApplyDwmAppearance 应用，固定顺序「深色 → 圆角 →
+    // 颜色 → 材质」；材质深浅跟随色彩模式（实测），顺序敏感性未实测。
     public abstract partial class WindowBase
     {
         public static readonly DependencyProperty DwmUseDarkModeProperty =
@@ -78,12 +80,67 @@ namespace WinFrame
                 new PropertyMetadata(DwmColor.Default, OnDwmAppearanceChanged));
 
         /// <summary>
+        /// 系统背景材质。Win11 22H2+ 有效，更早静默无效；
+        /// 材质透出需窗口 Background 为 Transparent（见文档），清屏色由库处理。
+        /// </summary>
+        public DwmBackdrop DwmBackdropType
+        {
+            get => (DwmBackdrop)GetValue(DwmBackdropTypeProperty);
+            set => SetValue(DwmBackdropTypeProperty, value);
+        }
+
+        public static readonly DependencyProperty DwmBackdropTypeProperty =
+            DependencyProperty.Register(nameof(DwmBackdropType), typeof(DwmBackdrop), typeof(WindowBase),
+                new PropertyMetadata(DwmBackdrop.Auto, OnDwmAppearanceChanged));
+
+        /// <summary>
+        /// 材质档是否把玻璃帧扩展至全窗（默认 true）：材质画到客户区背后。
+        /// 关掉则仅原生标题栏有材质，客户区保持常规不透明（清屏色还原白）。
+        /// 纯色档（Auto/None）恒不扩展。
+        /// </summary>
+        public bool DwmExtendFrameToClient
+        {
+            get => (bool)GetValue(DwmExtendFrameToClientProperty);
+            set => SetValue(DwmExtendFrameToClientProperty, value);
+        }
+
+        public static readonly DependencyProperty DwmExtendFrameToClientProperty =
+            DependencyProperty.Register(nameof(DwmExtendFrameToClient), typeof(bool), typeof(WindowBase),
+                new PropertyMetadata(true, OnDwmAppearanceChanged));
+
+        private static readonly DependencyPropertyKey IsBackdropActivePropertyKey =
+            DependencyProperty.RegisterReadOnly(nameof(IsBackdropActive), typeof(bool), typeof(WindowBase),
+                new PropertyMetadata(false));
+
+        public static readonly DependencyProperty IsBackdropActiveProperty = IsBackdropActivePropertyKey.DependencyProperty;
+
+        /// <summary>材质是否实际生效（读回 attr 38，值为材质档时为 true）。</summary>
+        public bool IsBackdropActive => (bool)GetValue(IsBackdropActiveProperty);
+
+        /// <summary>
+        /// 失活时是否保持 DWM 整体激活观感：标题栏前景/背景色、阴影颜色与
+        /// 半径、边框颜色保持不变（Win10 同样生效），Win11 上另含背景材质
+        /// 亮暗。默认 false（随系统失活变灰）。材质亮暗另受 DwmUseDarkMode
+        /// 影响。
+        /// </summary>
+        public bool KeepActiveVisuals
+        {
+            get => (bool)GetValue(KeepActiveVisualsProperty);
+            set => SetValue(KeepActiveVisualsProperty, value);
+        }
+
+        public static readonly DependencyProperty KeepActiveVisualsProperty =
+            DependencyProperty.Register(nameof(KeepActiveVisuals), typeof(bool), typeof(WindowBase),
+                new PropertyMetadata(false));
+
+        /// <summary>
         /// 窗口类型是否带原生标题栏。无原生 chrome 的类型（如自定义标题栏窗口）
         /// 覆写为 false：Win10 路径的标题栏刷新补偿对它无意义。
         /// </summary>
         private protected virtual bool HasNativeTitleBar => true;
 
-        // 句柄就绪后由基座调用一次，属性变更回调同路径
+        // 句柄就绪后由基座调用一次，属性变更回调同路径。
+        // 固定顺序：深色 → 圆角 → 颜色 → 材质（顺序敏感性未实测，仅保持统一）
         private protected void ApplyDwmAppearance()
         {
             if (!_isDwmEnabled) return;
@@ -94,6 +151,27 @@ namespace WinFrame
             _ = DwmWindow.ApplyColor(_hwnd, DWMWA_BORDER_COLOR, DwmBorderColor);
             _ = DwmWindow.ApplyColor(_hwnd, DWMWA_CAPTION_COLOR, DwmCaptionColor);
             _ = DwmWindow.ApplyColor(_hwnd, DWMWA_TEXT_COLOR, DwmTextColor);
+            ApplyBackdrop();
+        }
+
+        // 材质只画在玻璃帧覆盖范围（默认仅原生标题栏）背后：客户区要透出材质
+        // 须扩帧至全窗。扩帧 + 清屏色由库管理（材质档透明、非扩展/纯色档还原
+        // 白——无材质时透明像素合成出来是黑窗），WPF 层 Background 是否透明
+        // 留给消费者（见文档）。不支持材质的系统两者皆不动，白底照常。
+        private void ApplyBackdrop()
+        {
+            bool wantsMaterial = DwmBackdropType != DwmBackdrop.Auto && DwmBackdropType != DwmBackdrop.None;
+            bool extend = wantsMaterial && DwmExtendFrameToClient;
+            bool applied = DwmWindow.ApplyBackdrop(_hwnd, DwmBackdropType);
+            if (applied)
+            {
+                _ = DwmWindow.ExtendFrameIntoClientArea(_hwnd, extend);
+                var target = HwndSource.FromHwnd(_hwnd)?.CompositionTarget;
+                target?.BackgroundColor = extend ? Colors.Transparent : SystemColors.WindowColor;
+            }
+
+            if (DwmWindow.TryGetBackdrop(_hwnd, out int actual))
+                SetValue(IsBackdropActivePropertyKey, actual >= DWMSBT_MAINWINDOW && actual <= DWMSBT_TABBEDWINDOW);
         }
 
         private static void OnDwmAppearanceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
