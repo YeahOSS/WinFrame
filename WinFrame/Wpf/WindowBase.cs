@@ -60,6 +60,11 @@ namespace WinFrame
 
                 case WM_SYSCOMMAND:
                     HandleSysCommandSizeMove(wParam);
+                    if (HandleSysCommandStateChanging(wParam))
+                    {
+                        handled = true;   // 消费者取消：吞掉命令
+                        return IntPtr.Zero;
+                    }
                     break;
 
                 case WM_NCLBUTTONDOWN:

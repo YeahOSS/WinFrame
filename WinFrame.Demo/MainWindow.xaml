@@ -12,6 +12,12 @@
                        Text="{Binding SizeMoveState, RelativeSource={RelativeSource AncestorType=wf:WindowBase}, StringFormat=拖拽状态：{0}}" />
             <!-- IsWin32Enabled 演示：对话框持有期间主窗口禁用，遮罩淡入 -->
             <Button x:Name="OpenDialogButton" Content="模态对话框（禁用遮罩）" Padding="12,4" />
+            <!-- StateChanging 演示：勾选后点最大化按钮无反应（命令被吞） -->
+            <CheckBox x:Name="BlockMaximizeCheck" Content="拦截最大化（StateChanging 取消）" Margin="0,8,0,0" />
+            <!-- 边界验证：程序化切换不经 WM_SYSCOMMAND，不应触发 StateChanging -->
+            <Button x:Name="ProgrammaticMaximizeButton" Content="程序化最大化（不触发事件）" Padding="12,4" Margin="0,4" />
+            <TextBlock x:Name="StateEventText" Margin="0,4,0,0" Foreground="Gray" TextAlignment="Center"
+                       Text="StateChanging: —" />
         </StackPanel>
 
         <!-- 禁用遮罩：库只给 IsWin32Enabled 状态，呈现是消费者决策。

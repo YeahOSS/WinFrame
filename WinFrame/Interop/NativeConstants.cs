@@ -24,7 +24,10 @@ namespace WinFrame.Interop
         // ── WM_SYSCOMMAND 命令 ──
         // wParam 低 4 位系统内部使用，比较前先掩掉（无官方命名常量）
         public const int SC_MASK = 0xFFF0;
-        public const int SC_MOVE = 0xF010;
         public const int SC_SIZE = 0xF000;
+        public const int SC_MOVE = 0xF010;
+        public const int SC_MINIMIZE = 0xF020;
+        public const int SC_MAXIMIZE = 0xF030;
+        public const int SC_RESTORE = 0xF120;
     }
 }

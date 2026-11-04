@@ -25,6 +25,23 @@
 
 程序化移动（`SetWindowPos`、吸附）不进 size-move 循环，保持 `None`。
 
+## StateChanging 事前事件
+
+`StateChanged`/`SizeChanged` 都是事后通知。最大化/最小化/还原经
+`WM_SYSCOMMAND` 在动作发生前到达——此时触发 `StateChanging`，消费者可
+预处理（如关闭过渡动画）或置 `Cancel = true` 吞掉命令。
+
+| 场景 | 入口 |
+| --- | --- |
+| 状态切换前预处理/取消（系统命令路径） | `StateChanging` 事件 |
+| 状态切换后反应 | WPF 内建 `StateChanged` / `SizeChanged` |
+| 交互式拖拽过程 | `SizeMoveState` DP |
+
+边界：只覆盖系统命令路径（标题栏按钮/系统菜单/双击标题栏/任务栏右键菜单）。
+程序化切换（`WindowState = ...`、外部 `ShowWindow(SW_MAXIMIZE)` 等）不经
+`WM_SYSCOMMAND`，拦不到也不应拦——那是调用方自己的决定；这类路径只能在
+事后用 `StateChanged`/`SizeChanged` 感知。
+
 ## 禁用遮罩是呈现决策，库不做
 
 原生 `EnableWindow(FALSE)`（模态对话框持有 owner）不会灰显 WPF 内容，

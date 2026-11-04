@@ -38,6 +38,14 @@ namespace WinFrame
         /// <summary>原生窗口当前是否启用；被模态对话框持有（WS_DISABLED）时为 false。</summary>
         public bool IsWin32Enabled => (bool)GetValue(IsWin32EnabledProperty);
 
+        // ── StateChanging 事前事件 ──
+        // StateChanged/SizeChanged 都是事后通知；状态命令（最大化/最小化/还原）经
+        // WM_SYSCOMMAND 在动作发生前到达，此时通知消费者可预处理或置 Cancel 取消。
+        // 边界：只覆盖系统命令路径，程序化 WindowState 赋值不触发。
+
+        /// <summary>窗口状态切换前触发（系统命令路径：标题栏按钮/系统菜单/双击标题栏）。</summary>
+        public event EventHandler<StateChangingEventArgs> StateChanging;
+
         // ── 消息入口（由 WindowBase WndProc 主干调用）──
 
         private void HandleEnable(IntPtr wParam)
@@ -64,6 +72,25 @@ namespace WinFrame
                 _pendingSizeMove = SizeMoveState.Moving;
             else if (hit >= HTLEFT && hit <= HTBOTTOMRIGHT)
                 _pendingSizeMove = SizeMoveState.Resizing;
+        }
+
+        // 返回 true = 消费者取消，主干吞掉该命令
+        private bool HandleSysCommandStateChanging(IntPtr wParam)
+        {
+            if (StateChanging == null) return false;
+
+            WindowState newState;
+            switch (wParam.ToInt64() & SC_MASK)
+            {
+                case SC_MAXIMIZE: newState = WindowState.Maximized; break;
+                case SC_MINIMIZE: newState = WindowState.Minimized; break;
+                case SC_RESTORE: newState = WindowState.Normal; break;
+                default: return false;
+            }
+
+            var args = new StateChangingEventArgs(newState);
+            StateChanging(this, args);
+            return args.Cancel;
         }
     }
 }
