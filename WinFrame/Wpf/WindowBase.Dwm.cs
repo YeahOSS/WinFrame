@@ -1,5 +1,6 @@
 using System.Windows;
 using WinFrame.Native;
+using static WinFrame.Interop.NativeConstants;
 
 namespace WinFrame
 {
@@ -35,6 +36,48 @@ namespace WinFrame
         }
 
         /// <summary>
+        /// DWM 窗口边框颜色。Win11+ 有效，Win10 上静默无效；
+        /// None = 不画边框。
+        /// </summary>
+        public DwmColor DwmBorderColor
+        {
+            get => (DwmColor)GetValue(DwmBorderColorProperty);
+            set => SetValue(DwmBorderColorProperty, value);
+        }
+
+        public static readonly DependencyProperty DwmBorderColorProperty =
+            DependencyProperty.Register(nameof(DwmBorderColor), typeof(DwmColor), typeof(WindowBase),
+                new PropertyMetadata(DwmColor.Default, OnDwmAppearanceChanged));
+
+        /// <summary>
+        /// DWM 标题栏背景颜色。Win11+ 有效，Win10 上静默无效；
+        /// None = 透明标题栏。自定义色会覆盖深色模式的标题栏观感。
+        /// </summary>
+        public DwmColor DwmCaptionColor
+        {
+            get => (DwmColor)GetValue(DwmCaptionColorProperty);
+            set => SetValue(DwmCaptionColorProperty, value);
+        }
+
+        public static readonly DependencyProperty DwmCaptionColorProperty =
+            DependencyProperty.Register(nameof(DwmCaptionColor), typeof(DwmColor), typeof(WindowBase),
+                new PropertyMetadata(DwmColor.Default, OnDwmAppearanceChanged));
+
+        /// <summary>
+        /// DWM 标题文字颜色。Win11+ 有效，Win10 上静默无效。
+        /// 官方未定义 None 态（按 Default 处理）。
+        /// </summary>
+        public DwmColor DwmTextColor
+        {
+            get => (DwmColor)GetValue(DwmTextColorProperty);
+            set => SetValue(DwmTextColorProperty, value);
+        }
+
+        public static readonly DependencyProperty DwmTextColorProperty =
+            DependencyProperty.Register(nameof(DwmTextColor), typeof(DwmColor), typeof(WindowBase),
+                new PropertyMetadata(DwmColor.Default, OnDwmAppearanceChanged));
+
+        /// <summary>
         /// 窗口类型是否带原生标题栏。无原生 chrome 的类型（如自定义标题栏窗口）
         /// 覆写为 false：Win10 路径的标题栏刷新补偿对它无意义。
         /// </summary>
@@ -48,6 +91,9 @@ namespace WinFrame
             if (needsRefresh && HasNativeTitleBar)
                 DwmWindow.RefreshNcTitleBar(_hwnd);
             _ = DwmWindow.ApplyCornerPreference(_hwnd, DwmCorner);
+            _ = DwmWindow.ApplyColor(_hwnd, DWMWA_BORDER_COLOR, DwmBorderColor);
+            _ = DwmWindow.ApplyColor(_hwnd, DWMWA_CAPTION_COLOR, DwmCaptionColor);
+            _ = DwmWindow.ApplyColor(_hwnd, DWMWA_TEXT_COLOR, DwmTextColor);
         }
 
         private static void OnDwmAppearanceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

@@ -43,5 +43,13 @@ namespace WinFrame.Interop
         public const int DWMWCP_DONOTROUND = 1;
         public const int DWMWCP_ROUND = 2;
         public const int DWMWCP_ROUNDSMALL = 3;
+
+        // DWM 颜色属性（Win11 起）：COLORREF 值 R | G<<8 | B<<16；
+        // 特殊值 DEFAULT 恢复系统色，NONE 不绘制（文字色官方未定义 NONE）
+        public const int DWMWA_BORDER_COLOR = 34;
+        public const int DWMWA_CAPTION_COLOR = 35;
+        public const int DWMWA_TEXT_COLOR = 36;
+        public const int DWMWA_COLOR_DEFAULT = unchecked((int)0xFFFFFFFF);
+        public const int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
     }
 }

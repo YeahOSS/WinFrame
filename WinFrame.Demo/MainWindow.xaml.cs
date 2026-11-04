@@ -23,6 +23,33 @@ namespace WinFrame.Demo
                 CornerBox.Items.Add(pref);
             CornerBox.SelectedItem = DwmCornerPreference.Default;
             CornerBox.SelectionChanged += (s, e) => DwmCorner = (DwmCornerPreference)CornerBox.SelectedItem;
+            // DWM 三色预设：文字色不放 None（官方未定义该态）
+            System.Windows.Media.Color rgb(byte r, byte g, byte b) => System.Windows.Media.Color.FromRgb(r, g, b);
+            var presets = new[]
+            {
+                DwmColor.Default,
+                DwmColor.None,
+                DwmColor.FromColor(rgb(0x20, 0x20, 0x20)),
+                DwmColor.FromColor(rgb(0xC2, 0x3B, 0x3B)),
+                DwmColor.FromColor(rgb(0x3B, 0x6E, 0xC2)),
+            };
+            var textPresets = new[]
+            {
+                DwmColor.Default,
+                DwmColor.FromColor(rgb(0x20, 0x20, 0x20)),
+                DwmColor.FromColor(rgb(0xE8, 0xE8, 0xE8)),
+                DwmColor.FromColor(rgb(0xC2, 0x3B, 0x3B)),
+            };
+            foreach (var c in presets)
+            {
+                BorderColorBox.Items.Add(c);
+                CaptionColorBox.Items.Add(c);
+            }
+            foreach (var c in textPresets)
+                TextColorBox.Items.Add(c);
+            BorderColorBox.SelectionChanged += (s, e) => DwmBorderColor = (DwmColor)BorderColorBox.SelectedItem;
+            CaptionColorBox.SelectionChanged += (s, e) => DwmCaptionColor = (DwmColor)CaptionColorBox.SelectedItem;
+            TextColorBox.SelectionChanged += (s, e) => DwmTextColor = (DwmColor)TextColorBox.SelectedItem;
             OpenLabsButton.Click += (s, e) =>
             {
                 try

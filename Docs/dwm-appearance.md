@@ -69,3 +69,26 @@ Win11 之前系统无此属性（attr 33），`DwmSetWindowAttribute` 拒绝后�
 - `DwmCornerTests`：读回 attr 33 断言启动应用与运行时切换（Win11）；非
   Win11 上读回失败即走静默跳过分支。
 - Demo：下拉四档切换，圆角变化即时可见（Win11）。
+
+## 边框 / 标题栏 / 文字颜色
+
+`DwmBorderColor` / `DwmCaptionColor` / `DwmTextColor`（`DwmColor`，默认
+`Default`）：Win11+ 的三个 DWM 颜色属性（attr 34/35/36），Win10 上静默无效。
+
+`DwmColor` 三态，XAML 可直接写字符串：
+
+| 态 | XAML | 语义 |
+| --- | --- | --- |
+| Default | `"Default"` | 恢复系统默认色 |
+| None | `"None"` | 不绘制（边框/标题栏；文字色官方未定义此态，按 Default 处理） |
+| 自定义 | `"Red"`、`"#FF3366"` | COLORREF，`DwmColor.FromColor` 构造；无 alpha 通道，透明色不支持（A 位丢弃拍平，ToString 输出 `#RRGGBB`） |
+
+与深色模式的互动：自定义标题栏色会覆盖深色模式的标题栏观感（背景以
+CaptionColor 为准），标题文字在深背景下须显式给 `DwmTextColor` 浅色。
+
+### 验证
+
+- `DwmColorTests`：三态原始值映射（DEFAULT/NONE/COLORREF 位序）、相等
+  语义、转换器解析、三属性读回断言（Win11）；非 Win11 上读回失败即走
+  静默跳过分支。
+- Demo：边框/标题栏/文字三组预设下拉切换，即时生效（Win11）。

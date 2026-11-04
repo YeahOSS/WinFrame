@@ -61,5 +61,17 @@ namespace WinFrame.Native
             return NativeMethods.DwmSetWindowAttribute(
                 hwnd, NativeConstants.DWMWA_WINDOW_CORNER_PREFERENCE, ref value, sizeof(int)) >= 0;
         }
+
+        /// <summary>
+        /// 设置 DWM 颜色属性（边框 34/标题栏 35/文字 36）。Win11 起有效，
+        /// Win10 上静默跳过（返回 false）。
+        /// </summary>
+        internal static bool ApplyColor(nint hwnd, int attribute, DwmColor color)
+        {
+            if (!OsInfo.IsWin11OrNewer) return false;
+
+            int value = color.ToRaw();
+            return NativeMethods.DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int)) >= 0;
+        }
     }
 }
