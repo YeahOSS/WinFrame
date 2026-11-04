@@ -1,0 +1,39 @@
+# WindowBase 管线与时序契约
+
+`WindowBase` 是所有窗口类型的基座，负责统一 WndProc 管线与初始化时序。
+
+## 初始化时序
+
+```mermaid
+flowchart LR
+    A[OnSourceInitialized] --> B[取 HWND / AddHook]
+    B --> C[OnHandleReady<br/>子类初始化]
+    C --> D[采集 DWM 状态]
+```
+
+时序契约（子类依赖项）：
+
+| 时点 | 保证 | 不保证 |
+| --- | --- | --- |
+| `OnHandleReady` 内 | `Handle` 有效 | `IsDwmEnabled`（恒 false，**分支不得依赖**） |
+| `OnHandleReady` 之后 | `IsDwmEnabled` 已采集 | — |
+
+> 窗口刚创建时 DWM 框架状态未就绪，先采集会让子类拿半成品状态做分支，故采集在 `OnHandleReady` 之后。
+
+## WndProc 管线
+
+基座主干当前不消费消息，一律转交子类 `OnWndProc(msg, wParam, lParam, ref handled)`；
+`handled = true` 时返回值即消息结果。基座按需消费的消息（尺寸移动循环、擦除等）
+随对应特性提交逐条加入。
+
+## API 面
+
+| 成员 | 可见性 | 说明 |
+| --- | --- | --- |
+| `Handle` | `protected internal` | HWND；`OnHandleReady` 前为 0 |
+| `IsDwmEnabled` | `protected internal` | DWM 合成状态 |
+| `OnHandleReady()` | `protected virtual` | HWND 就绪通知，子类做样式/DWM 初始化 |
+| `OnWndProc(...)` | `protected virtual` | 子类消息钩子 |
+
+> 可见性取 `protected internal` 而非 `private protected`：后者会挡住跨程序集派生
+> （Demo、窗口类型的消费者都在库外）。
