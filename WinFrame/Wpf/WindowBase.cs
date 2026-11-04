@@ -17,6 +17,12 @@ namespace WinFrame
         {
         }
 
+        private protected bool IsResizable => ResizeMode >= ResizeMode.CanResize;
+
+        /// <summary>原生窗口是否最大化（hwnd 就绪前按 WindowState 回落）。</summary>
+        private protected bool IsZoomed =>
+            _hwnd != 0 ? NativeMethods.IsZoomed(_hwnd) : WindowState == WindowState.Maximized;
+
         private nint _hwnd;
         private bool _isDwmEnabled;
 

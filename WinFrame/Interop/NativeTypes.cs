@@ -4,6 +4,33 @@ namespace WinFrame.Interop
 {
     // Win32 结构体（窗口域所需；按需增补）
 
+    // Win32 矩形：right/bottom 为排除端点
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct RECT
+    {
+        public int left;
+        public int top;
+        public int right;
+        public int bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    // 显示器度量：rcMonitor=显示器矩形，rcWork=工作区（不含任务栏）
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MONITORINFO
+    {
+        public uint cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     internal struct RTL_OSVERSIONINFOEXW
     {
@@ -24,5 +51,13 @@ namespace WinFrame.Interop
         public int cxRightWidth;
         public int cyTopHeight;
         public int cyBottomHeight;
+    }
+
+    // SetWindowThemeAttribute(WTA_NONCLIENT)：按 dwMask 掩码应用 dwFlags
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WTA_OPTIONS
+    {
+        public uint dwFlags;
+        public uint dwMask;
     }
 }

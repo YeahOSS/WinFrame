@@ -5,7 +5,12 @@ namespace WinFrame.Interop
     {
         // ── Window messages ──
         public const uint WM_ENABLE = 0x000A;
+        public const uint WM_NCCALCSIZE = 0x0083;
+        public const uint WM_NCPAINT = 0x0085;
         public const uint WM_NCACTIVATE = 0x0086;
+        // 未公开绘制消息：DWM/uxtheme 画标题栏与框架的路径
+        public const uint WM_NCUAHDRAWCAPTION = 0x00AE;
+        public const uint WM_NCUAHDRAWFRAME = 0x00AF;
         public const uint WM_NCLBUTTONDOWN = 0x00A1;
         public const uint WM_SYSCOMMAND = 0x0112;
         public const uint WM_ENTERSIZEMOVE = 0x0231;
@@ -21,6 +26,28 @@ namespace WinFrame.Interop
         public const int HTBOTTOM = 15;
         public const int HTBOTTOMLEFT = 16;
         public const int HTBOTTOMRIGHT = 17;
+
+        // ── 系统度量 ──
+        public const uint MONITOR_DEFAULTTONEAREST = 2;
+        public const int SM_CXSIZEFRAME = 32;
+        public const int SM_CYSIZEFRAME = 33;
+        public const int SM_CXPADDEDBORDER = 92;
+
+        // ── 窗口样式（Get/SetWindowLongPtr 的 nIndex）──
+        public const int GWL_STYLE = -16;
+        public const int GWL_EXSTYLE = -20;
+        // WS_CAPTION = WS_BORDER|WS_DLGFRAME；剥 DLGFRAME 保留 BORDER 细边框
+        public const int WS_CAPTION = 0x00C00000;
+        public const int WS_THICKFRAME = 0x00040000;
+        public const int WS_DLGFRAME = 0x00400000;
+
+        // ── SetWindowThemeAttribute（uxtheme 公开 API）──
+        // WTA_NONCLIENT：非客户区属性域，按 dwMask 掩码应用 dwFlags
+        public const int WTA_NONCLIENT = 1;
+        public const int WTNCA_NODRAWCAPTION = 0x00000001;
+        public const int WTNCA_NODRAWICON = 0x00000002;
+        // 主题层移除系统菜单（SDK 语义：不显示原生菜单）
+        public const int WTNCA_NOSYSMENU = 0x00000004;
 
         // ── WM_SYSCOMMAND 命令 ──
         // wParam 低 4 位系统内部使用，比较前先掩掉（无官方命名常量）

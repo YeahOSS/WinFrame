@@ -23,6 +23,7 @@ namespace WinFrame.Demo
                     Width = 420,
                     Height = 260,
                     DwmUseDarkMode = DarkModeCheck.IsChecked == true,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
                     Content = new System.Windows.Controls.TextBlock
                     {
                         Text = "系统原生 chrome：标题栏/边框/caption 按钮全部系统渲染，基座能力照常生效。",
@@ -30,6 +31,37 @@ namespace WinFrame.Demo
                         TextWrapping = System.Windows.TextWrapping.Wrap,
                     },
                 };
+                w.Show();
+            };
+            // ChromeWindow 演示：原生 chrome 已移除，自带关闭按钮（无系统菜单）
+            OpenChromeWindowButton.Click += (s, e) =>
+            {
+                var w = new ChromeWindow
+                {
+                    Owner = this,
+                    Title = "ChromeWindow",
+                    Width = 420,
+                    Height = 260,
+                    DwmUseDarkMode = DarkModeCheck.IsChecked == true,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                };
+                var panel = new System.Windows.Controls.StackPanel { Margin = new System.Windows.Thickness(16) };
+                panel.Children.Add(new System.Windows.Controls.TextBlock
+                {
+                    Text = "原生标题栏已移除（空间+绘制）。" +
+                           "自绘标题栏/命中测试分批落地中。",
+                    TextWrapping = System.Windows.TextWrapping.Wrap,
+                });
+                var close = new System.Windows.Controls.Button
+                {
+                    Content = "关闭",
+                    Padding = new System.Windows.Thickness(12, 4, 12, 4),
+                    Margin = new System.Windows.Thickness(0, 16, 0, 0),
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+                };
+                close.Click += (s2, e2) => w.Close();
+                panel.Children.Add(close);
+                w.Content = panel;
                 w.Show();
             };
             StateChanging += (s, e) =>

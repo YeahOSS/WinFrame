@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.InteropServices;
 
 namespace WinFrame.Interop
@@ -18,6 +19,69 @@ namespace WinFrame.Interop
 
         [DllImport("user32.dll", EntryPoint = "DefWindowProcW", ExactSpelling = true)]
         internal static extern nint DefWindowProc(nint hWnd, uint msg, nint wParam, nint lParam);
+
+        // ── 窗口样式读写 ──
+        // Get/SetWindowLongPtrW 仅 64 位系统导出，32 位进程只有 Get/SetWindowLongW
+        //（值域 32 位，样式位足够）——按进程位数分派，勿混用（值截断/入口缺失）
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", ExactSpelling = true)]
+        private static extern nint GetWindowLongPtrW(nint hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW", ExactSpelling = true)]
+        private static extern int GetWindowLongW(nint hWnd, int nIndex);
+
+        // 32/64 分派：PtrW 仅 64 位导出，32 位进程走 Get/SetWindowLongW。
+        // nint 无 Size 成员也不能 new（C# native int 语义），走 IntPtr.Size 与显式转换
+        internal static nint GetWindowLongPtr(nint hWnd, int nIndex)
+            => IntPtr.Size == 8
+                ? GetWindowLongPtrW(hWnd, nIndex)
+                : (nint)GetWindowLongW(hWnd, nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", ExactSpelling = true)]
+        private static extern nint SetWindowLongPtrW(nint hWnd, int nIndex, nint dwNewLong);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW", ExactSpelling = true)]
+        private static extern int SetWindowLongW(nint hWnd, int nIndex, int dwNewLong);
+
+        internal static nint SetWindowLongPtr(nint hWnd, int nIndex, nint dwNewLong)
+            => IntPtr.Size == 8
+                ? SetWindowLongPtrW(hWnd, nIndex, dwNewLong)
+                : (nint)SetWindowLongW(hWnd, nIndex, (int)dwNewLong);
+
+        // ── 窗口几何与系统度量 ──
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool IsZoomed(nint hWnd);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GetWindowRect(nint hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GetClientRect(nint hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool ClientToScreen(nint hWnd, ref POINT lpPoint);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern int GetSystemMetrics(int nIndex);
+
+        // 按 DPI 取度量（Win10 1607+）；GetDpiForWindow 同版本起
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern int GetSystemMetricsForDpi(int nIndex, uint dpi);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern uint GetDpiForWindow(nint hWnd);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern nint MonitorFromWindow(nint hwnd, uint dwFlags);
+
+        [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GetMonitorInfo(nint hMonitor, ref MONITORINFO lpmi);
 
         // ── dwmapi.dll ──
 
@@ -41,7 +105,15 @@ namespace WinFrame.Interop
         [DllImport("ntdll.dll", ExactSpelling = true)]
         internal static extern int RtlGetVersion(ref RTL_OSVERSIONINFOEXW lpVersionInformation);
 
-        // ── uxtheme.dll（未公开深色主题接口，按 ordinal 导入，Win10 1809 起） ──
+        // ── uxtheme.dll ──
+
+        // 公开 API：抑制原生非客户区绘制（WTA_NONCLIENT 属性域；无 A/W 变体）。
+        // 属性只写：uxtheme 无 GetWindowThemeAttribute 导出，设置后不可公开读回
+        [DllImport("uxtheme.dll", ExactSpelling = true)]
+        internal static extern int SetWindowThemeAttribute(
+            nint hwnd, int eAttribute, ref WTA_OPTIONS pvAttribute, int cbAttribute);
+
+        // 以下为未公开深色主题接口，按 ordinal 导入，Win10 1809 起。
         // ordinal 135 在 1809 是 AllowDarkModeForApp，1903 起换成 SetPreferredAppMode（语义变了）
 
         // 进程闸门（1903+）：mode 0=Default 1=AllowDark 2=ForceDark 3=ForceLight，返回先前值
