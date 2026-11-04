@@ -49,6 +49,7 @@
             </StackPanel>
             <!-- Labs 实验入口：实验 exe 与 Demo 同目录输出，按文件名启动 -->
             <Button x:Name="OpenLabsButton" Content="Labs：GDI vs DWM 圆角比对" Padding="12,4" Margin="0,12,0,0" />
+            <Button x:Name="OpenLayeredLabsButton" Content="Labs：分层窗口 × DWM 材质" Padding="12,4" Margin="0,4" />
             <!-- DwmBorderColor/DwmCaptionColor/DwmTextColor 演示：Win11 三色属性，预设档切换 -->
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <TextBlock Text="Win11 边框色：" VerticalAlignment="Center" />

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- 纯 WPF + 自带 P/Invoke，无版本专属依赖，三档全参与 -->
+    <TargetFrameworks>net30;net45;net8.0-windows</TargetFrameworks>
+    <UseWPF>true</UseWPF>
+    <!-- 输出到 Demo 的 bin（SDK 自动追加 TFM 子目录）：主 Demo 按文件名即启 -->
+    <OutputPath>..\..\WinFrame.Demo\bin\$(Configuration)\</OutputPath>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+</Project>

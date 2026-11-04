@@ -143,9 +143,17 @@ Win10 上同样保留，材质亮暗为 Win11 能力。
    不遮挡材质。不透明背景时材质实际未显示（`IsBackdropActive` 仍可能为
    true——系统层已生效，只是被盖住）。
 
-> 将来的自绘 chrome 窗口（不走 WindowChrome）落地时须实测：剥框架路线
-> 与全窗玻璃扩展的兼容，以及 AllowsTransparency 分层窗口与 DWM 材质是否
-> 冲突（未验证，仅预期风险）。
+> 分层透明窗口（`AllowsTransparency`，WS_EX_LAYERED）**也能用材质**，
+> 且不依赖也无视玻璃帧扩展（实测 Win11 build 26100，见
+> `Labs/WinFrame.Labs.LayeredBackdrop`）：attr 38 直接生效。但材质以
+> 窗口矩形为界（四边直角），内容范围外的材质**可见却不可交互**（命中
+> 按分层 alpha，鼠标穿透）——自绘圆角/内缩边距的窗口会视觉破损，
+> 纯直角贴边的无边框窗口表现正常。路线取舍：AllowsTransparency 强绑定
+> 无边框且分层渲染较慢；需要自定义形状的窗口走「普通窗口 + 玻璃帧
+> 扩展」（`DwmExtendFrameToClient`）。
+>
+> 将来的自绘 chrome 窗口（不走 WindowChrome）落地时仍须实测：剥框架
+> 路线与全窗玻璃扩展的兼容。
 
 ### 应用顺序
 

@@ -4,5 +4,6 @@
   <Project Path="WinFrame.Tests\WinFrame.Tests.csproj" />
   <Folder Name="/Labs/">
     <Project Path="Labs\WinFrame.Labs.GdiCorner\WinFrame.Labs.GdiCorner.csproj" />
+    <Project Path="Labs\WinFrame.Labs.LayeredBackdrop\WinFrame.Labs.LayeredBackdrop.csproj" />
   </Folder>
 </Solution>
