@@ -10,15 +10,23 @@ namespace WinFrame
     /// <summary>
     /// 自绘 chrome 窗口：原生标题栏由自绘标题栏替代，非客户区命中与
     /// resize 帧经 WndProc 接管（不使用 WindowChrome）。能力分批落地：
-    /// 原生 chrome 移除、NC 内缩与绘制接管、命中测试、DWM 框架与区域、
-    /// 自绘标题栏。
+    /// 原生 chrome 移除（含 NC 几何接管）、命中与标题栏按钮支持、
+    /// DWM 框架与区域、自绘标题栏控件。
     /// 系统菜单移除（原生系统菜单影响 Snap Layout 与标题栏材质）与菜单
-    /// 自定义随 Snap Layout/自绘标题栏落地。
+    /// 自定义随 Snap Layout 落地。
     /// </summary>
-    public class ChromeWindow : WindowBase
+    public partial class ChromeWindow : WindowBase
     {
         // 无原生标题栏：Win10 路径的标题栏刷新补偿对它无意义
         private protected override bool HasNativeTitleBar => false;
+
+        static ChromeWindow()
+        {
+            // 默认模板走 Themes/Generic.xaml（TitleBar + ContentPresenter）
+            DefaultStyleKeyProperty.OverrideMetadata(
+                typeof(ChromeWindow),
+                new FrameworkPropertyMetadata(typeof(ChromeWindow)));
+        }
 
         protected override void OnHandleReady()
         {
@@ -74,6 +82,21 @@ namespace WinFrame
                     HandleNcCalcSize(lParam);
                     handled = true;
                     return IntPtr.Zero;
+
+                case WM_NCHITTEST:
+                    return HandleNcHitTest(lParam, ref handled);
+
+                case WM_NCLBUTTONDOWN:
+                    return HandleNcLButtonDown(wParam, ref handled);
+
+                case WM_NCLBUTTONUP:
+                    return HandleNcLButtonUp(wParam, ref handled);
+
+                case WM_NCLBUTTONDBLCLK:
+                    return HandleNcLButtonDblClk(wParam, ref handled);
+
+                case WM_NCMOUSELEAVE:
+                    return HandleNcMouseLeave();
 
                 case WM_NCPAINT:
                     // Win10：吞掉 NCPAINT。边框线（激活黑边/失活淡边）由 DWM

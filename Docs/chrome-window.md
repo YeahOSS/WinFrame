@@ -2,8 +2,9 @@
 
 自绘 chrome 窗口。不使用 WindowChrome（System.Windows.Shell 自 .NET 4.5 起，
 net30 目标没有），原生标题栏由自绘标题栏替代，非客户区命中与 resize 帧经
-WndProc 接管。能力分批落地：原生 chrome 移除（含 NC 几何接管）→ 命中测试
-→ DWM 框架与区域 → 自绘标题栏。NC 内缩双策略（IsResizeFrameInClient，
+WndProc 接管。能力分批落地：原生 chrome 移除（含 NC 几何接管）→ 标题栏
+按钮支持（命中分发/三键/拖拽）→ 图标字体化（三键字形）→ DWM 框架与
+区域。Snap Layout 单独做；NC 内缩双策略（IsResizeFrameInClient，
 SystemWindow 同享）延后；全屏是基座能力，SystemWindow 同享。
 
 ## 系统菜单策略（已随原生 chrome 移除落地）
@@ -72,3 +73,128 @@ NC 几何细节（system 模式恒定，双策略延后）：
 GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
 分 OS 样式断言、NCCALCSIZE 三条几何契约（标题栏空间移除/NoResize 顶锚/
 最大化客户区=工作区；Win10 分支待 Win10 环境实测），32 条全绿。
+
+## 标题栏按钮支持
+
+### 命中分发（NCHITTEST 接管）
+
+- **HitTest 附加属性**（可继承）标注元素的 NC 命中，值=公开枚举
+  **`HitTestCode`**（完整 Win32 HT* 码表——HTERROR 为 DefWindowProc
+  错误哨兵、不作标注值收录，值一致、方向命名同 WindowChrome 体系，
+  内外共用）：默认 `Client`（未标注=客户区路由，
+  覆盖在标题栏上的客户区元素不被误判可拖）；标题栏模板整体标注
+  `Caption`（整条可拖），显式 `Nowhere`=按区域默认（标题栏内
+  Caption）。标注值透传系统——NC 消息消费与命中分发共用同一套码，
+  无映射层。窗口矩形内其余点一律 `HTCLIENT` 兜底，不让 DefWindowProc
+  按样式分类（NoResize 补的 WS_THICKFRAME 会把边缘判成系统 resize）。
+- **resize 热区**：窗口矩形与客户区矩形之间的带做矩形比较（纯函数可单测）；
+  **顶边补偿带**——顶锚只有 0/1px 时顶带几乎不存在，命中带自窗口顶向下
+  延伸一个系统边框厚度（Windows Terminal 同款），角区给斜向命中，三键
+  按钮上方让位不抢（这补上顶边不可 resize 的缺口）。
+- **resize 手柄**：默认模板右下角原生 `ResizeGrip` 控件（观感随系统
+  主题），`ResizeMode=CanResizeWithGrip` 显示、最大化隐藏，标注
+  `BottomRight`——拖拽即右下角 resize。客户区内显式标注由此生效：
+  非 `Client`/`Nowhere` 标注透传，方向码在 NoResize/最大化下忽略。
+
+### NC 交互与三键命令
+
+- `IsNonClientHovered`/`IsNonClientPressed` 只读附加属性回写，供样式
+  触发器呈现悬停/按压（如 Close 悬停变红）；WM_NCMOUSELEAVE 跟踪离开
+  即清态。客户区上下文（`Client` 宿主）里鼠标走客户区路由，样式里
+  IsMouseOver/IsPressed 触发器互补。
+- 三键命令 `MinimizeCommand`/`MaximizeRestoreCommand`/`CloseCommand`
+  在 WindowBase 公开（自定义按钮可绑定）：按下回写 pressed、释放执行
+  命令；拖拽区双击最大化/还原，三键双击不放大窗口。命令经
+  `WM_SYSCOMMAND`（SC_MINIMIZE/SC_MAXIMIZE/SC_RESTORE/SC_CLOSE）走
+  系统命令管线——与原生标题栏按钮/系统菜单同路径，`StateChanging`
+  事前事件可取消、系统动画与守卫一致；句柄未就绪回落程序化赋值。
+
+### 控件与模板
+
+- `TitleBar : ContentControl`：中区为内容槽——`Content` 默认经样式绑定
+  窗口 `Title`（显示标题文本），设为任意内容即自定义标题栏中区；
+  模板固定件=图标+内容槽+三键（固定件顺序不开放，要动顺序走全量
+  重写）。中区自定义两种姿势：纯内容直接设 `Content`（**交互控件
+  须标 `HitTest="Client"`**——中区继承 Caption 拖拽标注，不标收不到
+  点击）；保标题+附加控件（帮助/设置等，贴按钮组左缘）用隐式 Style
+  只设 `ContentTemplate`——`Content` 保持默认 Title 绑定，模板里
+  `{Binding}` 即标题文本，DataTemplate 每窗实例化一棵树（Style
+  Setter 放字面控件有多窗口共享实例坑）。附加按钮用 `TitleBarButton`
+  纯壳：客户区路由下 IsMouseOver/IsPressed 互补触发器接管交互呈现，
+  图标由使用方自备（库图标字体是裁剪子集，仅供库模板内部使用）。
+- `TitleBarButton : Button` / `TitleBarToggleButton : ToggleButton`：
+  纯壳，不带图标特性、默认模板 Content 留空，只承担标题栏背景/前景的
+  交互呈现（悬停灰/按下深/关闭红/失活灰；关闭红在 NC 与客户区两条
+  路由下都生效——Close 标注 × IsMouseOver/IsPressed 组合同走通知色）。
+  最大化按钮是双态按钮，
+  `IsChecked` 由模板跟随 WindowState 并切换 Content 字形。
+  图标字形由使用方经 Content 提供（三键字形在 TitleBar 模板中局部定义）。
+- ChromeWindow 默认模板（`Themes/Generic.xaml`）=TitleBar+ContentPresenter
+  +resize 手柄（原生 ResizeGrip，右下角浮层，CanResizeWithGrip）。
+  默认样式走 DefaultStyleKey→generic.xaml 查找链，**程序集须带
+  `ThemeInfoAttribute`**（SDK 未自动生成，缺了找不到 generic.baml）。
+- 色彩走 token 资源键，generic.xaml 存**一套**默认值（浅色假设）：
+  `TitleBar.Background`（透明，透出窗口背景）/`Foreground`/
+  `InactiveForeground`/`HoverBackground`/`PressedBackground`/
+  `CloseHoverBackground`/`ClosePressedBackground`（关闭键通知色）。
+  样式内经 **StaticResource** 解析期绑定——主题字典（generic.xaml）键
+  不在运行时资源链上，`DynamicResource` 解析不到（实测曾致 hover/pressed
+  /前景 token 全未生效、视觉反馈无变化），使用方运行时覆盖键无效；
+  深色主题=隐式 Style 覆盖属性/触发器色，或整体换样式。与
+  `DwmUseDarkMode` **完全解耦**——库不写窗口 Resources，Demo 也不做
+  联动（避免误解）。`DwmCaptionColor`/`DwmTextColor` 是原生标题栏窗口
+  专属，自绘标题栏不联动。
+- 定制谱系四层（前两层=属性值优先级，后两层=模板机制，不设注入属性）：
+  实例本地值（改单键颜色）> 使用方隐式 Style Setter（与 theme style
+  **合并**而非替换，未设属性回落库默认，实测）> 库默认样式
+  （StaticResource token）> **完全重定义**。重定义走两条路：① 窗口
+  Resources 放 `TargetType=TitleBar` 的隐式 Style 重写 `Template`——
+  Setter 与默认样式合并，Content 绑定/HitTest 标注/默认高度自动保留；
+  模板内触发器（三键显隐/最大化双态/图标塌陷）随重写由使用方接管，
+  失活变灰在 Style.Triggers 不受影响；模板放 ContentPresenter 即中区。
+  ② 重写 ChromeWindow 模板整换标题栏元素——库的查找全按 HitTest
+  标注、命令按绑定，名字无关，自定义元素标注+命令即接通。不设
+  TitleBarTemplate 类注入属性：与隐式 Style 等价，无增量。
+- 默认视觉 32 高（触摸 48 由使用方换 Style）；失活时标题变灰、按钮
+  前景转灰（图标不额外减淡）。间距：图标左距=TitleBar 默认
+  `Padding` 8（图标塌掉时标题起点仍=Padding，经属性可调）、
+  图标↔标题 8、三键贴右缘。
+- ResizeMode/WindowStyle/WindowState/Icon 驱动按钮显隐（ToolWindow
+  只留关闭键）与最大化↔还原字形切换；WindowStyle=None 隐藏整个标题栏。
+- Demo：主窗=总控制台（WindowStyle/ResizeMode+DWM 全套），示例窗
+  （SystemWindow/ChromeWindow）代码构造、全量 OneWay 绑定实时跟随——
+  同一配置在原生/自绘两类窗口的对照。材质扩展时示例窗底转半透明
+  （透约一半材质）透出 Mica/Acrylic。
+
+### 图标字体（TitleBarIcons.ttf）
+
+三键图标用字体字形实现：`Assets/Fonts/TitleBarIcons.ttf` 是
+[Fluent System Icons](https://github.com/microsoft/fluentui-system-icons)
+（MIT）的五字形子集——微软 Fluent 体系图标，与 Win11 系统图标同款
+样式（观感贴原生标题栏），用开源字体子集工具按码点裁剪（约 2 KB），
+作为 `Resource` 嵌入，经 pack URI 加载：
+
+```xml
+<FontFamily x:Key="TitleBar.IconFont">pack://application:,,,/WinFrame;component/Assets/Fonts/TitleBarIcons.ttf#FluentSystemIcons-Regular</FontFamily>
+```
+
+| 字形 | Fluent 字形名 | 码点 |
+| --- | --- | --- |
+| 帮助 | `ic_fluent_question_circle_28_regular` | U+F63F |
+| 最小化 | `ic_fluent_line_horizontal_1_16_regular` | U+F02B7 |
+| 最大化 | `ic_fluent_maximize_16_regular` | U+F533 |
+| 还原 | `ic_fluent_square_multiple_16_regular` | U+EB95 |
+| 关闭 | `ic_fluent_dismiss_20_regular` | U+F369 |
+
+用法：按钮 `Content` 直接赋字形字符（XAML 用 `&#x...;` 字符引用），
+`FontFamily`/`FontSize` 在 TitleBar 模板中局部定义（控件不感知图标）。
+字体是按库需求裁剪的子集、仅供库模板内部使用，**不作为公共资源**——
+使用方自定义标题栏内容的图标自备字体/方案。C# 源中字形字符一律写
+`\U0000xxxx` 转义序列。
+
+验证：TitleBarTests 23 条 + HitTestCodeTests 2 条（57 全绿）——
+命中分发（标注继承/热区/顶边补偿带/resize 手柄）、三键命令（系统
+命令管线、StateChanging 取消）、双击语义、hover/pressed 回写、
+模板与字形渲染（加载/出像素/显隐/双态/内容槽默认绑定 Title/
+色彩与深色解耦、token 视觉经 StaticResource 落地、隐式 Style 与
+theme style 合并）；HitTestCode 码表=Win32 值锚定+完整无缺。

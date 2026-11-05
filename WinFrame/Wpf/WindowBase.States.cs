@@ -67,10 +67,10 @@ namespace WinFrame
         // 鼠标拖边框直接进移动/调整循环，不经 WM_SYSCOMMAND；用 HT 码补类型
         private void HandleNcLButtonDown(IntPtr wParam)
         {
-            int hit = (int)wParam;
-            if (hit == HTCAPTION)
+            HitTestCode hit = (HitTestCode)(int)wParam;
+            if (hit == HitTestCode.Caption)
                 _pendingSizeMove = SizeMoveState.Moving;
-            else if (hit >= HTLEFT && hit <= HTBOTTOMRIGHT)
+            else if (hit >= HitTestCode.Left && hit <= HitTestCode.BottomRight)
                 _pendingSizeMove = SizeMoveState.Resizing;
         }
 

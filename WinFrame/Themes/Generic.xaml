@@ -1,0 +1,286 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:wf="clr-namespace:WinFrame">
+
+    <!-- 标题栏图标字体：Fluent System Icons 五字形子集（MIT，
+         microsoft/fluentui-system-icons，开源字体子集工具裁剪）。
+         字形字符：最小化 U+F02B7 / 最大化 U+F533 / 还原 U+EB95 /
+         关闭 U+F369 / 帮助 U+F63F（帮助按钮随 Help 特性包启用）。
+         字体使用在样式实现层局部定义，控件本身不感知图标 -->
+    <FontFamily x:Key="TitleBar.IconFont">pack://application:,,,/WinFrame;component/Assets/Fonts/TitleBarIcons.ttf#FluentSystemIcons-Regular</FontFamily>
+
+    <!-- 标题栏色彩 token（一套默认值，样式内 StaticResource 解析期绑定：
+         主题字典键不在运行时资源链上，DynamicResource 解析不到、使用方
+         运行时覆盖键无效；深色主题=隐式 Style 覆盖属性/触发器色，或整体
+         换样式）。背景默认透明=透出窗口背景；前景/交互色为系统标题栏
+         观感色值；关闭键悬停/按下为通知色。DwmCaptionColor/DwmTextColor
+         为原生标题栏窗口专属，不联动 -->
+    <SolidColorBrush x:Key="TitleBar.Background" Color="#00000000" />
+    <SolidColorBrush x:Key="TitleBar.Foreground" Color="#0B0B0C" />
+    <SolidColorBrush x:Key="TitleBar.InactiveForeground" Color="#730B0B0C" />
+    <SolidColorBrush x:Key="TitleBar.HoverBackground" Color="#1A0B0B0C" />
+    <SolidColorBrush x:Key="TitleBar.PressedBackground" Color="#330B0B0C" />
+    <SolidColorBrush x:Key="TitleBar.CloseHoverBackground" Color="#FFC42B1C" />
+    <SolidColorBrush x:Key="TitleBar.ClosePressedBackground" Color="#FFB22A1D" />
+
+    <!-- TitleBarButton / TitleBarToggleButton：纯壳，只承担标题栏
+         背景/前景交互（悬停灰/按下深/关闭红/失活灰；默认浅色假设，
+         主题化由使用方换 Style）。图标字形由使用方经 Content 提供 -->
+    <Style TargetType="{x:Type wf:TitleBarButton}">
+        <!-- 触摸场景使用方换 Style 拉宽（库高度规范 32/触摸 48） -->
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource TitleBar.Foreground}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type wf:TitleBarButton}">
+                    <Border Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <!-- 窗口失活：前景转灰（原生语义） -->
+            <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
+                <Setter Property="Foreground" Value="{StaticResource TitleBar.InactiveForeground}" />
+            </DataTrigger>
+            <!-- NC 悬停/按下：命中测试经 WM_NCMOUSELEAVE 跟踪回写 -->
+            <Trigger Property="wf:ChromeWindow.IsNonClientHovered" Value="True">
+                <Setter Property="Background" Value="{StaticResource TitleBar.HoverBackground}" />
+            </Trigger>
+            <Trigger Property="wf:ChromeWindow.IsNonClientPressed" Value="True">
+                <Setter Property="Background" Value="{StaticResource TitleBar.PressedBackground}" />
+            </Trigger>
+            <!-- 客户区上下文（HitTest=Client 宿主）里鼠标走客户区路由，
+                 NC hover 不触发，补普通悬浮/按压反馈；两条路径互补 -->
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource TitleBar.HoverBackground}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{StaticResource TitleBar.PressedBackground}" />
+            </Trigger>
+            <!-- Close 客户区组合：标注 Close 的按钮在客户区路由下悬停/按压
+                 同样走通知色（声明在通用触发器之后，同属性后者胜） -->
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="wf:ChromeWindow.HitTest" Value="Close" />
+                    <Condition Property="IsMouseOver" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Background" Value="{StaticResource TitleBar.CloseHoverBackground}" />
+                <Setter Property="Foreground" Value="White" />
+            </MultiTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="wf:ChromeWindow.HitTest" Value="Close" />
+                    <Condition Property="IsPressed" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Background" Value="{StaticResource TitleBar.ClosePressedBackground}" />
+                <Setter Property="Foreground" Value="White" />
+            </MultiTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="wf:ChromeWindow.HitTest" Value="Close" />
+                    <Condition Property="wf:ChromeWindow.IsNonClientHovered" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Background" Value="{StaticResource TitleBar.CloseHoverBackground}" />
+                <Setter Property="Foreground" Value="White" />
+            </MultiTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="wf:ChromeWindow.HitTest" Value="Close" />
+                    <Condition Property="wf:ChromeWindow.IsNonClientPressed" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Background" Value="{StaticResource TitleBar.ClosePressedBackground}" />
+                <Setter Property="Foreground" Value="White" />
+            </MultiTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style TargetType="{x:Type wf:TitleBarToggleButton}">
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource TitleBar.Foreground}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type wf:TitleBarToggleButton}">
+                    <Border Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
+                <Setter Property="Foreground" Value="{StaticResource TitleBar.InactiveForeground}" />
+            </DataTrigger>
+            <Trigger Property="wf:ChromeWindow.IsNonClientHovered" Value="True">
+                <Setter Property="Background" Value="{StaticResource TitleBar.HoverBackground}" />
+            </Trigger>
+            <Trigger Property="wf:ChromeWindow.IsNonClientPressed" Value="True">
+                <Setter Property="Background" Value="{StaticResource TitleBar.PressedBackground}" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource TitleBar.HoverBackground}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{StaticResource TitleBar.PressedBackground}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 标题栏按钮显隐/字形回归标准属性：ResizeMode / WindowState / Icon 驱动。
+         三键字形在此局部定义（Content 字符串 + 标题栏图标字体） -->
+    <Style TargetType="{x:Type wf:TitleBar}">
+        <Setter Property="Height" Value="32" />
+        <!-- 图标左距当默认 Padding（图标塌掉时标题起点仍=Padding，可调）；
+             中区内容槽默认=窗口 Title，设 Content 即自定义标题栏内容 -->
+        <Setter Property="Padding" Value="8,0,0,0" />
+        <Setter Property="wf:ChromeWindow.HitTest" Value="Caption" />
+        <Setter Property="Content" Value="{Binding Title, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
+        <Setter Property="Background" Value="{StaticResource TitleBar.Background}" />
+        <Setter Property="Foreground" Value="{StaticResource TitleBar.Foreground}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type wf:TitleBar}">
+                    <ControlTemplate.Resources>
+                        <!-- Content 为字符串时 ContentPresenter 生成 TextBlock：
+                             长标题省略号（模板作用域不外泄） -->
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                        </Style>
+                    </ControlTemplate.Resources>
+                    <Border Background="{TemplateBinding Background}"
+                            Padding="{TemplateBinding Padding}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <!-- 图标塌掉时列宽 0，标题起点=TitleBar 默认
+                                 Padding（8），间距经属性可调 -->
+                            <Image Grid.Column="0"
+                                   Width="16" Height="16"
+                                   Margin="0,0,8,0"
+                                   VerticalAlignment="Center"
+                                   Source="{Binding Icon, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}">
+                                <Image.Style>
+                                    <Style TargetType="{x:Type Image}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Icon, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Image.Style>
+                            </Image>
+                            <!-- 中区内容槽：Content 默认经样式绑定窗口 Title，
+                                 可设任意自定义标题栏内容；前景经 TextElement
+                                 继承（失活触发器统一变灰） -->
+                            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
+                            <!-- 三键字形=Content 字符串（标题栏图标字体），
+                                 字体在样式实现层局部定义，控件不感知图标 -->
+                            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                <wf:TitleBarButton x:Name="MinimizeButton"
+                                                   wf:ChromeWindow.HitTest="Minimize"
+                                                   FontFamily="{StaticResource TitleBar.IconFont}"
+                                                   FontSize="16"
+                                                   Content="&#xF02B7;"
+                                                   Command="{Binding MinimizeCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
+                                <wf:TitleBarToggleButton x:Name="MaximizeButton"
+                                                         wf:ChromeWindow.HitTest="Maximize"
+                                                         FontFamily="{StaticResource TitleBar.IconFont}"
+                                                         FontSize="16"
+                                                         Content="&#xF533;"
+                                                         Command="{Binding MaximizeRestoreCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
+                                <wf:TitleBarButton x:Name="CloseButton"
+                                                   wf:ChromeWindow.HitTest="Close"
+                                                   FontFamily="{StaticResource TitleBar.IconFont}"
+                                                   FontSize="16"
+                                                   Content="&#xF369;"
+                                                   Command="{Binding CloseCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- ToolWindow（工具窗口）：原生语义只有关闭键 -->
+                        <DataTrigger Binding="{Binding WindowStyle, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="ToolWindow">
+                            <Setter TargetName="MinimizeButton" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="MaximizeButton" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding ResizeMode, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="NoResize">
+                            <Setter TargetName="MinimizeButton" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="MaximizeButton" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding ResizeMode, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="CanMinimize">
+                            <Setter TargetName="MaximizeButton" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="Maximized">
+                            <Setter TargetName="MaximizeButton" Property="IsChecked" Value="True" />
+                            <Setter TargetName="MaximizeButton" Property="Content" Value="&#xEB95;" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <!-- 失活：标题前景变灰（经 TextElement 继承到标题文本） -->
+            <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
+                <Setter Property="Foreground" Value="{StaticResource TitleBar.InactiveForeground}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ChromeWindow 默认模板：自绘标题栏 + 内容 -->
+    <Style TargetType="{x:Type wf:ChromeWindow}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type wf:ChromeWindow}">
+                    <Border Background="{TemplateBinding Background}">
+                        <AdornerDecorator>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <wf:TitleBar x:Name="TitleBar" Grid.Row="0" />
+                                <ContentPresenter Grid.Row="1" />
+                                <!-- resize 手柄（CanResizeWithGrip）：原生 ResizeGrip
+                                     控件（观感随系统主题），标注方向码走 NC 命中，
+                                     拖拽=右下角 resize -->
+                                <ResizeGrip x:Name="ResizeGrip" Grid.Row="1"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                            wf:ChromeWindow.HitTest="BottomRight"
+                                            Visibility="Collapsed" />
+                            </Grid>
+                        </AdornerDecorator>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- WindowStyle.None：无 chrome 语义，隐藏整个标题栏 -->
+                        <Trigger Property="WindowStyle" Value="None">
+                            <Setter TargetName="TitleBar" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <!-- resize 手柄：CanResizeWithGrip 显示；最大化不可 resize
+                             隐藏（后声明覆盖前声明） -->
+                        <Trigger Property="ResizeMode" Value="CanResizeWithGrip">
+                            <Setter TargetName="ResizeGrip" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="WindowState" Value="Maximized">
+                            <Setter TargetName="ResizeGrip" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

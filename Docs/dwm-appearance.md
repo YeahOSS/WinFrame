@@ -10,7 +10,12 @@
 
 启用后不止标题栏/边框变深——DWM 投影同步变化：窗口阴影颜色变深、扩散
 半径变大（浅色窗口阴影淡而收，深色窗口阴影浓而放，Demo 开关对比即可见）。
-此效果为 Win11 实测，Win10 上阴影无变化。
+此效果为 Win11 实测，Win10 上阴影无变化。同为仅 Win11 的阴影差异：
+`WindowStyle=ToolWindow`（工具窗口）的阴影颜色与半径天然更弱。
+
+`SingleBorderWindow` 与 `ThreeDBorderWindow` 在 Win10/Win11 上
+区别已不大，观感仅剩可 resize 窗口的边框稍厚（实测）；
+ChromeWindow 不复刻这个细节。
 
 ## 版本矩阵
 
@@ -79,6 +84,10 @@ Win11 之前系统无此属性（attr 33），`DwmSetWindowAttribute` 拒绝后�
 
 `DwmBorderColor` / `DwmCaptionColor` / `DwmTextColor`（`DwmColor`，默认
 `Default`）：Win11+ 的三个 DWM 颜色属性（attr 34/35/36），Win10 上静默无效。
+`DwmCaptionColor`/`DwmTextColor` 为原生标题栏窗口专属——ChromeWindow 无
+原生标题栏可着色，设置无视觉效果（自绘标题栏色彩走 TitleBar token，
+见 `chrome-window.md`）；`DwmBorderColor` 对两类窗口均有效（边框均由
+DWM 画）。
 
 `DwmColor` 三态，XAML 可直接写字符串：
 
@@ -88,7 +97,7 @@ Win11 之前系统无此属性（attr 33），`DwmSetWindowAttribute` 拒绝后�
 | None | `"None"` | 不绘制（边框/标题栏；文字色官方未定义此态，按 Default 处理） |
 | 自定义 | `"Red"`、`"#FF3366"` | COLORREF，`DwmColor.FromColor` 构造；无 alpha 通道，透明色不支持（A 位丢弃拍平，ToString 输出 `#RRGGBB`） |
 
-与深色模式的互动：自定义标题栏色会覆盖深色模式的标题栏观感（背景以
+与深色模式的互动（原生标题栏窗口）：自定义标题栏色会覆盖深色模式的标题栏观感（背景以
 CaptionColor 为准），标题文字在深背景下须显式给 `DwmTextColor` 浅色。
 
 ### 验证
@@ -123,9 +132,12 @@ DWMWINDOWATTRIBUTE 对 DWMWA_SYSTEMBACKDROP_TYPE 标注
 
 失活时 DWM 整体转 inactive 渲染：材质变暗淡、标题栏前景/背景变灰、
 阴影变淡变收、边框变灰。`KeepActiveVisuals`（bool，默认 false）拦
-`WM_NCACTIVATE` 按激活态（wParam=1）转发默认处理，失活时上述**全部**
-保持激活观感——不止材质。不与系统版本耦合：标题栏/阴影/边框观感
-Win10 上同样保留，材质亮暗为 Win11 能力。
+`WM_NCACTIVATE` 按激活态（wParam=1）转发默认处理。属性初衷是背景
+特效：失活时材质保持亮暗。SystemWindow 上拦掉的是整个 inactive
+渲染，标题栏前景色、阴影等一并无变化——副作用而非目标；ChromeWindow
+不复刻（自绘标题栏失活转灰照常，走 `TitleBar.InactiveForeground`
+触发器）。观感保持不与系统版本耦合（Win10 同样生效），材质亮暗为
+Win11 能力。
 
 材质亮暗另受 `DwmUseDarkMode` 影响（深色模式渲染深材质、浅色模式渲染浅
 材质），与激活态叠加决定最终观感。

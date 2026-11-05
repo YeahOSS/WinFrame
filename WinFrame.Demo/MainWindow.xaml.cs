@@ -1,5 +1,8 @@
+using System;
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Data;
 using System.Windows.Media;
 
 namespace WinFrame.Demo
@@ -9,11 +12,39 @@ namespace WinFrame.Demo
         public MainWindow()
         {
             InitializeComponent();
+            Icon = MakeDemoIcon();
             Loaded += (s, e) =>
                 StatusText.Text = $"Handle=0x{Handle:X}  DWM={(IsDwmEnabled ? "on" : "off")}";
-            OpenDialogButton.Click += (s, e) => new DialogWindow { Owner = this }.ShowDialog();
+            // 模态对话框：ShowDialog 持有期间 owner 被 WS_DISABLED，演示禁用遮罩
+            OpenDialogButton.Click += (s, e) =>
+            {
+                var dialog = new SystemWindow
+                {
+                    Owner = this,
+                    Title = "模态对话框",
+                    Width = 400,
+                    Height = 240,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    Content = new System.Windows.Controls.TextBlock
+                    {
+                        Text = "持有期间主窗口禁用，遮罩淡入",
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    },
+                };
+                dialog.ShowDialog();
+            };
             ProgrammaticMaximizeButton.Click += (s, e) => WindowState = WindowState.Maximized;
-            // SystemWindow 演示：原生 chrome，深色跟随主窗勾选（基座能力照常生效）
+            // 基础样式：主窗即演示体（WindowStyle/ResizeMode），示例窗经绑定同步
+            foreach (Enum v in Enum.GetValues(typeof(WindowStyle)))
+                WindowStyleBox.Items.Add(v);
+            foreach (Enum v in Enum.GetValues(typeof(ResizeMode)))
+                ResizeModeBox.Items.Add(v);
+            WindowStyleBox.SelectedItem = WindowStyle.SingleBorderWindow;
+            ResizeModeBox.SelectedItem = ResizeMode.CanResize;
+            WindowStyleBox.SelectionChanged += (s, e) => WindowStyle = (WindowStyle)WindowStyleBox.SelectedItem;
+            ResizeModeBox.SelectionChanged += (s, e) => ResizeMode = (ResizeMode)ResizeModeBox.SelectedItem;
+            // 两类窗口对照：原生 chrome 与自绘标题栏，样式/能力全量同步主窗
             OpenSystemWindowButton.Click += (s, e) =>
             {
                 var w = new SystemWindow
@@ -22,54 +53,39 @@ namespace WinFrame.Demo
                     Title = "SystemWindow",
                     Width = 420,
                     Height = 260,
-                    DwmUseDarkMode = DarkModeCheck.IsChecked == true,
+                    Icon = this.Icon,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
                     Content = new System.Windows.Controls.TextBlock
                     {
-                        Text = "系统原生 chrome：标题栏/边框/caption 按钮全部系统渲染，基座能力照常生效。",
-                        Margin = new System.Windows.Thickness(16),
-                        TextWrapping = System.Windows.TextWrapping.Wrap,
+                        Text = "系统原生 chrome：标题栏/边框/caption 按钮全部系统渲染，样式与能力实时同步主窗口。",
+                        Margin = new Thickness(16),
+                        TextWrapping = TextWrapping.Wrap,
                     },
                 };
+                BindSampleFromMain(w);
                 w.Show();
             };
-            // ChromeWindow 演示：原生 chrome 已移除，自带关闭按钮（无系统菜单）
             OpenChromeWindowButton.Click += (s, e) =>
             {
                 var w = new ChromeWindow
                 {
                     Owner = this,
                     Title = "ChromeWindow",
-                    Width = 420,
-                    Height = 260,
-                    DwmUseDarkMode = DarkModeCheck.IsChecked == true,
+                    Width = 520,
+                    Height = 320,
+                    Icon = this.Icon,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    Content = new System.Windows.Controls.TextBlock
+                    {
+                        Text = "自绘标题栏：样式与能力实时同步主窗口（WindowStyle/ResizeMode/深浅/三色/材质/失活观感）。失活验证 = 点主窗口，标题与按钮前景转灰。",
+                        Margin = new Thickness(16),
+                        TextWrapping = TextWrapping.Wrap,
+                    },
                 };
-                var panel = new System.Windows.Controls.StackPanel { Margin = new System.Windows.Thickness(16) };
-                panel.Children.Add(new System.Windows.Controls.TextBlock
-                {
-                    Text = "原生标题栏已移除（空间+绘制）。" +
-                           "自绘标题栏/命中测试分批落地中。",
-                    TextWrapping = System.Windows.TextWrapping.Wrap,
-                });
-                var close = new System.Windows.Controls.Button
-                {
-                    Content = "关闭",
-                    Padding = new System.Windows.Thickness(12, 4, 12, 4),
-                    Margin = new System.Windows.Thickness(0, 16, 0, 0),
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
-                };
-                close.Click += (s2, e2) => w.Close();
-                panel.Children.Add(close);
-                w.Content = panel;
+                BindSampleFromMain(w);
                 w.Show();
             };
-            StateChanging += (s, e) =>
-            {
-                StateEventText.Text = $"StateChanging: {e.NewState}";
-                if (BlockMaximizeCheck.IsChecked == true && e.NewState == WindowState.Maximized)
-                    e.Cancel = true;
-            };
+            StateChanging += OnStateChanging;
             DarkModeCheck.Click += (s, e) => DwmUseDarkMode = DarkModeCheck.IsChecked == true;
             // 应用主题三态：浅/深直接应用；跟随系统 = 订阅感知（SystemThemeWatcher，
             // 可拷走的示例）+ 按当前值应用，切到其他档退订
@@ -81,7 +97,7 @@ namespace WinFrame.Demo
                 SystemThemeWatcher.IsDarkChanged += OnSystemThemeChanged;
                 ApplyAppTheme(SystemThemeWatcher.IsDark);
             };
-            foreach (var pref in System.Enum.GetValues(typeof(DwmCornerPreference)))
+            foreach (var pref in Enum.GetValues(typeof(DwmCornerPreference)))
                 CornerBox.Items.Add(pref);
             CornerBox.SelectedItem = DwmCornerPreference.Default;
             CornerBox.SelectionChanged += (s, e) => DwmCorner = (DwmCornerPreference)CornerBox.SelectedItem;
@@ -112,7 +128,7 @@ namespace WinFrame.Demo
             BorderColorBox.SelectionChanged += (s, e) => DwmBorderColor = (DwmColor)BorderColorBox.SelectedItem;
             CaptionColorBox.SelectionChanged += (s, e) => DwmCaptionColor = (DwmColor)CaptionColorBox.SelectedItem;
             TextColorBox.SelectionChanged += (s, e) => DwmTextColor = (DwmColor)TextColorBox.SelectedItem;
-            foreach (var backdrop in System.Enum.GetValues(typeof(DwmBackdrop)))
+            foreach (var backdrop in Enum.GetValues(typeof(DwmBackdrop)))
                 BackdropBox.Items.Add(backdrop);
             // 材质档才谈扩帧与背景透明：Auto/None 下两者无意义（库侧纯色档
             // 恒不扩展），扩展开关禁用且窗口保持不透明底色
@@ -150,7 +166,7 @@ namespace WinFrame.Demo
                 var psi = new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true };
                 System.Diagnostics.Process.Start(psi);
             }
-            catch (System.ComponentModel.Win32Exception)
+            catch (Win32Exception)
             {
                 StatusText.Text = "Labs 未构建或不存在";
             }
@@ -171,19 +187,113 @@ namespace WinFrame.Demo
             return brush;
         }
 
+        // StateChanging 演示：主窗与示例窗共用——文本回显与「拦截最大化」
+        // （StateChanging 取消）对所有 Demo 窗口生效
+        private void OnStateChanging(object sender, StateChangingEventArgs e)
+        {
+            StateEventText.Text = $"StateChanging: {e.NewState}";
+            if (BlockMaximizeCheck.IsChecked == true && e.NewState == WindowState.Maximized)
+                e.Cancel = true;
+        }
+
+        // 示例窗深浅实底（深色底+浅字；浅色走系统色）与玻璃半透明底
+        // （材质扩展时透出 Mica/Acrylic 约一半，材质感明显且文字可读）
+        private static readonly Brush DarkSampleBackground = MakeBrush(0xFF, 0x20, 0x20, 0x20);
+        private static readonly Brush GlassDarkBackground = MakeBrush(0x80, 0x20, 0x20, 0x20);
+        private static readonly Brush GlassLightBackground = MakeBrush(0x80, 0xFF, 0xFF, 0xFF);
+        private static readonly Brush LightSampleText = MakeBrush(0xFF, 0xE8, 0xE8, 0xE8);
+
+        // 应用主题态（浅/深/跟随系统的当前值）与活着的示例窗：内容主题
+        // 由应用主题驱动，DwmUseDarkMode 只影响 Win32（标题栏/边框/系统
+        // 菜单），两者互不代劳
+        private bool _appDark;
+        private readonly System.Collections.Generic.List<WindowBase> _samples
+            = new System.Collections.Generic.List<WindowBase>();
+
+        // 示例窗全量同步主窗：样式/能力 DP OneWay 绑定（主窗即控制台，
+        // 主窗改动实时跟随）
+        private void BindSampleFromMain(WindowBase sample)
+        {
+            DependencyProperty[] dps =
+            {
+                WindowStyleProperty, ResizeModeProperty,
+                DwmUseDarkModeProperty, DwmCornerProperty,
+                DwmBorderColorProperty, DwmCaptionColorProperty,
+                DwmTextColorProperty, DwmBackdropTypeProperty,
+                DwmExtendFrameToClientProperty, KeepActiveVisualsProperty,
+            };
+            for (int i = 0; i < dps.Length; i++)
+                sample.SetBinding(dps[i], new Binding { Source = this, Path = new PropertyPath(dps[i]) });
+
+            // StateChanging 演示共用：事件文本与「拦截最大化」对示例窗同样生效
+            sample.StateChanging += OnStateChanging;
+
+            // 内容主题随应用主题走（ApplyAppTheme 重刷），登记活窗
+            _samples.Add(sample);
+            sample.Closed += (s2, e2) => _samples.Remove(sample);
+
+            // 消费侧联动（标题栏/边框/系统菜单由库随 DwmUseDarkMode 绑定值切）：
+            // 窗口底色/文字随应用主题与材质扩展态跟随；示例窗关闭时退订
+            DependencyProperty[] tracked =
+            {
+                DwmExtendFrameToClientProperty,
+                DwmBackdropTypeProperty,
+            };
+            for (int i = 0; i < tracked.Length; i++)
+            {
+                var desc = DependencyPropertyDescriptor.FromProperty(tracked[i], typeof(WindowBase));
+                EventHandler handler = (s2, e2) => ApplySampleTheme(sample);
+                desc.AddValueChanged(this, handler);
+                sample.Closed += (s2, e2) => desc.RemoveValueChanged(this, handler);
+            }
+            ApplySampleTheme(sample);
+        }
+
+        private void ApplySampleTheme(WindowBase sample)
+        {
+            bool dark = _appDark;
+            // 半透明底只在玻璃帧扩展进客户区（材质档+扩展）时有意义：
+            // 透出 DWM 材质；非玻璃客户区的半透明与黑混合发暗，保持实底
+            bool wantsMaterial = DwmBackdropType != DwmBackdrop.Auto
+                && DwmBackdropType != DwmBackdrop.None;
+            bool glass = DwmExtendFrameToClient && wantsMaterial;
+            sample.Background = dark
+                ? (glass ? GlassDarkBackground : DarkSampleBackground)
+                : (glass ? GlassLightBackground : SystemColors.WindowBrush);
+            sample.Foreground = dark ? LightSampleText : SystemColors.ControlTextBrush;
+        }
+
+        // 演示图标：几何绘制免资源文件（消费侧自备图标资源）
+        private static ImageSource MakeDemoIcon()
+        {
+            var visual = new DrawingVisual();
+            using (DrawingContext dc = visual.RenderOpen())
+            {
+                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x3B, 0x6E, 0xC2)), null, new Rect(0, 0, 16, 16));
+                dc.DrawRectangle(Brushes.White, null, new Rect(4, 4, 8, 8));
+            }
+            var image = new DrawingImage(visual.Drawing);
+            image.Freeze();
+            return image;
+        }
+
         private void OnSystemThemeChanged(bool isDark) => ApplyAppTheme(isDark);
 
         private void DetachFollow() => SystemThemeWatcher.IsDarkChanged -= OnSystemThemeChanged;
 
-        // 应用主题 → 窗口（DwmUseDarkMode 一体开关）+ 应用内叠层色。
-        // Border 无 Foreground 属性，文字前景用 TextElement 附加属性全树继承
+        // 应用主题 → 窗口（DwmUseDarkMode 一体开关）+ 应用内叠层色 +
+        // 示例窗内容主题。Border 无 Foreground 属性，文字前景用
+        // TextElement 附加属性全树继承
         private void ApplyAppTheme(bool dark)
         {
+            _appDark = dark;
             DarkModeCheck.IsChecked = dark; // 程序设 IsChecked 不触发 Click，DwmUseDarkMode 显式设
             DwmUseDarkMode = dark;
             NavCard.Background = dark ? DarkNav : LightNav;
             ContentCard.Background = dark ? DarkContent : LightContent;
             System.Windows.Documents.TextElement.SetForeground(ContentCard, dark ? LightText : DarkText);
+            for (int i = 0; i < _samples.Count; i++)
+                ApplySampleTheme(_samples[i]);
         }
 
         // 扩展开关应用：勾选 = 玻璃帧扩至全窗 + 背景透明（透出材质的两条件，

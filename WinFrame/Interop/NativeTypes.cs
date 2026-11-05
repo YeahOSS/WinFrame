@@ -31,6 +31,16 @@ namespace WinFrame.Interop
         public uint dwFlags;
     }
 
+    // TrackMouseEvent：dwFlags=TME_* 掩码，dwHoverTime 对 LEAVE 无意义
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct TRACKMOUSEEVENT
+    {
+        public uint cbSize;
+        public uint dwFlags;
+        public nint hwndTrack;
+        public uint dwHoverTime;
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     internal struct RTL_OSVERSIONINFOEXW
     {

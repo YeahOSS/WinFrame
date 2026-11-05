@@ -135,12 +135,12 @@ namespace WinFrame.Tests
                 try
                 {
                     // 鼠标拖边框不经 WM_SYSCOMMAND，类型由 HT 码推定
-                    NativeMethods.SendMessage(window.Handle, WM_NCLBUTTONDOWN, HTBOTTOMRIGHT, 0);
+                    NativeMethods.SendMessage(window.Handle, WM_NCLBUTTONDOWN, (nint)(int)HitTestCode.BottomRight, 0);
                     NativeMethods.SendMessage(window.Handle, WM_ENTERSIZEMOVE, 0, 0);
                     Assert.Equal(SizeMoveState.Resizing, window.SizeMoveState);
                     NativeMethods.SendMessage(window.Handle, WM_EXITSIZEMOVE, 0, 0);
 
-                    NativeMethods.SendMessage(window.Handle, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+                    NativeMethods.SendMessage(window.Handle, WM_NCLBUTTONDOWN, (nint)(int)HitTestCode.Caption, 0);
                     NativeMethods.SendMessage(window.Handle, WM_ENTERSIZEMOVE, 0, 0);
                     Assert.Equal(SizeMoveState.Moving, window.SizeMoveState);
                     NativeMethods.SendMessage(window.Handle, WM_EXITSIZEMOVE, 0, 0);

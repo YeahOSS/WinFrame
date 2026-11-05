@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using WinFrame.Interop;
 using WinFrame.Native;
@@ -15,7 +16,43 @@ namespace WinFrame
         // 关闭外部继承：基座只由库内窗口类型扩展；消费者选 SystemWindow/ChromeWindow
         private protected WindowBase()
         {
+            MinimizeCommand = new RelayCommand(
+                () => ExecuteSystemCommand(SC_MINIMIZE, WindowState.Minimized));
+            MaximizeRestoreCommand = new RelayCommand(() =>
+            {
+                if (!IsResizable) return;
+                if (IsZoomed)
+                    ExecuteSystemCommand(SC_RESTORE, WindowState.Normal);
+                else
+                    ExecuteSystemCommand(SC_MAXIMIZE, WindowState.Maximized);
+            });
+            CloseCommand = new RelayCommand(
+                () => ExecuteSystemCommand(SC_CLOSE, WindowState.Normal));
         }
+
+        /// <summary>
+        /// 经系统命令路径执行（与原生标题栏按钮/系统菜单同管线：
+        /// StateChanging 事前事件可取消、系统动画与守卫一致）。
+        /// 句柄未就绪（窗口未显示）时回落程序化赋值。
+        /// </summary>
+        private void ExecuteSystemCommand(int command, WindowState fallbackState)
+        {
+            if (_hwnd != 0)
+                NativeMethods.SendMessage(_hwnd, WM_SYSCOMMAND, (nint)command, 0);
+            else if (command == SC_CLOSE)
+                Close();
+            else
+                WindowState = fallbackState;
+        }
+
+        /// <summary>最小化命令（三键共用语义，自定义按钮可绑定；走系统命令管线）。</summary>
+        public ICommand MinimizeCommand { get; }
+
+        /// <summary>最大化/还原切换命令（ResizeMode 不可调时不动作；走系统命令管线）。</summary>
+        public ICommand MaximizeRestoreCommand { get; }
+
+        /// <summary>关闭命令。</summary>
+        public ICommand CloseCommand { get; }
 
         private protected bool IsResizable => ResizeMode >= ResizeMode.CanResize;
 
@@ -85,9 +122,10 @@ namespace WinFrame
                     break;
 
                 case WM_NCACTIVATE:
-                    // KeepActiveVisuals：失活仍按激活态渲染 DWM 视觉——标题栏
-                    // 前景/背景色、阴影颜色与半径、边框颜色（Win10 同样生效），
-                    // Win11 上另含背景材质亮暗。wParam 固定 1 转发默认处理，
+                    // KeepActiveVisuals：按激活态转发，拦掉整个 inactive
+                    // 渲染——初衷是材质不转暗淡；SystemWindow 的标题栏/
+                    // 阴影/边框连带保持（副作用，Win10 同样生效；ChromeWindow
+                    // 不复刻标题栏部分）。wParam 固定 1 转发默认处理，
                     // lParam 原样保留
                     if (KeepActiveVisuals)
                     {

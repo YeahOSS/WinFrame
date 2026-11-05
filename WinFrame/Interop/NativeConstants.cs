@@ -6,26 +6,27 @@ namespace WinFrame.Interop
         // ── Window messages ──
         public const uint WM_ENABLE = 0x000A;
         public const uint WM_NCCALCSIZE = 0x0083;
+        public const uint WM_NCHITTEST = 0x0084;
         public const uint WM_NCPAINT = 0x0085;
         public const uint WM_NCACTIVATE = 0x0086;
         // 未公开绘制消息：DWM/uxtheme 画标题栏与框架的路径
         public const uint WM_NCUAHDRAWCAPTION = 0x00AE;
         public const uint WM_NCUAHDRAWFRAME = 0x00AF;
+        public const uint WM_NCMOUSEMOVE = 0x00A0;
         public const uint WM_NCLBUTTONDOWN = 0x00A1;
+        public const uint WM_NCLBUTTONUP = 0x00A2;
+        public const uint WM_NCLBUTTONDBLCLK = 0x00A3;
+        public const uint WM_NCMOUSELEAVE = 0x02A2;
         public const uint WM_SYSCOMMAND = 0x0112;
         public const uint WM_ENTERSIZEMOVE = 0x0231;
         public const uint WM_EXITSIZEMOVE = 0x0232;
 
-        // ── NCHITTEST 码 ──
-        public const int HTCAPTION = 2;
-        public const int HTLEFT = 10;
-        public const int HTRIGHT = 11;
-        public const int HTTOP = 12;
-        public const int HTTOPLEFT = 13;
-        public const int HTTOPRIGHT = 14;
-        public const int HTBOTTOM = 15;
-        public const int HTBOTTOMLEFT = 16;
-        public const int HTBOTTOMRIGHT = 17;
+        // NCHITTEST 码不走常量：公开枚举 HitTestCode 即完整码表（值一致），
+        // 内外共用一套（见 Wpf/HitTestCode.cs）
+
+        // ── TrackMouseEvent ──
+        public const uint TME_LEAVE = 0x00000002;
+        public const uint TME_NONCLIENT = 0x00000010;
 
         // ── 系统度量 ──
         public const uint MONITOR_DEFAULTTONEAREST = 2;
@@ -56,6 +57,7 @@ namespace WinFrame.Interop
         public const int SC_MOVE = 0xF010;
         public const int SC_MINIMIZE = 0xF020;
         public const int SC_MAXIMIZE = 0xF030;
+        public const int SC_CLOSE = 0xF060;
         public const int SC_RESTORE = 0xF120;
 
         // ── DWMWINDOWATTRIBUTE ──

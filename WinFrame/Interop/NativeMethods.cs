@@ -50,9 +50,23 @@ namespace WinFrame.Interop
 
         // ── 窗口几何与系统度量 ──
 
+        // LPARAM 坐标宏：有符号 16 位拆分（NC 鼠标消息的 lParam 为屏幕像素）
+        internal static int GetXLParam(nint lParam) => (short)((long)lParam & 0xFFFF);
+
+        internal static int GetYLParam(nint lParam) => (short)(((long)lParam >> 16) & 0xFFFF);
+
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool IsZoomed(nint hWnd);
+
+        // NC 鼠标跟踪：TME_NONCLIENT|TME_LEAVE 订阅 WM_NCMOUSELEAVE
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool TrackMouseEvent(ref TRACKMOUSEEVENT lpEventTrack);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool ReleaseCapture();
 
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]

@@ -3,11 +3,17 @@
   <PropertyGroup>
     <!-- net30 参考程序集是 v3.0 老布局，只有 VS MSBuild 能解析（dotnet CLI 报 MSB3644）。
          构建与测试统一走 VS 工具链，dotnet CLI 不混用 -->
-    <TargetFrameworks>net30;net45;net8.0-windows</TargetFrameworks>
+    <TargetFrameworks>net30;net6.0-windows;net8.0-windows</TargetFrameworks>
     <UseWPF>true</UseWPF>
     <Description>Windows 窗口 chrome 库：无边框、自定义标题栏、背景材质、全屏</Description>
   </PropertyGroup>
 
+
+  <!-- 标题栏图标字体：Fluent System Icons 五字形子集（MIT，microsoft/fluentui-system-icons），
+       开源字体子集工具裁剪产物；WPF 资源嵌入，经 pack URI 相对路径加载 -->
+  <ItemGroup>
+    <Resource Include="Assets\Fonts\TitleBarIcons.ttf" />
+  </ItemGroup>
 
   <!-- .NET Framework 参考程序集：构建不依赖本机 targeting pack -->
   <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework'">

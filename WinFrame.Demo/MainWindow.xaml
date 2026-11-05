@@ -34,19 +34,28 @@
                        Text="{Binding SizeMoveState, RelativeSource={RelativeSource AncestorType=wf:WindowBase}, StringFormat=拖拽状态：{0}}" />
             <!-- IsWin32Enabled 演示：对话框持有期间主窗口禁用，遮罩淡入 -->
             <Button x:Name="OpenDialogButton" Content="模态对话框（禁用遮罩）" Padding="12,4" />
-            <!-- StateChanging 演示：勾选后点最大化按钮无反应（命令被吞） -->
+            <!-- StateChanging 演示：勾选后最大化命令被吞（主窗与示例窗同拦） -->
             <CheckBox x:Name="BlockMaximizeCheck" Content="拦截最大化（StateChanging 取消）" Margin="0,8,0,0" />
             <!-- 边界验证：程序化切换不经 WM_SYSCOMMAND，不应触发 StateChanging -->
             <Button x:Name="ProgrammaticMaximizeButton" Content="程序化最大化（不触发事件）" Padding="12,4" Margin="0,4" />
             <TextBlock x:Name="StateEventText" Margin="0,4,0,0" Foreground="Gray" TextAlignment="Center"
                        Text="StateChanging: —" />
-            <!-- SystemWindow 演示：原生 chrome 窗口，深色跟随主窗勾选 -->
-            <Button x:Name="OpenSystemWindowButton" Content="打开 SystemWindow（原生 chrome）" Padding="12,4" Margin="0,4" />
-            <!-- ChromeWindow 演示：自绘 chrome（原生 chrome 移除，NC 接管/标题栏分批落地） -->
-            <Button x:Name="OpenChromeWindowButton" Content="打开 ChromeWindow（自绘 chrome）" Padding="12,4" Margin="0,4" />
+            <!-- 基础样式（主窗即演示体，同步示例窗）：WindowStyle（None 无 chrome/
+                 ToolWindow 工具窗）、ResizeMode（三键显隐/边框 resize） -->
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Text="WindowStyle：" VerticalAlignment="Center" />
+                <ComboBox x:Name="WindowStyleBox" Width="150" Margin="4,0,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <TextBlock Text="ResizeMode：" VerticalAlignment="Center" />
+                <ComboBox x:Name="ResizeModeBox" Width="150" Margin="4,0,0,0" />
+            </StackPanel>
+            <!-- 两类窗口对照：原生 chrome 与自绘标题栏，样式/能力全量同步主窗 -->
+            <Button x:Name="OpenSystemWindowButton" Content="打开 SystemWindow（原生 chrome）" Padding="12,4" Margin="0,8,0,0" />
+            <Button x:Name="OpenChromeWindowButton" Content="打开 ChromeWindow（自绘标题栏）" Padding="12,4" Margin="0,4" />
             <!-- DwmUseDarkMode 演示：切换后标题栏/边框换深色、系统菜单换深色（右键标题栏验证），
                  Win11 上 DWM 阴影随之变深变大（Win10 无此变化）；
-                 Win10 设完不自动重绘（21H2 实测），补偿开关供老系统对比，Win11 已自动重绘 -->
+                 Win10 设完不自动重绘（21H2 实测），NC 刷新补偿供老系统对比，Win11 已自动重绘 -->
             <CheckBox x:Name="DarkModeCheck" Content="深色窗口（DwmUseDarkMode：标题栏+系统菜单）" Margin="0,8,0,0" />
             <!-- 应用主题三态：浅/深/跟随系统——窗口深色（一体开关）+ 叠层色联动演示；
                  感知示例在 SystemThemeWatcher（不进库），此处是消费侧接法 -->
@@ -64,7 +73,8 @@
             <!-- Labs 实验入口：实验 exe 与 Demo 同目录输出，按文件名启动 -->
             <Button x:Name="OpenLabsButton" Content="Labs：GDI vs DWM 圆角比对" Padding="12,4" Margin="0,12,0,0" />
             <Button x:Name="OpenLayeredLabsButton" Content="Labs：分层窗口 × DWM 材质" Padding="12,4" Margin="0,4" />
-            <!-- DwmBorderColor/DwmCaptionColor/DwmTextColor 演示：Win11 三色属性，预设档切换 -->
+            <!-- DwmBorderColor/DwmCaptionColor/DwmTextColor 演示：Win11 三色属性，预设档切换；
+                 Caption/Text 作用于原生标题栏（SystemWindow 示例窗可见），ChromeWindow 不联动 -->
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <TextBlock Text="Win11 边框色：" VerticalAlignment="Center" />
                 <ComboBox x:Name="BorderColorBox" Width="150" SelectedIndex="0" />
@@ -87,7 +97,8 @@
                  仅材质档可用 -->
             <CheckBox x:Name="ExtendBackdropCheck" Content="材质扩展至客户区（需同时背景透明）"
                       IsChecked="True" Margin="0,4,0,0" />
-            <!-- KeepActiveVisuals 演示：失活时材质亮暗/标题栏前景背景/阴影/边框整体保持激活观感 -->
+            <!-- KeepActiveVisuals 演示：失活时材质不转暗淡（初衷）；SystemWindow
+                 上标题栏/阴影/边框连带保持（副作用），ChromeWindow 自绘标题栏失活转灰照常 -->
             <CheckBox x:Name="KeepActiveCheck" Content="失活保持激活观感（KeepActiveVisuals）" Margin="0,4,0,0" />
                     </StackPanel>
                 </ScrollViewer>

@@ -1,0 +1,708 @@
+using System;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using WinFrame.Interop;
+using WinFrame.Native;
+using Xunit;
+
+namespace WinFrame.Tests
+{
+    /// <summary>自定义标题栏按钮支持：命中分发、NC 交互、三键命令、字形渲染。</summary>
+    public class TitleBarTests
+    {
+        // 标题栏图标字体字形（见 Themes/Generic.xaml）：最小化 U+F02B7（SMP
+        // 私用区，代理对）/ 最大化 U+F533 / 还原 U+EB95 / 关闭 U+F369。
+        // C# 源必须用转义序列（字面不可见字符会被工具链写坏编码）。
+        private const string MinimizeGlyph = "\U000F02B7";
+        private const string MaximizeGlyph = "\U0000F533";
+        private const string RestoreGlyph = "\U0000EB95";
+        private const string CloseGlyph = "\U0000F369";
+
+        [Fact]
+        public void Hit_test_annotation_inherits_to_children()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var panel = new System.Windows.Controls.StackPanel();
+                ChromeWindow.SetHitTest(panel, HitTestCode.Caption);
+                var child = new System.Windows.Controls.Border();
+                panel.Children.Add(child);
+                Assert.Equal(HitTestCode.Caption, ChromeWindow.GetHitTest(child));
+
+                // 未标注默认 Client（客户区路由）
+                Assert.Equal(HitTestCode.Client,
+                    ChromeWindow.GetHitTest(new System.Windows.Controls.Border()));
+            });
+        }
+
+        [Fact]
+        public void Resize_hit_test_rect_compare()
+        {
+            // 纯矩形比较：inner 嵌在 outer 里的带区命中
+            var outer = new RECT { left = 0, top = 0, right = 100, bottom = 80 };
+            var inner = new RECT { left = 8, top = 8, right = 92, bottom = 72 };
+            Assert.Equal(HitTestCode.Left, ChromeWindow.GetResizeHitTest(2, 40, outer, inner));
+            Assert.Equal(HitTestCode.Right, ChromeWindow.GetResizeHitTest(96, 40, outer, inner));
+            Assert.Equal(HitTestCode.Top, ChromeWindow.GetResizeHitTest(50, 2, outer, inner));
+            Assert.Equal(HitTestCode.Bottom, ChromeWindow.GetResizeHitTest(50, 76, outer, inner));
+            Assert.Equal(HitTestCode.TopLeft, ChromeWindow.GetResizeHitTest(2, 2, outer, inner));
+            Assert.Equal(HitTestCode.BottomRight, ChromeWindow.GetResizeHitTest(96, 76, outer, inner));
+            Assert.Equal(HitTestCode.Nowhere, ChromeWindow.GetResizeHitTest(50, 40, outer, inner));
+        }
+
+        [Fact]
+        public void Nc_hit_test_dispatches_title_bar_roles()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var minimize = FindVisual<TitleBarButton>(window, b => ChromeWindow.GetHitTest(b) == HitTestCode.Minimize);
+                    Assert.NotNull(minimize);
+
+                    // 三键：按钮中心命中对应 HT 码
+                    Point minCenter = minimize.PointToScreen(
+                        new Point(minimize.ActualWidth / 2, minimize.ActualHeight / 2));
+                    Assert.Equal((int)HitTestCode.Minimize, HitTest(window, minCenter));
+
+                    // 标题栏非标注区默认 Caption（可拖拽）
+                    var titleBar = FindVisual<TitleBar>(window, null);
+                    Assert.NotNull(titleBar);
+                    Point captionPoint = titleBar.PointToScreen(new Point(150, titleBar.ActualHeight / 2));
+                    Assert.Equal((int)HitTestCode.Caption, HitTest(window, captionPoint));
+
+                    // 内容区 HTCLIENT
+                    Point clientPoint = window.PointToScreen(new Point(200, 180));
+                    Assert.Equal((int)HitTestCode.Client, HitTest(window, clientPoint));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Top_edge_resize_band_compensates_zero_anchor()
+        {
+            // Win11 顶锚 0px（无 NC 顶带）：补偿带自窗口顶向下延伸一个边框厚，
+            // 顶边仍可 resize（三键上方除外）
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    if (!OsInfo.IsWin11OrNewer) return; // Win10 顶锚 1px，补偿带差异待实测
+
+                    NativeMethods.GetWindowRect(window.Handle, out RECT wr);
+                    // 靠左的顶边点（避开三键/角区）：补偿带判 HTTOP
+                    Point topPoint = new Point(wr.left + 120, wr.top + 1);
+                    Assert.Equal((int)HitTestCode.Top, HitTest(window, topPoint));
+                    // 角区斜向
+                    Point cornerPoint = new Point(wr.left + 1, wr.top + 1);
+                    Assert.Equal((int)HitTestCode.TopLeft, HitTest(window, cornerPoint));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Resize_grip_hits_bottom_right_when_visible()
+        {
+            // CanResizeWithGrip：原生 ResizeGrip 可见、命中=右下角 resize
+            //（方向码标注透传），紧邻手柄的客户区不受影响
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow
+                {
+                    Width = 400,
+                    Height = 260,
+                    ResizeMode = ResizeMode.CanResizeWithGrip,
+                };
+                window.Show();
+                try
+                {
+                    var grip = FindVisual<ResizeGrip>(window, null);
+                    Assert.NotNull(grip);
+                    Assert.Equal(Visibility.Visible, grip.Visibility);
+
+                    // 手柄中心：NC 命中=右下角 resize
+                    Point center = grip.PointToScreen(
+                        new Point(grip.ActualWidth / 2, grip.ActualHeight / 2));
+                    Assert.Equal((int)HitTestCode.BottomRight, HitTest(window, center));
+
+                    // 紧邻手柄内侧的客户区仍是 HTCLIENT
+                    Point inside = window.PointToScreen(new Point(360, 220));
+                    Assert.Equal((int)HitTestCode.Client, HitTest(window, inside));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Resize_grip_hidden_by_default()
+        {
+            // 默认 CanResize：手柄隐藏（边缘 resize 由热区承担）
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    Assert.Null(FindVisual<ResizeGrip>(window, g => g.IsVisible));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Resize_grip_hidden_when_maximized()
+        {
+            // 最大化不可 resize：手柄隐藏
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow
+                {
+                    Width = 400,
+                    Height = 260,
+                    ResizeMode = ResizeMode.CanResizeWithGrip,
+                };
+                window.Show();
+                try
+                {
+                    window.WindowState = WindowState.Maximized;
+                    Assert.Null(FindVisual<ResizeGrip>(window, g => g.IsVisible));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Caption_buttons_execute_commands()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    // 最小化
+                    ClickCaptionButton(window, HitTestCode.Minimize);
+                    Assert.Equal(WindowState.Minimized, window.WindowState);
+                    window.WindowState = WindowState.Normal;
+
+                    // 最大化 → 还原
+                    ClickCaptionButton(window, HitTestCode.Maximize);
+                    Assert.Equal(WindowState.Maximized, window.WindowState);
+                    ClickCaptionButton(window, HitTestCode.Maximize);
+                    Assert.Equal(WindowState.Normal, window.WindowState);
+
+                    // 关闭：Close 在消息处理中被延迟销毁，断言同步触发的 Closing
+                    bool closing = false;
+                    window.Closing += (s2, e2) => closing = true;
+                    ClickCaptionButton(window, HitTestCode.Close);
+                    Assert.True(closing);
+                }
+                finally
+                {
+                    if (window.IsLoaded) window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Caption_button_path_fires_state_changing()
+        {
+            // 三键走系统命令管线（与原生标题栏按钮/系统菜单同路径）：
+            // StateChanging 事前触发且 Cancel 可阻止
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    bool fired = false;
+                    window.StateChanging += (s2, e2) =>
+                    {
+                        fired = true;
+                        e2.Cancel = true;
+                    };
+                    ClickCaptionButton(window, HitTestCode.Maximize);
+                    Assert.True(fired);
+                    Assert.Equal(WindowState.Normal, window.WindowState);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Caption_double_click_toggles_maximize()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONDBLCLK, (int)HitTestCode.Caption);
+                    Assert.Equal(WindowState.Maximized, window.WindowState);
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONDBLCLK, (int)HitTestCode.Caption);
+                    Assert.Equal(WindowState.Normal, window.WindowState);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Button_double_click_does_not_toggle_maximize()
+        {
+            // 三键双击不放大窗口（按钮按压/释放语义，无双击放大）
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONDBLCLK, (int)HitTestCode.Close);
+                    Assert.Equal(WindowState.Normal, window.WindowState);
+                    Assert.True(window.IsLoaded); // 双击也不执行关闭
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Nc_hover_pressed_written_back()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var minimize = FindVisual<TitleBarButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Minimize);
+                    Assert.NotNull(minimize);
+
+                    // 命中按钮 → hover 回写
+                    Point minCenter = minimize.PointToScreen(
+                        new Point(minimize.ActualWidth / 2, minimize.ActualHeight / 2));
+                    HitTest(window, minCenter);
+                    Assert.True(ChromeWindow.GetIsNonClientHovered(minimize));
+
+                    // 按下回写 pressed；DOWN 不执行命令（释放才执行）
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONDOWN, (int)HitTestCode.Minimize);
+                    Assert.True(ChromeWindow.GetIsNonClientPressed(minimize));
+                    Assert.Equal(WindowState.Normal, window.WindowState);
+                    // 抬起执行命令并清除 pressed
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONUP, (int)HitTestCode.Minimize);
+                    Assert.False(ChromeWindow.GetIsNonClientPressed(minimize));
+                    Assert.Equal(WindowState.Minimized, window.WindowState);
+                    window.WindowState = WindowState.Normal;
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Title_bar_present_in_default_template()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260, Title = "TB" };
+                window.Show();
+                try
+                {
+                    var titleBar = FindVisual<TitleBar>(window, null);
+                    Assert.NotNull(titleBar);
+                    // 中区内容槽默认绑定窗口 Title
+                    Assert.Equal("TB", titleBar.Content);
+                    Assert.Equal(3, CountCaptionButtons(window));
+                    // 最大化是双态按钮（TitleBarToggleButton）
+                    Assert.NotNull(FindVisual<TitleBarToggleButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Title_bar_content_client_annotation_routes_to_client()
+        {
+            // 中区自定义交互控件标 Client：命中走客户区路由（收得到
+            // 点击），不落入 Caption 拖拽语义
+            StaTestRunner.Run(() =>
+            {
+                var button = new TitleBarButton { Width = 48, Content = "H" };
+                ChromeWindow.SetHitTest(button, HitTestCode.Client);
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    // TitleBar 在窗口模板里，Show 后经视觉树设中区内容
+                    FindVisual<TitleBar>(window, null).Content = button;
+                    button.UpdateLayout();
+                    Assert.True(button.ActualWidth > 0);
+
+                    Point center = button.PointToScreen(
+                        new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+                    Assert.Equal((int)HitTestCode.Client, HitTest(window, center));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Title_bar_glyphs_render_with_icon_font()
+        {
+            // 三键字形经标题栏图标字体渲染：字体资源可加载、字形真实出像素
+            //（最小化字形在 SMP 私用区，代理对渲染是实测关注点）
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var glyph = FindVisual<TextBlock>(window, t => t.Text == MinimizeGlyph);
+                    Assert.NotNull(glyph);
+                    Assert.Contains("FluentSystemIcons-Regular", glyph.FontFamily.FamilyNames.Values);
+
+                    // 渲染字形到位图：非全透明即字形存在且文本管线出图
+                    var ft = new FormattedText(glyph.Text, CultureInfo.InvariantCulture,
+                        FlowDirection.LeftToRight,
+                        new Typeface(glyph.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+                        glyph.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(glyph).PixelsPerDip);
+                    var dv = new DrawingVisual();
+                    using (DrawingContext dc = dv.RenderOpen())
+                    {
+                        dc.DrawText(ft, new Point(0, 0));
+                    }
+                    var bmp = new RenderTargetBitmap(48, 48, 96, 96, PixelFormats.Pbgra32);
+                    bmp.Render(dv);
+                    var pixels = new byte[48 * 48 * 4];
+                    bmp.CopyPixels(pixels, 48 * 4, 0);
+                    bool anyInk = false;
+                    for (int i = 3; i < pixels.Length; i += 4)
+                    {
+                        if (pixels[i] != 0) { anyInk = true; break; }
+                    }
+                    Assert.True(anyInk);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Maximize_toggle_tracks_window_state()
+        {
+            // 双态按钮跟随窗口状态：IsChecked 与字形随最大化/还原切换
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var max = FindVisual<TitleBarToggleButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
+                    Assert.NotNull(max);
+                    Assert.False(max.IsChecked);
+                    Assert.Equal(MaximizeGlyph, GlyphText(max));
+
+                    window.WindowState = WindowState.Maximized;
+                    Assert.True(max.IsChecked);
+                    Assert.Equal(RestoreGlyph, GlyphText(max));
+
+                    window.WindowState = WindowState.Normal;
+                    Assert.False(max.IsChecked);
+                    Assert.Equal(MaximizeGlyph, GlyphText(max));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Tool_window_hides_min_max_buttons()
+        {
+            // ToolWindow（工具窗口）：原生语义只有关闭键
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260, WindowStyle = WindowStyle.ToolWindow };
+                window.Show();
+                try
+                {
+                    var min = FindVisual<TitleBarButton>(window, b => ChromeWindow.GetHitTest(b) == HitTestCode.Minimize);
+                    var max = FindVisual<TitleBarToggleButton>(window, b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
+                    var close = FindVisual<TitleBarButton>(window, b => ChromeWindow.GetHitTest(b) == HitTestCode.Close);
+                    Assert.Equal(Visibility.Collapsed, min.Visibility);
+                    Assert.Equal(Visibility.Collapsed, max.Visibility);
+                    Assert.Equal(Visibility.Visible, close.Visibility);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Title_keeps_left_inset_without_icon()
+        {
+            // 图标塌掉（无 Icon）时标题仍保持 8 左内距（WPF 逻辑坐标，DPI 无关）
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260, Title = "Inset" };
+                window.Show();
+                try
+                {
+                    var title = FindVisual<TextBlock>(window, t => t.Text == "Inset");
+                    Assert.NotNull(title);
+                    Assert.Equal(8, title.TranslatePoint(new Point(0, 0), window).X, 3);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Window_style_none_hides_title_bar()
+        {
+            // WindowStyle.None：无 chrome 语义，整个标题栏隐藏
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260, WindowStyle = WindowStyle.None };
+                window.Show();
+                try
+                {
+                    var titleBar = FindVisual<TitleBar>(window, null);
+                    Assert.NotNull(titleBar);
+                    Assert.Equal(Visibility.Collapsed, titleBar.Visibility);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Title_bar_colors_decoupled_from_dark_mode()
+        {
+            // 标题栏色彩与 DwmUseDarkMode 完全解耦：库不写窗口 Resources
+            // （token 默认值在主题字典，由样式内 DynamicResource 消费；
+            // 深色主题由使用方自行覆盖，主题字典键不在运行时查找链上）
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    Assert.False(window.Resources.Contains("TitleBar.Foreground"));
+                    Assert.False(window.Resources.Contains("TitleBar.Background"));
+
+                    window.DwmUseDarkMode = true;
+                    Assert.False(window.Resources.Contains("TitleBar.Foreground"));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Nc_hover_pressed_triggers_apply_token_background()
+        {
+            // hover/pressed 回写经样式触发器落到背景（token 在主题字典内
+            // 经 StaticResource 解析期绑定——DynamicResource 不进运行时
+            // 资源链，解析不到，视觉反馈链路以此锁定）
+            StaTestRunner.Run(() =>
+            {
+                var button = new TitleBarButton { Width = 100, Height = 32 };
+                var window = new ChromeWindow { Width = 400, Height = 260, Content = button };
+                window.Show();
+                try
+                {
+                    button.SetValue(ChromeWindow.IsNonClientHoveredKey, true);
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(
+                        () => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                    var hover = button.Background as SolidColorBrush;
+                    Assert.NotNull(hover);
+                    Assert.Equal(Color.FromArgb(0x1A, 0x0B, 0x0B, 0x0C), hover.Color);
+
+                    button.SetValue(ChromeWindow.IsNonClientPressedKey, true);
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(
+                        () => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                    var pressed = button.Background as SolidColorBrush;
+                    Assert.NotNull(pressed);
+                    Assert.Equal(Color.FromArgb(0x33, 0x0B, 0x0B, 0x0C), pressed.Color);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Default_style_tokens_apply_foreground()
+        {
+            // 普通 Setter 的 token 前景（TitleBar.Foreground=#0B0B0C，
+            // Button 默认前景纯黑 #000000，可分辨）
+            StaTestRunner.Run(() =>
+            {
+                var button = new TitleBarButton { Width = 100, Height = 32 };
+                var window = new ChromeWindow { Width = 400, Height = 260, Content = button };
+                window.Show();
+                try
+                {
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(
+                        () => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                    var fg = button.Foreground as SolidColorBrush;
+                    Assert.NotNull(fg);
+                    Assert.Equal(Color.FromRgb(0x0B, 0x0B, 0x0C), fg.Color);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Implicit_style_merges_with_theme_style()
+        {
+            // 使用方隐式 Style 只覆盖所设属性，theme style 其余 Setter/模板
+            // 保留（合并而非整替换）——轻覆盖定制路径的契约
+            StaTestRunner.Run(() =>
+            {
+                var button = new TitleBarButton();
+                var style = new Style(typeof(TitleBarButton));
+                style.Setters.Add(new Setter(
+                    System.Windows.Controls.Control.ForegroundProperty, Brushes.Green));
+                var window = new ChromeWindow
+                {
+                    Width = 400,
+                    Height = 260,
+                    Content = button,
+                };
+                window.Resources[typeof(TitleBarButton)] = style;
+                window.Show();
+                try
+                {
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(
+                        () => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                    Assert.Equal(Brushes.Green, button.Foreground);
+                    // theme Setter Width=48 保留（隐式 Style 未设则回落）
+                    Assert.Equal(48, button.Width);
+                    Assert.NotNull(button.Template);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        // ── helpers ──
+
+        private static nint MakeLParam(int x, int y)
+            => (nint)(((long)(short)y << 16) | ((long)(short)x & 0xFFFF));
+
+        private static int HitTest(ChromeWindow window, Point screenPoint)
+            => (int)NativeMethods.SendMessage(
+                window.Handle, NativeConstants.WM_NCHITTEST, 0,
+                MakeLParam((int)screenPoint.X, (int)screenPoint.Y));
+
+        private static void SendMessage(ChromeWindow window, uint msg, int wParam)
+            => NativeMethods.SendMessage(window.Handle, msg, (nint)wParam, 0);
+
+        private static void ClickCaptionButton(ChromeWindow window, HitTestCode hitTest)
+        {
+            int ht = (int)hitTest;
+            SendMessage(window, NativeConstants.WM_NCLBUTTONDOWN, ht);
+            SendMessage(window, NativeConstants.WM_NCLBUTTONUP, ht);
+        }
+
+        private static string GlyphText(DependencyObject button)
+            => FindVisual<TextBlock>(button, null).Text;
+
+        private static int CountCaptionButtons(ChromeWindow window)
+        {
+            int count = 0;
+            Walk(window);
+            return count;
+
+            void Walk(DependencyObject parent)
+            {
+                if (parent is TitleBarButton || parent is TitleBarToggleButton) count++;
+                int n = VisualTreeHelper.GetChildrenCount(parent);
+                for (int i = 0; i < n; i++) Walk(VisualTreeHelper.GetChild(parent, i));
+            }
+        }
+
+        private static T FindVisual<T>(DependencyObject root, Func<T, bool> predicate)
+            where T : DependencyObject
+        {
+            return Walk(root);
+
+            T Walk(DependencyObject parent)
+            {
+                T hit = parent as T;
+                if (hit != null && (predicate == null || predicate(hit)))
+                    return hit;
+                int n = VisualTreeHelper.GetChildrenCount(parent);
+                for (int i = 0; i < n; i++)
+                {
+                    T r = Walk(VisualTreeHelper.GetChild(parent, i));
+                    if (r != null) return r;
+                }
+                return null;
+            }
+        }
+    }
+}

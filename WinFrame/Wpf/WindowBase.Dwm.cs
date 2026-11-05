@@ -53,8 +53,10 @@ namespace WinFrame
                 new PropertyMetadata(DwmColor.Default, OnDwmAppearanceChanged));
 
         /// <summary>
-        /// DWM 标题栏背景颜色。Win11+ 有效，Win10 上静默无效；
-        /// None = 透明标题栏。自定义色会覆盖深色模式的标题栏观感。
+        /// DWM 标题栏背景颜色，原生标题栏窗口专属（自绘标题栏窗口无可
+        /// 着色的原生标题栏，设置无视觉效果）。Win11+ 有效，Win10 上
+        /// 静默无效；None = 透明标题栏。自定义色会覆盖深色模式的
+        /// 标题栏观感。
         /// </summary>
         public DwmColor DwmCaptionColor
         {
@@ -67,8 +69,9 @@ namespace WinFrame
                 new PropertyMetadata(DwmColor.Default, OnDwmAppearanceChanged));
 
         /// <summary>
-        /// DWM 标题文字颜色。Win11+ 有效，Win10 上静默无效。
-        /// 官方未定义 None 态（按 Default 处理）。
+        /// DWM 标题文字颜色，原生标题栏窗口专属（自绘标题栏窗口无可
+        /// 着色的原生标题栏，设置无视觉效果）。Win11+ 有效，Win10 上
+        /// 静默无效；官方未定义 None 态（按 Default 处理）。
         /// </summary>
         public DwmColor DwmTextColor
         {
@@ -119,10 +122,12 @@ namespace WinFrame
         public bool IsBackdropActive => (bool)GetValue(IsBackdropActiveProperty);
 
         /// <summary>
-        /// 失活时是否保持 DWM 整体激活观感：标题栏前景/背景色、阴影颜色与
-        /// 半径、边框颜色保持不变（Win10 同样生效），Win11 上另含背景材质
-        /// 亮暗。默认 false（随系统失活变灰）。材质亮暗另受 DwmUseDarkMode
-        /// 影响。
+        /// 失活时是否保持激活观感，默认 false（随系统失活变灰）。初衷是
+        /// 背景特效：失活时材质不转暗淡（Win11，亮暗另受 DwmUseDarkMode
+        /// 影响）。拦截的是整个 inactive 渲染，SystemWindow 上标题栏前景/
+        /// 背景色、阴影颜色与半径、边框颜色一并无变化——副作用而非目标
+        /// （Win10 同样生效）；ChromeWindow 不复刻，自绘标题栏失活转灰
+        /// 照常。
         /// </summary>
         public bool KeepActiveVisuals
         {
