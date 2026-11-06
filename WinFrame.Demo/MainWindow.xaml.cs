@@ -12,7 +12,6 @@ namespace WinFrame.Demo
         public MainWindow()
         {
             InitializeComponent();
-            Icon = MakeDemoIcon();
             Loaded += (s, e) =>
                 StatusText.Text = $"Handle=0x{Handle:X}  DWM={(IsDwmEnabled ? "on" : "off")}";
             // 模态对话框：ShowDialog 持有期间 owner 被 WS_DISABLED，演示禁用遮罩
@@ -44,6 +43,7 @@ namespace WinFrame.Demo
             ResizeModeBox.SelectedItem = ResizeMode.CanResize;
             WindowStyleBox.SelectionChanged += (s, e) => WindowStyle = (WindowStyle)WindowStyleBox.SelectedItem;
             ResizeModeBox.SelectionChanged += (s, e) => ResizeMode = (ResizeMode)ResizeModeBox.SelectedItem;
+            ShowIconCheck.Click += (s, e) => ShowIcon = ShowIconCheck.IsChecked == true;
             // 两类窗口对照：原生 chrome 与自绘标题栏，样式/能力全量同步主窗
             OpenSystemWindowButton.Click += (s, e) =>
             {
@@ -53,7 +53,6 @@ namespace WinFrame.Demo
                     Title = "SystemWindow",
                     Width = 420,
                     Height = 260,
-                    Icon = this.Icon,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
                     Content = new System.Windows.Controls.TextBlock
                     {
@@ -83,7 +82,6 @@ namespace WinFrame.Demo
                     Title = "ChromeWindow",
                     Width = 520,
                     Height = 320,
-                    Icon = this.Icon,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
                     Content = new System.Windows.Controls.StackPanel
                     {
@@ -252,7 +250,7 @@ namespace WinFrame.Demo
         {
             DependencyProperty[] dps =
             {
-                WindowStyleProperty, ResizeModeProperty,
+                WindowStyleProperty, ResizeModeProperty, ShowIconProperty,
                 DwmUseDarkModeProperty, DwmCornerProperty,
                 DwmBorderColorProperty, DwmCaptionColorProperty,
                 DwmTextColorProperty, DwmBackdropTypeProperty,
@@ -297,20 +295,6 @@ namespace WinFrame.Demo
                 ? (glass ? GlassDarkBackground : DarkSampleBackground)
                 : (glass ? GlassLightBackground : SystemColors.WindowBrush);
             sample.Foreground = dark ? LightSampleText : SystemColors.ControlTextBrush;
-        }
-
-        // 演示图标：几何绘制免资源文件（消费侧自备图标资源）
-        private static ImageSource MakeDemoIcon()
-        {
-            var visual = new DrawingVisual();
-            using (DrawingContext dc = visual.RenderOpen())
-            {
-                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x3B, 0x6E, 0xC2)), null, new Rect(0, 0, 16, 16));
-                dc.DrawRectangle(Brushes.White, null, new Rect(4, 4, 8, 8));
-            }
-            var image = new DrawingImage(visual.Drawing);
-            image.Freeze();
-            return image;
         }
 
         private void OnSystemThemeChanged(bool isDark) => ApplyAppTheme(isDark);

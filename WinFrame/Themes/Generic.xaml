@@ -167,16 +167,21 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <!-- 图标塌掉时列宽 0，标题起点=TitleBar 默认
-                                 Padding（8），间距经属性可调 -->
+                                 Padding（8），间距经属性可调。显示源=生效图标
+                                 （Icon 优先，空则原生解析链兜底）；显隐由
+                                 ShowIcon 驱动，解析无果（null）也塌 -->
                             <Image Grid.Column="0"
                                    Width="16" Height="16"
                                    Margin="0,0,8,0"
                                    VerticalAlignment="Center"
-                                   Source="{Binding Icon, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}">
+                                   Source="{Binding EffectiveIcon, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}">
                                 <Image.Style>
                                     <Style TargetType="{x:Type Image}">
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Icon, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="{x:Null}">
+                                            <DataTrigger Binding="{Binding ShowIcon, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding EffectiveIcon, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="{x:Null}">
                                                 <Setter Property="Visibility" Value="Collapsed" />
                                             </DataTrigger>
                                         </Style.Triggers>

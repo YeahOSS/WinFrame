@@ -686,10 +686,12 @@ namespace WinFrame.Tests
         [Fact]
         public void Title_keeps_left_inset_without_icon()
         {
-            // 图标塌掉（无 Icon）时标题仍保持 8 左内距（WPF 逻辑坐标，DPI 无关）
+            // 图标塌掉（ShowIcon=false）时标题仍保持 8 左内距（WPF 逻辑坐标，
+            // DPI 无关）。塌陷语义=ShowIcon 驱动——Icon 为空时显示原生解析
+            // 图标（EffectiveIcon 兜底），不再塌
             StaTestRunner.Run(() =>
             {
-                var window = new ChromeWindow { Width = 400, Height = 260, Title = "Inset" };
+                var window = new ChromeWindow { Width = 400, Height = 260, Title = "Inset", ShowIcon = false };
                 window.Show();
                 try
                 {

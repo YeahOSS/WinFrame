@@ -48,6 +48,23 @@ namespace WinFrame.Interop
                 ? SetWindowLongPtrW(hWnd, nIndex, dwNewLong)
                 : (nint)SetWindowLongW(hWnd, nIndex, (int)dwNewLong);
 
+        // GetClassLongPtrW 仅 64 位系统导出，32 位进程只有 GetClassLongW
+        //（同 GetWindowLongPtr 范式）。图标类索引 GCLP_HICON/GCLP_HICONSM
+        [DllImport("user32.dll", EntryPoint = "GetClassLongPtrW", ExactSpelling = true)]
+        private static extern nint GetClassLongPtrW(nint hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "GetClassLongW", ExactSpelling = true)]
+        private static extern uint GetClassLongW(nint hWnd, int nIndex);
+
+        internal static nint GetClassLongPtr(nint hWnd, int nIndex)
+            => IntPtr.Size == 8
+                ? GetClassLongPtrW(hWnd, nIndex)
+                : (nint)GetClassLongW(hWnd, nIndex);
+
+        // 系统共享图标（hInstance=0 + 整数资源 ID）：句柄不归调用方，勿销毁
+        [DllImport("user32.dll", EntryPoint = "LoadIconW", ExactSpelling = true)]
+        internal static extern nint LoadIcon(nint hInstance, nint lpIconName);
+
         // ── 窗口几何与系统度量 ──
 
         // LPARAM 坐标宏：有符号 16 位拆分（NC 鼠标消息的 lParam 为屏幕像素）

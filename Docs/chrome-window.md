@@ -13,10 +13,11 @@ SystemWindow 同享）延后；全屏是基座能力，SystemWindow 同享。
 手段表），主题引擎不显示原生系统菜单。实测（原生 WPF Window 探查，
 WinFrame.Labs.NativeChrome，2026-11-05/06）：NOSYSMENU 只抑制图标单击
 菜单与双击默认命令，Alt+Space 与标题栏右键菜单不受影响（未耦合）；
-NODRAWICON 是纯绘制抑制（设/清位均不触发重绘，效果随重绘显形：单独设
-图标不消失，重设图标触发重绘后消失、占位保留），须配合 NOSYSMENU 才
-隐图标且标题前移，两位且须**同设同清**——分次清位有顺序黏滞（先清
-菜单位再清图标位则图标空白不回绘）。原生系统菜单影响 Snap Layout 与
+NODRAWICON 是纯绘制抑制，**单独设/清该一位不触发重绘**（效果随重绘
+显形：单独设图标不消失，重设图标触发重绘后消失、占位保留），须配合
+NOSYSMENU 才隐图标且标题前移；两位**同设同清（单次调用）自带触发
+重绘**（NOSYSMENU 动标题栏布局即重排），效果立即显形。两位且须同设
+同清——分次清位有顺序黏滞（先清菜单位再清图标位则图标空白不回绘）。原生系统菜单影响 Snap Layout 与
 标题栏材质（消费侧实测）；WS_SYSMENU 样式位是更高优先级的总闸：剥掉
 后图标+三键不绘制、菜单全路径禁绝，但**标题栏区域与 caption 语义仍在**
 （空白标题栏可拖拽、双击最大化还原，Alt+F4、Win+箭头与拖顶贴靠浮窗
@@ -36,10 +37,40 @@ NODRAWICON 是纯绘制抑制（设/清位均不触发重绘，效果随重绘�
 后续计划支持菜单自定义——获取原生菜单文本与命令、插入新菜单项、
 由调用方主题自绘，届时不走原生菜单渲染。
 
-ShowIcon 支持（未实现，路线已定）：隐藏图标采 WTNCA 路线（NODRAWICON+
-NOSYSMENU 同设同清，单次调用 dwMask=0x6），比仿 WinForms 方案
-（WS_EX_DLGMODALFRAME + 清 WM_SETICON 句柄 + 拦截更新）简洁直接；
-仿 WinForms 方案留 Labs 对照（WinFrame.Labs.NativeChrome）。
+### ShowIcon 支持
+
+标题栏图标显隐，`WindowBase.ShowIcon`（默认 true）两种落地：
+
+- **SystemWindow**（Win32 绘制抑制）：隐藏图标采 WTNCA 路线——
+  NODRAWICON+NOSYSMENU **同设同清**（单次调用 dwMask=0x6；两位分次
+  清位有顺序黏滞，探查定稿），比仿 WinForms 方案（WS_EX_DLGMODALFRAME
+  + 清 WM_SETICON 句柄 + 拦截更新）简洁直接；仿 WinForms 方案留
+  Labs 对照（WinFrame.Labs.NativeChrome）。同设同清单次调用自带触发
+  重绘，显隐立即见效（探查实测）。
+- **ChromeWindow**（界面可见性）：自绘标题栏的图标元素直接绑定显隐
+  （模板触发器），不动 WTNCA（原生 chrome 移除本来恒抑制）。
+
+### 图标源解析（EffectiveIcon）
+
+自绘标题栏的图标显示源是只读属性 `EffectiveIcon`：`Icon` 非空即
+`Icon` 本身；空则解析原生图标（与原生标题栏此时的图标对齐）。链序按
+官方 WM_GETICON 文档 Remarks 推荐：
+
+1. `WM_GETICON(ICON_SMALL2)`——**lParam 传被取图标的 DPI**（官方语义：
+   查询方按目标 DPI 要图标，应答方可按 DPI 返不同图标），应答含
+   DefWindowProc 对 WM_SETICON 图标的回落；
+2. `GetClassLongPtr(GCLP_HICONSM)` → `GCLP_HICON`——窗口类图标；
+3. `LoadIcon(IDI_APPLICATION)`——系统默认应用图标兜底，自绘标题栏
+   总有图标可显示。
+
+链上句柄均为共享/非拥有句柄（勿销毁），HICON 经
+`Imaging.CreateBitmapSourceFromHIcon` 转冻结 BitmapSource。刷新时机：
+句柄就绪、`Icon` 变更、`WM_DPICHANGED`（按新 DPI 重解析）。
+验证：ShowIconTests 8 条——显隐默认值/两类窗口落地/显隐初始值窗口
+显示前生效/生效图标优先级与回落/Icon 变更跟随/解析链与 DPI 查询两档
+（全绿）。全量 77 条中 1 条（TitleBarTests 的 NCMOUSELEAVE 复查测试）
+依赖真实光标（SetCursorPos），光标被操作的环境下稳定失败、纯基线
+复现同样失败，与本特性无关。
 
 ## 原生 chrome 移除
 

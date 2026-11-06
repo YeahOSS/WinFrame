@@ -21,11 +21,28 @@ namespace WinFrame.Interop
         // lParam=TITLEBARINFOEX*，DefWindowProc 按原生按钮位置填充
         public const uint WM_GETTITLEBARINFOEX = 0x033F;
         public const uint WM_SYSCOMMAND = 0x0112;
+        // 图标查询：WM_GETICON 的 lParam=被取图标的 DPI（查询方按目标
+        // DPI 要图标，应答方可按 DPI 返不同图标）
+        public const uint WM_GETICON = 0x007F;
+        // wParam 类型码 ICON_SMALL2=应用提供的小图标（缺省回落系统生成
+        // 图标，XP+ 语义），标题栏显示首选
+        public const int ICON_SMALL2 = 2;
         public const uint WM_ENTERSIZEMOVE = 0x0231;
         public const uint WM_EXITSIZEMOVE = 0x0232;
         // 客户区鼠标族：NC 按钮 SetCapture 后以客户区形式进来（NC 族停发）
         public const uint WM_MOUSEMOVE = 0x0200;
         public const uint WM_LBUTTONUP = 0x0202;
+        // 顶层 DPI 变化（每监视器 DPI）：wParam=新 DPI（x 低 16 位/y 高 16 位），
+        // 图标按新 DPI 重解析
+        public const uint WM_DPICHANGED = 0x02E0;
+
+        // ── GetClassLongPtr（窗口类图标，nIndex）──
+        public const int GCLP_HICON = -14;
+        public const int GCLP_HICONSM = -34;
+
+        // ── LoadIcon（系统共享图标）──
+        // MAKEINTRESOURCE(32512)：默认应用图标（lpIconName 走整数资源 ID）
+        public const int IDI_APPLICATION = 32512;
 
         // NCHITTEST 码不走常量：公开枚举 HitTestCode 即完整码表（值一致），
         // 内外共用一套（见 Wpf/HitTestCode.cs）

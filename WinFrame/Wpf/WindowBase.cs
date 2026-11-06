@@ -85,6 +85,8 @@ namespace WinFrame
             OnHandleReady();
             _isDwmEnabled = DwmWindow.IsCompositionEnabled();
             ApplyDwmAppearance();
+            ApplyShowIcon();
+            UpdateEffectiveIcon();
         }
 
         /// <summary>HWND 就绪通知：子类在此做样式/DWM 初始化。</summary>
@@ -119,6 +121,12 @@ namespace WinFrame
 
                 case WM_NCLBUTTONDOWN:
                     HandleNcLButtonDown(wParam);
+                    break;
+
+                case WM_DPICHANGED:
+                    // 每监视器 DPI 变化：生效图标按新 DPI 重解析
+                    //（不吞，WPF/默认处理照常）
+                    UpdateEffectiveIcon();
                     break;
 
                 case WM_NCACTIVATE:
