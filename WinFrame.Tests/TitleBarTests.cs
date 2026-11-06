@@ -336,6 +336,202 @@ namespace WinFrame.Tests
         }
 
         [Fact]
+        public void Release_on_different_button_does_not_execute()
+        {
+            // 释放与按下不同键=取消（原生按钮语义）：按下最大化拖到关闭上
+            // 释放，不执行任一命令、pressed 归属清除
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var maxButton = FindVisual<TitleBarToggleButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
+                    Assert.NotNull(maxButton);
+
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONDOWN, (int)HitTestCode.Maximize);
+                    Assert.True(ChromeWindow.GetIsNonClientPressed(maxButton));
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONUP, (int)HitTestCode.Close);
+                    Assert.Equal(WindowState.Normal, window.WindowState);
+                    Assert.True(window.IsLoaded); // 未关窗
+                    Assert.False(ChromeWindow.GetIsNonClientPressed(maxButton));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Release_on_non_button_cancels()
+        {
+            // 按下拖到拖拽区释放=取消
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var minimize = FindVisual<TitleBarButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Minimize);
+                    Assert.NotNull(minimize);
+
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONDOWN, (int)HitTestCode.Minimize);
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONUP, (int)HitTestCode.Caption);
+                    Assert.Equal(WindowState.Normal, window.WindowState);
+                    Assert.False(ChromeWindow.GetIsNonClientPressed(minimize));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Captured_release_executes_same_key()
+        {
+            // SetCapture 后释放以 WM_LBUTTONUP 进来（NC 族停发）：释放点
+            // 重查命中，同键执行命令
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var minimize = FindVisual<TitleBarButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Minimize);
+                    Assert.NotNull(minimize);
+                    Point minCenter = minimize.PointToScreen(
+                        new Point(minimize.ActualWidth / 2, minimize.ActualHeight / 2));
+
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONDOWN, (int)HitTestCode.Minimize);
+                    SendMessage(window, NativeConstants.WM_LBUTTONUP, 0, ClientLParam(window, minCenter));
+                    Assert.Equal(WindowState.Minimized, window.WindowState);
+                    Assert.False(ChromeWindow.GetIsNonClientPressed(minimize));
+                    window.WindowState = WindowState.Normal;
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Captured_release_on_other_point_cancels()
+        {
+            // 捕获期释放在非按钮点（客户区/窗外）=取消
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var minimize = FindVisual<TitleBarButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Minimize);
+                    Assert.NotNull(minimize);
+
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONDOWN, (int)HitTestCode.Minimize);
+                    Point contentCenter = window.PointToScreen(
+                        new Point(window.Width / 2, window.Height / 2));
+                    SendMessage(window, NativeConstants.WM_LBUTTONUP, 0,
+                        ClientLParam(window, contentCenter));
+                    Assert.Equal(WindowState.Normal, window.WindowState);
+                    Assert.False(ChromeWindow.GetIsNonClientPressed(minimize));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Drag_between_buttons_switches_hover()
+        {
+            // 捕获期拖动：hover 跟随光标（按住最大化拖到关闭上关闭键高亮）、
+            // pressed 视觉拖出即弹起（归属保留到释放判定）
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var maxButton = FindVisual<TitleBarToggleButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
+                    var closeButton = FindVisual<TitleBarButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Close);
+                    Assert.NotNull(maxButton);
+                    Assert.NotNull(closeButton);
+                    Point closeCenter = closeButton.PointToScreen(
+                        new Point(closeButton.ActualWidth / 2, closeButton.ActualHeight / 2));
+
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONDOWN, (int)HitTestCode.Maximize);
+                    SendMessage(window, NativeConstants.WM_MOUSEMOVE, 0,
+                        ClientLParam(window, closeCenter));
+                    Assert.True(ChromeWindow.GetIsNonClientHovered(closeButton));
+                    Assert.False(ChromeWindow.GetIsNonClientHovered(maxButton));
+                    Assert.False(ChromeWindow.GetIsNonClientPressed(maxButton));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Nc_mouse_leave_ignored_while_cursor_on_button()
+        {
+            // NCMOUSELEAVE 误报复查（消费侧实测：ToolTip 显示时按下左键
+            // 会误发 leave 而鼠标未离开按钮）：光标仍命中三键则忽略；
+            // 真离开才清 hover/pressed
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var minimize = FindVisual<TitleBarButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Minimize);
+                    Assert.NotNull(minimize);
+                    Point minCenter = minimize.PointToScreen(
+                        new Point(minimize.ActualWidth / 2, minimize.ActualHeight / 2));
+                    HitTest(window, minCenter);
+                    Assert.True(ChromeWindow.GetIsNonClientHovered(minimize));
+
+                    var saved = new POINT();
+                    GetCursorPos(out saved);
+                    try
+                    {
+                        // 光标停在按钮上注入 leave=误报场景
+                        SetCursorPos((int)minCenter.X, (int)minCenter.Y);
+                        SendMessage(window, NativeConstants.WM_NCMOUSELEAVE, 0);
+                        Assert.True(ChromeWindow.GetIsNonClientHovered(minimize));
+
+                        // 光标在客户区（非三键）注入 leave=真离开
+                        Point contentCenter = window.PointToScreen(
+                            new Point(window.Width / 2, window.Height / 2));
+                        SetCursorPos((int)contentCenter.X, (int)contentCenter.Y);
+                        SendMessage(window, NativeConstants.WM_NCMOUSELEAVE, 0);
+                        Assert.False(ChromeWindow.GetIsNonClientHovered(minimize));
+                    }
+                    finally
+                    {
+                        SetCursorPos(saved.X, saved.Y);
+                    }
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
         public void Title_bar_present_in_default_template()
         {
             StaTestRunner.Run(() =>
@@ -653,6 +849,14 @@ namespace WinFrame.Tests
         private static nint MakeLParam(int x, int y)
             => (nint)(((long)(short)y << 16) | ((long)(short)x & 0xFFFF));
 
+        // 屏幕物理像素 → 客户区 lParam（捕获期鼠标消息坐标语义）
+        private static nint ClientLParam(ChromeWindow window, Point screenPoint)
+        {
+            Point origin = window.PointToScreen(new Point(0, 0));
+            return MakeLParam(
+                (int)(screenPoint.X - origin.X), (int)(screenPoint.Y - origin.Y));
+        }
+
         private static int HitTest(ChromeWindow window, Point screenPoint)
             => (int)NativeMethods.SendMessage(
                 window.Handle, NativeConstants.WM_NCHITTEST, 0,
@@ -660,6 +864,22 @@ namespace WinFrame.Tests
 
         private static void SendMessage(ChromeWindow window, uint msg, int wParam)
             => NativeMethods.SendMessage(window.Handle, msg, (nint)wParam, 0);
+
+        private static void SendMessage(ChromeWindow window, uint msg, int wParam, nint lParam)
+            => NativeMethods.SendMessage(window.Handle, msg, (nint)wParam, lParam);
+
+        // 光标移动（NCMOUSELEAVE 误报复查测试用；结束恢复原位）
+        [System.Runtime.InteropServices.DllImport(
+            "user32.dll", EntryPoint = "GetCursorPos", ExactSpelling = true)]
+        [return: System.Runtime.InteropServices.MarshalAs(
+            System.Runtime.InteropServices.UnmanagedType.Bool)]
+        private static extern bool GetCursorPos(out POINT lpPoint);
+
+        [System.Runtime.InteropServices.DllImport(
+            "user32.dll", EntryPoint = "SetCursorPos", ExactSpelling = true)]
+        [return: System.Runtime.InteropServices.MarshalAs(
+            System.Runtime.InteropServices.UnmanagedType.Bool)]
+        private static extern bool SetCursorPos(int x, int y);
 
         private static void ClickCaptionButton(ChromeWindow window, HitTestCode hitTest)
         {

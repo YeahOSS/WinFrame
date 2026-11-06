@@ -205,14 +205,19 @@ namespace WinFrame
             return HitTestCode.Nowhere;
         }
 
-        // ── NC 按钮消息 ──
+        // ── NC 按钮消息（按下捕获-释放判定）──
 
         private IntPtr HandleNcLButtonDown(nint wParam, ref bool handled)
         {
-            if (IsCaptionButtonHitTest((HitTestCode)(int)wParam))
+            HitTestCode ht = (HitTestCode)(int)wParam;
+            if (IsCaptionButtonHitTest(ht))
             {
                 handled = true;
-                SetNcPressed();
+                SetNcPressed(ht);
+                // 捕获光标：释放通知必达（拖出按钮/窗口外也能收口），
+                // 捕获期间鼠标消息以客户区形式进来（NC 族停发），见
+                // HandleCapturedMouseMove/HandleCapturedLButtonUp
+                NativeMethods.SetCapture(Handle);
             }
             return IntPtr.Zero;
         }
@@ -220,36 +225,119 @@ namespace WinFrame
         private IntPtr HandleNcLButtonUp(nint wParam, ref bool handled)
         {
             HitTestCode ht = (HitTestCode)(int)wParam;
-            if (IsCaptionButtonHitTest(ht))
+            if (IsCaptionButtonHitTest(ht) || _ncPressed != null)
             {
                 handled = true;
-                ClearNcPressed();
-                if (ht == HitTestCode.Minimize)
-                    MinimizeCommand.Execute(null);
-                else if (ht == HitTestCode.Maximize)
-                    MaximizeRestoreCommand.Execute(null);
-                else if (ht == HitTestCode.Close)
-                    CloseCommand.Execute(null);
+                // SetCapture 后释放走 WM_LBUTTONUP；这里兜注入/未捕获路径
+                NativeMethods.ReleaseCapture();
+                ReleaseNcButton(ht);
             }
             return IntPtr.Zero;
         }
 
         private IntPtr HandleNcLButtonDblClk(nint wParam, ref bool handled)
         {
-            // 仅拖拽区双击切最大化；三键双击不动作（不放大窗口）
-            if ((HitTestCode)(int)wParam == HitTestCode.Caption && IsResizable)
+            HitTestCode ht = (HitTestCode)(int)wParam;
+            // 仅拖拽区双击切最大化；三键双击不动作（不放大窗口），吞掉
+            // 防 DefWindowProc 解释（单击已发命令）
+            if (ht == HitTestCode.Caption && IsResizable)
             {
                 handled = true;
                 MaximizeRestoreCommand.Execute(null);
             }
+            else if (IsCaptionButtonHitTest(ht))
+            {
+                handled = true;
+            }
             return IntPtr.Zero;
+        }
+
+        // 捕获期鼠标移动（客户区消息，lParam=客户区物理像素）：NC 族停发，
+        // 手动重查命中刷新 hover——按住拖过按钮高亮切换、拖出即灭
+        private IntPtr HandleCapturedMouseMove(nint lParam)
+        {
+            if (_ncPressed == null)
+                return IntPtr.Zero;
+            UpdateNcHover(GetCaptionButtonAt(ClientToScreenPoint(lParam), out HitTestCode ignored));
+            return IntPtr.Zero;
+        }
+
+        // 捕获期释放（SetCapture 后必达）：释放在按下同键才执行命令
+        private IntPtr HandleCapturedLButtonUp(nint lParam, ref bool handled)
+        {
+            if (_ncPressed == null)
+                return IntPtr.Zero;
+            handled = true;
+            NativeMethods.ReleaseCapture();
+            GetCaptionButtonAt(ClientToScreenPoint(lParam), out HitTestCode ht);
+            ReleaseNcButton(ht); // 非按钮点=Nowhere→不同键→只清不执行
+            return IntPtr.Zero;
+        }
+
+        private POINT ClientToScreenPoint(nint lParam)
+        {
+            var point = new POINT
+            {
+                X = NativeMethods.GetXLParam(lParam),
+                Y = NativeMethods.GetYLParam(lParam),
+            };
+            NativeMethods.ClientToScreen(Handle, ref point);
+            return point;
+        }
+
+        /// <summary>
+        /// 释放收口：释放与按下同键才执行命令（按住拖到别处释放=取消，
+        /// 原生按钮语义），pressed 归属清除。
+        /// </summary>
+        private void ReleaseNcButton(HitTestCode releaseHit)
+        {
+            bool sameKey = _ncPressed != null && GetHitTest(_ncPressed) == releaseHit;
+            ClearNcPressed();
+            if (!sameKey)
+                return;
+            if (releaseHit == HitTestCode.Minimize)
+                MinimizeCommand.Execute(null);
+            else if (releaseHit == HitTestCode.Maximize)
+                MaximizeRestoreCommand.Execute(null);
+            else if (releaseHit == HitTestCode.Close)
+                CloseCommand.Execute(null);
         }
 
         private IntPtr HandleNcMouseLeave()
         {
+            // OS 会误报 NCMOUSELEAVE（消费侧实测，如按钮 ToolTip 显示时按下
+            // 左键——鼠标并未离开按钮）：复查光标仍命中三键则忽略，不打断
+            // hover/pressed
+            if (NativeMethods.GetCursorPos(out POINT cursor))
+            {
+                DependencyObject owner = GetCaptionButtonAt(cursor, out HitTestCode ignored);
+                if (owner != null)
+                    return IntPtr.Zero;
+            }
             ClearNcHover();
             ClearNcPressed();
             return IntPtr.Zero;
+        }
+
+        /// <summary>
+        /// 屏幕点上的三键命中（hover 归属+码）：不在标题栏三键上返回 null。
+        /// NCMOUSELEAVE 误报复查与捕获期命中重查共用。
+        /// </summary>
+        private DependencyObject GetCaptionButtonAt(POINT screenPoint, out HitTestCode hitTest)
+        {
+            hitTest = HitTestCode.Nowhere;
+            if (!TryGetTitleBarScreenRect(out RECT bounds))
+                return null;
+            if (screenPoint.X < bounds.left || screenPoint.X >= bounds.right
+                || screenPoint.Y < bounds.top || screenPoint.Y >= bounds.bottom)
+                return null;
+            DependencyObject owner = GetHitTestOwner(
+                InputHitTest(PointFromScreen(new Point(screenPoint.X, screenPoint.Y))),
+                out HitTestCode hit);
+            if (!IsCaptionButtonHitTest(hit))
+                return null;
+            hitTest = hit;
+            return owner;
         }
 
         // ── WM_GETTITLEBARINFOEX：标题栏元素几何汇报 ──
@@ -305,29 +393,45 @@ namespace WinFrame
         }
 
         // ── NC hover / pressed 状态机 ──
+        // _ncPressed 是按下归属（保留到释放判定）；pressed 视觉跟随光标
+        // （在按下键上才显示按压，拖出即弹起、拖回恢复）
 
         private void UpdateNcHover(DependencyObject element)
         {
             if (element == _ncHovered) return;
             if (_ncHovered != null)
                 _ncHovered.SetValue(IsNonClientHoveredKey, false);
+            // pressed 视觉跟随光标：迁移前清旧视觉（归属 _ncPressed 保留
+            // 到释放判定）；到达按下键恢复按压
+            if (_ncPressed != null && _ncPressed != element)
+                _ncPressed.SetValue(IsNonClientPressedKey, false);
             if (element != null)
+            {
                 element.SetValue(IsNonClientHoveredKey, true);
+                if (element == _ncPressed)
+                    element.SetValue(IsNonClientPressedKey, true);
+            }
             _ncHovered = element;
         }
 
-        private void SetNcPressed()
+        // 按下归属按 wParam 码定（注入路径可能无 hover 前置）
+        private void SetNcPressed(HitTestCode hitTest)
         {
-            if (_ncHovered == null) return;
-            _ncHovered.SetValue(IsNonClientPressedKey, true);
-            _ncPressed = _ncHovered;
+            FrameworkElement element = FindHitTestElement(hitTest);
+            if (element == null) return;
+            element.SetValue(IsNonClientPressedKey, true);
+            _ncPressed = element;
         }
 
         private void ClearNcHover()
         {
-            if (_ncHovered == null) return;
-            _ncHovered.SetValue(IsNonClientHoveredKey, false);
-            _ncHovered = null;
+            if (_ncHovered != null)
+            {
+                _ncHovered.SetValue(IsNonClientHoveredKey, false);
+                _ncHovered = null;
+            }
+            if (_ncPressed != null)
+                _ncPressed.SetValue(IsNonClientPressedKey, false);
         }
 
         private void ClearNcPressed()
@@ -337,13 +441,14 @@ namespace WinFrame
             _ncPressed = null;
         }
 
-        // NC 鼠标跟踪：离开窗口即收 hover/pressed（按钮悬停不残留）
+        // NC 鼠标跟踪：离开窗口即收 hover/pressed（按钮悬停不残留）；
+        // TME_LEAVE 与 TME_NONCLIENT 同订（MSDN 组合语义）
         private void RequestNcMouseLeave()
         {
             var tme = new TRACKMOUSEEVENT
             {
                 cbSize = (uint)Marshal.SizeOf(typeof(TRACKMOUSEEVENT)),
-                dwFlags = TME_NONCLIENT,
+                dwFlags = TME_LEAVE | TME_NONCLIENT,
                 hwndTrack = Handle,
             };
             NativeMethods.TrackMouseEvent(ref tme);

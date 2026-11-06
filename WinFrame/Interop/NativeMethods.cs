@@ -71,9 +71,20 @@ namespace WinFrame.Interop
         internal static extern bool ChangeWindowMessageFilterEx(
             nint hwnd, uint message, uint action, nint pChangeFilterStruct);
 
+        // NC 按钮按下捕获：释放通知必达（拖出按钮/窗口外也能收口），
+        // 捕获期间鼠标消息以客户区形式进来（NC 族停发）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool SetCapture(nint hWnd);
+
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool ReleaseCapture();
+
+        // 光标屏幕坐标（物理像素）：NCMOUSELEAVE 误报复查用
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GetCursorPos(out POINT lpPoint);
 
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]

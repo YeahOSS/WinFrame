@@ -23,6 +23,9 @@ namespace WinFrame.Interop
         public const uint WM_SYSCOMMAND = 0x0112;
         public const uint WM_ENTERSIZEMOVE = 0x0231;
         public const uint WM_EXITSIZEMOVE = 0x0232;
+        // 客户区鼠标族：NC 按钮 SetCapture 后以客户区形式进来（NC 族停发）
+        public const uint WM_MOUSEMOVE = 0x0200;
+        public const uint WM_LBUTTONUP = 0x0202;
 
         // NCHITTEST 码不走常量：公开枚举 HitTestCode 即完整码表（值一致），
         // 内外共用一套（见 Wpf/HitTestCode.cs）

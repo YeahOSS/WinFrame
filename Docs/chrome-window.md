@@ -126,14 +126,21 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
 
 - `IsNonClientHovered`/`IsNonClientPressed` 只读附加属性回写，供样式
   触发器呈现悬停/按压（如 Close 悬停变红）；WM_NCMOUSELEAVE 跟踪离开
-  即清态。客户区上下文（`Client` 宿主）里鼠标走客户区路由，样式里
-  IsMouseOver/IsPressed 触发器互补。
+  即清态——带误报复查（消费侧实测：ToolTip 显示时按下左键 OS 会误发
+  leave 而鼠标并未离开按钮），光标仍命中三键则忽略。客户区上下文
+  （`Client` 宿主）里鼠标走客户区路由，样式里 IsMouseOver/IsPressed
+  触发器互补。
 - 三键命令 `MinimizeCommand`/`MaximizeRestoreCommand`/`CloseCommand`
-  在 WindowBase 公开（自定义按钮可绑定）：按下回写 pressed、释放执行
-  命令；拖拽区双击最大化/还原，三键双击不放大窗口。命令经
-  `WM_SYSCOMMAND`（SC_MINIMIZE/SC_MAXIMIZE/SC_RESTORE/SC_CLOSE）走
-  系统命令管线——与原生标题栏按钮/系统菜单同路径，`StateChanging`
-  事前事件可取消、系统动画与守卫一致；句柄未就绪回落程序化赋值。
+  在 WindowBase 公开（自定义按钮可绑定）：**按下捕获-释放判定**——按下
+  回写 pressed 并 SetCapture（释放通知必达，拖出按钮/窗口外也能收口），
+  **释放与按下同键才执行命令**（按住拖到别处释放=取消，原生按钮语义）；
+  捕获期鼠标消息以客户区形式进来、重查命中刷新 hover（按住拖过按钮高亮
+  切换、拖出弹起、拖回恢复，pressed 归属保留到释放判定）。拖拽区双击
+  最大化/还原，三键双击不放大窗口。命令经 `WM_SYSCOMMAND`
+  （SC_MINIMIZE/SC_MAXIMIZE/SC_RESTORE/SC_CLOSE）走系统命令管线——
+  与原生标题栏按钮/系统菜单同路径，`StateChanging` 事前事件可取消、
+  系统动画与守卫一致；句柄未就绪回落程序化赋值。验证：同键判定/捕获
+  释放/取消路径/拖动高亮/leave 复查 6 条（69 全绿）。
 
 ### 控件与模板
 

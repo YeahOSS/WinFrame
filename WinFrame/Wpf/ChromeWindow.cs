@@ -117,6 +117,14 @@ namespace WinFrame
                 case WM_NCMOUSELEAVE:
                     return HandleNcMouseLeave();
 
+                case WM_MOUSEMOVE:
+                    // NC 按钮 SetCapture 后 NC 族停发、鼠标消息以客户区形式
+                    // 进来：仅捕获期接管（重查命中刷 hover），其余回落 WPF
+                    return HandleCapturedMouseMove(lParam);
+
+                case WM_LBUTTONUP:
+                    return HandleCapturedLButtonUp(lParam, ref handled);
+
                 case WM_NCPAINT:
                     // Win10：吞掉 NCPAINT。边框线（激活黑边/失活淡边）由 DWM
                     // 在合成期绘制，与 NCPAINT 无关（吞不吞观感一致）；uxtheme
