@@ -17,6 +17,9 @@ namespace WinFrame.Interop
         public const uint WM_NCLBUTTONUP = 0x00A2;
         public const uint WM_NCLBUTTONDBLCLK = 0x00A3;
         public const uint WM_NCMOUSELEAVE = 0x02A2;
+        // 标题栏元素矩形查询（shell 悬停最大化按钮浮窗锚点）：
+        // lParam=TITLEBARINFOEX*，DefWindowProc 按原生按钮位置填充
+        public const uint WM_GETTITLEBARINFOEX = 0x033F;
         public const uint WM_SYSCOMMAND = 0x0112;
         public const uint WM_ENTERSIZEMOVE = 0x0231;
         public const uint WM_EXITSIZEMOVE = 0x0232;
@@ -41,6 +44,15 @@ namespace WinFrame.Interop
         public const int WS_CAPTION = 0x00C00000;
         public const int WS_THICKFRAME = 0x00040000;
         public const int WS_DLGFRAME = 0x00400000;
+        // 系统菜单总闸：剥掉后原生图标/三键不绘制、菜单全路径禁绝，
+        // 同时去掉系统对原生按钮位置的推断（Snap 浮窗热区）
+        public const int WS_SYSMENU = 0x00080000;
+
+        // ── ChangeWindowMessageFilterEx（UIPI 消息放行）──
+        public const uint MSGFLT_ALLOW = 1;
+
+        // ── TITLEBARINFOEX 的 rgstate 状态位（STATE_SYSTEM_* 子集）──
+        public const int STATE_SYSTEM_INVISIBLE = 0x00008000;
 
         // ── SetWindowThemeAttribute（uxtheme 公开 API）──
         // WTA_NONCLIENT：非客户区属性域，按 dwMask 掩码应用 dwFlags

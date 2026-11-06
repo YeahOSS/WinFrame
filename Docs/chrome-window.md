@@ -3,8 +3,8 @@
 自绘 chrome 窗口。不使用 WindowChrome（System.Windows.Shell 自 .NET 4.5 起，
 net30 目标没有），原生标题栏由自绘标题栏替代，非客户区命中与 resize 帧经
 WndProc 接管。能力分批落地：原生 chrome 移除（含 NC 几何接管）→ 标题栏
-按钮支持（命中分发/三键/拖拽）→ 图标字体化（三键字形）→ DWM 框架与
-区域。Snap Layout 单独做；NC 内缩双策略（IsResizeFrameInClient，
+按钮支持（命中分发/三键/拖拽）→ 图标字体化（三键字形）→ Snap 浮窗
+热区 → DWM 框架与区域。NC 内缩双策略（IsResizeFrameInClient，
 SystemWindow 同享）延后；全屏是基座能力，SystemWindow 同享。
 
 ## 系统菜单策略（已随原生 chrome 移除落地）
@@ -21,7 +21,18 @@ NODRAWICON 是纯绘制抑制（设/清位均不触发重绘，效果随重绘�
 后图标+三键不绘制、菜单全路径禁绝，但**标题栏区域与 caption 语义仍在**
 （空白标题栏可拖拽、双击最大化还原，Alt+F4、Win+箭头与拖顶贴靠浮窗
 照常——只有悬停最大化按钮浮窗失锚点，另需 WM_GETTITLEBARINFOEX 汇报
-按钮坐标）。
+按钮坐标）。**ChromeWindow 现剥 WS_SYSMENU（随 Snap Layout 落地）**：
+总闸常态启用（句柄就绪剥一次；WPF 的 WindowStyle 切换只动 WS_CAPTION
+位组、不碰该位，实测），WTNCA_NOSYSMENU 保留为主题层抑制。
+**HitTest=SystemMenu（HTSYSMENU）勿用**（消费侧实测，Win11）：标注后
+单击弹系统菜单、双击执行菜单默认命令（关闭窗口）。但单击热区限制在
+窗口可见范围左上角约 32×36 像素内（即原生标题栏图标范围），菜单弹出
+位置的纵坐标也恒为原生标题栏底部——标注元素脱离原生图标位布局就呼
+不出或位置错乱；双击默认命令也不随菜单移除消失（WS_SYSMENU 剥除后
+仍触发关窗，误触双击即关）。菜单已移除=单击无意义；即便保留菜单也
+须贴原生布局设计才有意义。故该标注不用于鼠标命中，汇报侧槽位同样
+不填该元素（见 Snap Layout）。
+
 后续计划支持菜单自定义——获取原生菜单文本与命令、插入新菜单项、
 由调用方主题自绘，届时不走原生菜单渲染。
 
@@ -213,3 +224,53 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
 模板与字形渲染（加载/出像素/显隐/双态/内容槽默认绑定 Title/
 色彩与深色解耦、token 视觉经 StaticResource 落地、隐式 Style 与
 theme style 合并）；HitTestCode 码表=Win32 值锚定+完整无缺。
+
+## Snap Layout
+
+Win11 悬停最大化按钮弹出的 Snap Layout 浮窗，自绘标题栏窗口的完整
+图景=触发+锚点+低版本兜底三层。触发（命中分发返回 HTMAXBUTTON）
+在标题栏不高于原生标题栏高度时已自然可用；热区与锚点是高标题栏的
+根治：
+
+- **触发**：命中分发对最大化按钮标注返回 `HTMAXBUTTON` 即可触发
+  悬停浮窗——Win10 上与原生按钮一致只出系统 ToolTip，无浮窗。
+- **高标题栏热区问题**（消费侧实测）：仅触发时浮窗热区按**原生标题栏
+  高度**推算（32px 为经验值说法，未精确论证）：自绘标题栏 64 高仅
+  上半（约原生标题栏高度内）触发，下半不触发且被浮窗遮挡、易误触
+  浮窗而非最大化/还原。根因推测=原生标题栏按钮与系统菜单耦合深
+  （推断，未实测）。
+- **锚点根治**：剥 WS_SYSMENU（总闸，见系统菜单策略）去掉系统对
+  原生按钮位置的推断，按钮坐标改经 **WM_GETTITLEBARINFOEX**
+  （0x033F）汇报——填 TITLEBARINFOEX 的 rgrect 各槽（屏幕物理
+  像素，DPI 经 PointToScreen 转换），浮窗按汇报坐标定位，热区覆盖
+  整个自绘按钮。槽位索引按 MSDN（WinForms 对照实测吻合）：
+
+  | 槽 | 元素 |
+  | --- | --- |
+  | rgrect[0] | 保留（不填） |
+  | rgrect[1] | 保留（不填） |
+  | rgrect[2] | 最小化按钮 |
+  | rgrect[3] | **最大化按钮** |
+  | rgrect[4] | 帮助按钮 |
+  | rgrect[5] | 关闭按钮 |
+
+  库按 HitTestCode 标注填槽（Minimize/Maximize/Close/Help，槽 0/1
+  保留不填），标注元素缺失（模板折叠/无标注）填 STATE_SYSTEM_INVISIBLE；
+  返回 TRUE（与 DefWindowProc 一致），cbSize 不足不写。
+- **UIPI**：提权进程收不到 shell 发来的 WM_GETTITLEBARINFOEX，
+  句柄就绪时 ChangeWindowMessageFilterEx 放行（Vista+）。
+- **版本限制**：24H2 起 shell 才发 WM_GETTITLEBARINFOEX 查询
+  （消费侧结论）；低版本 Win11 浮窗不锚定汇报坐标（错位/不触发），
+  全局钩子按浮窗类名移窗到标题栏以下的兜底方案（可用但 hack）
+  另立 Labs。
+
+剥 WS_SYSMENU 的连带收益（消费侧实测）：① 自绘标题栏半透明背景
+不再透出原生标题栏按钮，背景特效可用；② 大范围拖拽（HitTest=Caption
+仅 XAML 标注）无右键弹系统菜单困扰。代价=Alt+Space/标题栏右键菜单
+全路径禁绝（原生系统菜单整体移除，菜单自定义包后续提供自绘菜单）。
+
+验证：SnapLayoutTests 5 条（63 全绿）——消息往返三键几何（横向顺序/
+关闭贴缘/无系统菜单与帮助槽）、64 高标题栏最大化矩形覆盖全高（DPI
+换算）、折叠按钮 INVISIBLE（NoResize/CanMinimize）、WS_SYSMENU
+剥除、放行调用成功；浮窗真实弹出与 24H2 锚定为人工验证
+（自动测试不可及），效果待回填。

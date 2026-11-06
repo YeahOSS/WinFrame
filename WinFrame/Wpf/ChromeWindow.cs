@@ -11,9 +11,9 @@ namespace WinFrame
     /// 自绘 chrome 窗口：原生标题栏由自绘标题栏替代，非客户区命中与
     /// resize 帧经 WndProc 接管（不使用 WindowChrome）。能力分批落地：
     /// 原生 chrome 移除（含 NC 几何接管）、命中与标题栏按钮支持、
-    /// DWM 框架与区域、自绘标题栏控件。
-    /// 系统菜单移除（原生系统菜单影响 Snap Layout 与标题栏材质）与菜单
-    /// 自定义随 Snap Layout 落地。
+    /// Snap 浮窗热区（WS_SYSMENU 剥除+按钮坐标汇报）、DWM 框架与
+    /// 区域、自绘标题栏控件。菜单自定义（取原生菜单文本/命令、插入项、
+    /// 调用方自绘）后续。
     /// </summary>
     public partial class ChromeWindow : WindowBase
     {
@@ -31,6 +31,15 @@ namespace WinFrame
         protected override void OnHandleReady()
         {
             SuppressNativeTitleBar();
+            // 系统菜单总闸（Snap 浮窗热区）：剥 WS_SYSMENU——原生图标/
+            // 三键不再绘制（半透明标题栏背景不再透出原生按钮）、菜单全路径
+            // 禁绝（大范围拖拽区无右键菜单困扰），系统对原生按钮位置的推断
+            // 随之失效：Snap 浮窗锚点改经 WM_GETTITLEBARINFOEX 汇报按钮坐标
+            RemoveSystemMenuStyle();
+            // UIPI 放行：提权运行时 shell 的 WM_GETTITLEBARINFOEX 跨不过
+            // 完整性边界，浮窗失去锚点
+            _ = NativeMethods.ChangeWindowMessageFilterEx(
+                Handle, WM_GETTITLEBARINFOEX, MSGFLT_ALLOW, 0);
             // Win10：剥 WS_DLGFRAME（保留 WS_BORDER 细边框）消白头条/对话框
             // 粗边框——主题属性抑制只挡绘制不管框架合成，Win10 DWM 仍按
             // WS_CAPTION 在窗口顶部合成一条原生标题栏高度的白条；DLGFRAME
@@ -62,6 +71,16 @@ namespace WinFrame
         private void RemoveDialogFrameStyle()
         {
             ModifyWindowLong(GWL_STYLE, WS_DLGFRAME, 0);
+        }
+
+        /// <summary>
+        /// 剥掉 WS_SYSMENU（系统菜单总闸）：原生图标/三键不绘制、
+        /// 菜单全路径禁绝。WPF 的 WindowStyle 切换只动 WS_CAPTION 位组、
+        /// 不碰该位（实测），句柄就绪剥一次即可。
+        /// </summary>
+        private void RemoveSystemMenuStyle()
+        {
+            ModifyWindowLong(GWL_STYLE, WS_SYSMENU, 0);
         }
 
         /// <summary>Win10 NoResize 专用：补 WS_THICKFRAME 作 DWM 阴影依据。</summary>
@@ -118,6 +137,9 @@ namespace WinFrame
                     //（Win10 实测 lParam=0 会闪蓝框）
                     handled = true;
                     return NativeMethods.DefWindowProc(Handle, WM_NCACTIVATE, wParam, -1);
+
+                case WM_GETTITLEBARINFOEX:
+                    return HandleGetTitleBarInfoEx(lParam, ref handled);
             }
             return base.OnWndProc(msg, wParam, lParam, ref handled);
         }

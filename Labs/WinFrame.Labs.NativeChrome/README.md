@@ -75,5 +75,6 @@ WPF Icon 属性更新被吞、句柄留存）。与 WTNCA 路线对比：
 （隐藏期间点「重设 Icon」再恢复，即见新图标被留存）；WTNCA 恢复顺序坑
 （先清菜单位再清图标位 → 图标空白，合并设 / 清无此问题）。
 
-悬停最大化按钮浮窗定位（WM_GETTITLEBARINFOEX 实验）待做，结论毕业归
-`Docs/chrome-window.md`。
+悬停最大化按钮浮窗定位（WM_GETTITLEBARINFOEX）已毕业：rgrect 槽位
+索引实测与完整方案归 `Docs/chrome-window.md`「Snap Layout」；
+低版本全局钩子移浮窗方案（可用但 hack）留本 Lab 待做。

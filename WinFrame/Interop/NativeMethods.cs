@@ -64,6 +64,13 @@ namespace WinFrame.Interop
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool TrackMouseEvent(ref TRACKMOUSEEVENT lpEventTrack);
 
+        // UIPI 消息放行：提权窗口收不到低完整性进程（shell）发来的消息，
+        // 逐消息放行（Vista+；pChangeFilterStruct 可 NULL）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool ChangeWindowMessageFilterEx(
+            nint hwnd, uint message, uint action, nint pChangeFilterStruct);
+
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool ReleaseCapture();

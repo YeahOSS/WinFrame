@@ -70,4 +70,18 @@ namespace WinFrame.Interop
         public uint dwFlags;
         public uint dwMask;
     }
+
+    // WM_GETTITLEBARINFOEX 载荷（内联定长数组，cbSize 由调用方预填）。
+    // rgrect/rgstate 索引按 MSDN：0/1=保留（不填）、2=最小化、3=最大化、
+    // 4=帮助、5=关闭
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct TITLEBARINFOEX
+    {
+        public uint cbSize;
+        public RECT rcTitleBar;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)]
+        public int[] rgstate;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)]
+        public RECT[] rgrect;
+    }
 }

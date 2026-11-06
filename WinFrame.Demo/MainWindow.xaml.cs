@@ -67,6 +67,16 @@ namespace WinFrame.Demo
             };
             OpenChromeWindowButton.Click += (s, e) =>
             {
+                // 标题栏高度滑块（Snap 热区验证）：拖动实时改 TitleBar 高度，
+                // 悬停最大化按钮看浮窗热区是否覆盖整个按钮（原生标题栏高度
+                // 推断不再限制触发区域）
+                var heightSlider = new System.Windows.Controls.Slider
+                {
+                    Minimum = 32,
+                    Maximum = 96,
+                    Value = 32,
+                    Margin = new Thickness(0, 4, 0, 0),
+                };
                 var w = new ChromeWindow
                 {
                     Owner = this,
@@ -75,13 +85,27 @@ namespace WinFrame.Demo
                     Height = 320,
                     Icon = this.Icon,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                    Content = new System.Windows.Controls.TextBlock
+                    Content = new System.Windows.Controls.StackPanel
                     {
-                        Text = "自绘标题栏：样式与能力实时同步主窗口（WindowStyle/ResizeMode/深浅/三色/材质/失活观感）。失活验证 = 点主窗口，标题与按钮前景转灰。",
                         Margin = new Thickness(16),
-                        TextWrapping = TextWrapping.Wrap,
+                        Children =
+                        {
+                            new System.Windows.Controls.TextBlock
+                            {
+                                Text = "自绘标题栏：样式与能力实时同步主窗口（WindowStyle/ResizeMode/深浅/三色/材质/失活观感）。失活验证 = 点主窗口，标题与按钮前景转灰。悬停最大化按钮弹 Snap Layout 浮窗；拖滑块调标题栏高度验热区覆盖。",
+                                TextWrapping = TextWrapping.Wrap,
+                            },
+                            new System.Windows.Controls.TextBlock
+                            {
+                                Text = "标题栏高度",
+                                Margin = new Thickness(0, 12, 0, 0),
+                            },
+                            heightSlider,
+                        },
                     },
                 };
+                heightSlider.ValueChanged += (s2, e2) => ApplyTitleBarHeight(w, e2.NewValue);
+                w.Loaded += (s2, e2) => ApplyTitleBarHeight(w, heightSlider.Value);
                 BindSampleFromMain(w);
                 w.Show();
             };
@@ -147,6 +171,16 @@ namespace WinFrame.Demo
             OpenLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.GdiCorner.exe");
             OpenLayeredLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.LayeredBackdrop.exe");
             OpenNativeChromeLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.NativeChrome.exe");
+        }
+
+        // 按滑块值改示例窗标题栏高度：默认模板内 TitleBar 按名字取
+        // （x:Name="TitleBar"，Demo 演示用；使用方定制模板走标注不依赖名字）
+        private static void ApplyTitleBarHeight(ChromeWindow window, double height)
+        {
+            window.ApplyTemplate();
+            var titleBar = window.Template.FindName("TitleBar", window) as TitleBar;
+            if (titleBar != null)
+                titleBar.Height = height;
         }
 
         // 按文件名启动 Labs 实验（与 Demo 同目录同 TFM 输出）。

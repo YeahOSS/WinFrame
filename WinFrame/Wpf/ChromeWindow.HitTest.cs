@@ -252,6 +252,51 @@ namespace WinFrame
             return IntPtr.Zero;
         }
 
+        // ── WM_GETTITLEBARINFOEX：标题栏元素几何汇报 ──
+
+        /// <summary>
+        /// 按 HitTestCode 标注汇报标题栏元素矩形（屏幕物理像素）：shell
+        /// 悬停最大化按钮时据此定位 Snap Layout 浮窗（触发条件=命中返回
+        /// HTMAXBUTTON）。rgrect/rgstate 索引见 TITLEBARINFOEX 注释；
+        /// 元素缺失（模板显隐折叠/无标注）填 STATE_SYSTEM_INVISIBLE，
+        /// cbSize 不足不写（防越界）。
+        /// </summary>
+        private IntPtr HandleGetTitleBarInfoEx(nint lParam, ref bool handled)
+        {
+            var info = (TITLEBARINFOEX)Marshal.PtrToStructure(lParam, typeof(TITLEBARINFOEX));
+            if (info.cbSize < (uint)Marshal.SizeOf(typeof(TITLEBARINFOEX)))
+                return IntPtr.Zero;
+
+            if (TryGetTitleBarScreenRect(out RECT titleBarBounds))
+                info.rcTitleBar = titleBarBounds;
+
+            // 槽 0/1 为 MSDN 保留位，不填
+            FillCaptionButtonRect(ref info, 2, HitTestCode.Minimize);
+            FillCaptionButtonRect(ref info, 3, HitTestCode.Maximize);
+            FillCaptionButtonRect(ref info, 4, HitTestCode.Help);
+            FillCaptionButtonRect(ref info, 5, HitTestCode.Close);
+
+            Marshal.StructureToPtr(info, lParam, false);
+            handled = true;
+            return (IntPtr)1; // 与 DefWindowProc 返回值一致（TRUE）
+        }
+
+        // 槽位填充：按标注找可见元素，有则矩形+正常态，无则空+INVISIBLE
+        private void FillCaptionButtonRect(
+            ref TITLEBARINFOEX info, int index, HitTestCode hitTest)
+        {
+            FrameworkElement element = FindHitTestElement(hitTest);
+            if (element != null)
+            {
+                info.rgrect[index] = GetElementScreenRect(element);
+                info.rgstate[index] = 0;
+            }
+            else
+            {
+                info.rgstate[index] = STATE_SYSTEM_INVISIBLE;
+            }
+        }
+
         protected override void OnStateChanged(EventArgs e)
         {
             base.OnStateChanged(e);

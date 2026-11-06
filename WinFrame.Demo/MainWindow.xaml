@@ -50,7 +50,8 @@
                 <TextBlock Text="ResizeMode：" VerticalAlignment="Center" />
                 <ComboBox x:Name="ResizeModeBox" Width="150" Margin="4,0,0,0" />
             </StackPanel>
-            <!-- 两类窗口对照：原生 chrome 与自绘标题栏，样式/能力全量同步主窗 -->
+            <!-- 两类窗口对照：原生 chrome 与自绘标题栏，样式/能力全量同步主窗。
+                 Snap 热区验证在 ChromeWindow 示例窗内（标题栏高度滑块） -->
             <Button x:Name="OpenSystemWindowButton" Content="打开 SystemWindow（原生 chrome）" Padding="12,4" Margin="0,8,0,0" />
             <Button x:Name="OpenChromeWindowButton" Content="打开 ChromeWindow（自绘标题栏）" Padding="12,4" Margin="0,4" />
             <!-- DwmUseDarkMode 演示：切换后标题栏/边框换深色、系统菜单换深色（右键标题栏验证），
