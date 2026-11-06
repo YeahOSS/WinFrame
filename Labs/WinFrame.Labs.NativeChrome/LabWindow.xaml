@@ -1,0 +1,32 @@
+<Window x:Class="WinFrame.Labs.NativeChrome.LabWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Labs: 原生 chrome 显隐开关" Width="580" Height="500"
+        WindowStartupLocation="CenterScreen">
+    <!-- 被测对象就是本窗口：普通 WPF Window（默认原生 chrome，不引主线库），
+         客户区放开关面板，观察原生标题栏件的显隐行为 -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20">
+            <TextBlock Text="原生 WPF Window（默认 chrome）上的显隐开关：WTNCA 三标志、WS_SYSMENU 样式位、仿 WinForms ShowIcon 对照。各开关独立生效，可任意组合。"
+                       TextWrapping="Wrap" Margin="0,0,0,12" />
+
+            <TextBlock Text="── WTNCA（主题属性，SetWindowThemeAttribute）──" FontWeight="Bold" Margin="0,0,0,4" />
+            <CheckBox x:Name="NoDrawCaptionCheck" Content="NODRAWCAPTION：抑制标题文字绘制" Margin="0,2" />
+            <CheckBox x:Name="NoDrawIconCheck" Content="NODRAWICON：抑制图标绘制（纯绘制抑制，需重绘触发显形）" Margin="0,2" />
+            <CheckBox x:Name="NoSysMenuCheck" Content="NOSYSMENU：抑制图标单击菜单与双击默认命令（Alt+Space / 右键不受影响）" Margin="0,2" />
+            <CheckBox x:Name="CombinedIconCheck" Content="组合对比：NODRAWICON+NOSYSMENU 合并 0x6（同设同清，ShowIcon 路线）" Margin="0,2" />
+
+            <TextBlock Text="── 窗口样式（user32）──" FontWeight="Bold" Margin="0,12,0,4" />
+            <CheckBox x:Name="RemoveSysMenuCheck" Content="移除 WS_SYSMENU：图标 + 三键全消、菜单全路径禁绝（总闸）" Margin="0,2" />
+
+            <TextBlock Text="── ShowIcon 对照（仿 WinForms 方案）──" FontWeight="Bold" Margin="0,12,0,4" />
+            <CheckBox x:Name="HideIconCheck" Content="隐藏图标（WS_EX_DLGMODALFRAME + 清 WM_SETICON 句柄 + 拦截更新）" Margin="0,2" />
+            <Button x:Name="ResetIconButton" Content="重设 WPF Icon 属性（触发 WM_SETICON，验证拦截）"
+                    Padding="10,3" Margin="0,6,0,0" HorizontalAlignment="Left" />
+
+            <TextBlock x:Name="StatusText" Margin="0,14,0,0" Foreground="Gray" TextWrapping="Wrap" Text="就绪" />
+            <TextBlock Margin="0,10,0,0" Foreground="Gray" TextWrapping="Wrap"
+                       Text="观察点：三键随 WS_SYSMENU 全消；图标消失与标题前移；图标位单击/双击行为；ShowIcon 恢复后图标回位（隐藏期间点「重设 Icon」再恢复，即见新图标被留存）；WTNCA 恢复顺序坑（先清菜单位再清图标位 → 图标永久空白，合并设/清无此问题）。" />
+        </StackPanel>
+    </ScrollViewer>
+</Window>

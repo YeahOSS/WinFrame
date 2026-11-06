@@ -10,10 +10,25 @@ SystemWindow 同享）延后；全屏是基座能力，SystemWindow 同享。
 ## 系统菜单策略（已随原生 chrome 移除落地）
 
 **移除**：WTNCA_NOSYSMENU 与 NODRAWCAPTION/NODRAWICON 同一调用（见
-手段表），主题引擎不显示原生系统菜单（Alt+Space 等键盘路径未实测）。
-原生系统菜单影响 Snap Layout 与标题栏材质（消费侧实测）。后续计划
-支持菜单自定义——获取原生菜单文本与命令、插入新菜单项、由调用方
-主题自绘，届时不走原生菜单渲染。
+手段表），主题引擎不显示原生系统菜单。实测（原生 WPF Window 探查，
+WinFrame.Labs.NativeChrome，2026-11-05/06）：NOSYSMENU 只抑制图标单击
+菜单与双击默认命令，Alt+Space 与标题栏右键菜单不受影响（未耦合）；
+NODRAWICON 是纯绘制抑制（设/清位均不触发重绘，效果随重绘显形：单独设
+图标不消失，重设图标触发重绘后消失、占位保留），须配合 NOSYSMENU 才
+隐图标且标题前移，两位且须**同设同清**——分次清位有顺序黏滞（先清
+菜单位再清图标位则图标空白不回绘）。原生系统菜单影响 Snap Layout 与
+标题栏材质（消费侧实测）；WS_SYSMENU 样式位是更高优先级的总闸：剥掉
+后图标+三键不绘制、菜单全路径禁绝，但**标题栏区域与 caption 语义仍在**
+（空白标题栏可拖拽、双击最大化还原，Alt+F4、Win+箭头与拖顶贴靠浮窗
+照常——只有悬停最大化按钮浮窗失锚点，另需 WM_GETTITLEBARINFOEX 汇报
+按钮坐标）。
+后续计划支持菜单自定义——获取原生菜单文本与命令、插入新菜单项、
+由调用方主题自绘，届时不走原生菜单渲染。
+
+ShowIcon 支持（未实现，路线已定）：隐藏图标采 WTNCA 路线（NODRAWICON+
+NOSYSMENU 同设同清，单次调用 dwMask=0x6），比仿 WinForms 方案
+（WS_EX_DLGMODALFRAME + 清 WM_SETICON 句柄 + 拦截更新）简洁直接；
+仿 WinForms 方案留 Labs 对照（WinFrame.Labs.NativeChrome）。
 
 ## 原生 chrome 移除
 

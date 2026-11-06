@@ -146,6 +146,7 @@ namespace WinFrame.Demo
             KeepActiveCheck.Click += (s, e) => KeepActiveVisuals = KeepActiveCheck.IsChecked == true;
             OpenLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.GdiCorner.exe");
             OpenLayeredLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.LayeredBackdrop.exe");
+            OpenNativeChromeLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.NativeChrome.exe");
         }
 
         // 按文件名启动 Labs 实验（与 Demo 同目录同 TFM 输出）。
