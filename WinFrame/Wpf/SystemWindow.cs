@@ -7,25 +7,33 @@ namespace WinFrame
     /// <summary>
     /// 系统原生 chrome 窗口：标题栏/边框/caption 按钮全部保持系统渲染，
     /// 基座能力（状态管线、DWM 外观、深色一体开关）照常生效。
-    /// ShowIcon 走 Win32 绘制抑制（见 ApplyShowIcon）。
+    /// ShowIcon/ShowTitle 走 Win32 绘制抑制（见 ApplyWtnca）。
     /// </summary>
     public class SystemWindow : WindowBase
     {
-        // ShowIcon 的 Win32 抑制落地：WTNCA NODRAWICON+NOSYSMENU 同设同清
-        //（单次调用 dwMask=0x6——两位须同设同清，分次清位顺序黏滞；隐图标
-        // 须两位同开：NODRAWICON 只抑制绘制留占位，配 NOSYSMENU 标题前移
-        // 占位消失）。同设同清自带触发重绘，显隐立即见效（单独设/清一位
-        // 才不触发重绘、效果需重绘显形——探查实测，见文档）
-        private protected override void ApplyShowIcon()
+        // WTNCA 绘制抑制落点：flags=本属性掌管的位（恒作 dwMask，
+        // ShowIcon/ShowTitle 各管各的位）；show=是否绘制（显示清抑制位、
+        // 隐藏设抑制位）
+        private void ApplyWtnca(int flags, bool show)
         {
-            const uint flags = WTNCA_NODRAWICON | WTNCA_NOSYSMENU;
             var options = new WTA_OPTIONS
             {
-                dwFlags = ShowIcon ? 0u : flags,
-                dwMask = flags,
+                dwFlags = show ? 0u : (uint)flags,
+                dwMask = (uint)flags,
             };
             _ = NativeMethods.SetWindowThemeAttribute(
                 Handle, WTA_NONCLIENT, ref options, Marshal.SizeOf(typeof(WTA_OPTIONS)));
         }
+
+        // ShowIcon：NODRAWICON+NOSYSMENU 同设同清（dwMask=0x6 单次调用，
+        // 分次清位顺序黏滞；隐图标须两位同开——NODRAWICON 留占位，配
+        // NOSYSMENU 标题前移）。同设同清自带触发重绘，显隐立即见效
+        private protected override void ApplyShowIcon()
+            => ApplyWtnca(WTNCA_NODRAWICON | WTNCA_NOSYSMENU, ShowIcon);
+
+        // ShowTitle：NODRAWCAPTION 单独一位（纯绘制抑制无连带，与
+        // NODRAWICON/NOSYSMENU 无关）
+        private protected override void ApplyShowTitle()
+            => ApplyWtnca(WTNCA_NODRAWCAPTION, ShowTitle);
     }
 }

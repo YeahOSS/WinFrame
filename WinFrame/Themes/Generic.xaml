@@ -191,8 +191,11 @@
                             </Image>
                             <!-- 中区内容槽：Content 默认经样式绑定窗口 Title，
                                  可设任意自定义标题栏内容；前景经 TextElement
-                                 继承（失活触发器统一变灰） -->
-                            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
+                                 继承（失活触发器统一变灰）；显隐由 ShowTitle
+                                 驱动 -->
+                            <ContentPresenter x:Name="TitleContent"
+                                              Grid.Column="1"
+                                              VerticalAlignment="Center" />
                             <!-- 三键字形=Content 字符串（标题栏图标字体），
                                  字体在样式实现层局部定义，控件不感知图标 -->
                             <StackPanel Grid.Column="2" Orientation="Horizontal">
@@ -240,6 +243,10 @@
                         </DataTrigger>
                         <DataTrigger Binding="{Binding ShowCloseButton, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
                             <Setter TargetName="CloseButton" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <!-- 标题显隐（ShowTitle，与 ShowIcon 同款） -->
+                        <DataTrigger Binding="{Binding ShowTitle, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
+                            <Setter TargetName="TitleContent" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="Maximized">
                             <Setter TargetName="MaximizeButton" Property="IsChecked" Value="True" />

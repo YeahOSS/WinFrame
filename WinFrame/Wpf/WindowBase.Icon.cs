@@ -7,8 +7,9 @@ using WinFrame.Native;
 
 namespace WinFrame
 {
-    // 图标域：ShowIcon 显隐（窗口类型经 ApplyShowIcon 落地）+ EffectiveIcon
-    // 生效图标（Icon 优先，空则按 WM_GETICON/类图标链解析原生图标）
+    // 图标与标题显隐域：ShowIcon/ShowTitle 显隐（窗口类型经
+    // ApplyShowIcon/ApplyShowTitle 落地）+ EffectiveIcon 生效图标
+    //（Icon 优先，空则按 WM_GETICON/类图标链解析原生图标）
     public abstract partial class WindowBase
     {
         static WindowBase()
@@ -44,6 +45,32 @@ namespace WinFrame
             var w = (WindowBase)d;
             if (w._hwnd != 0)
                 w.ApplyShowIcon();
+        }
+
+        /// <summary>
+        /// 标题栏是否显示标题文本，默认 true。SystemWindow 经 Win32 绘制
+        /// 抑制（WTNCA NODRAWCAPTION 单独一位），ChromeWindow 经自绘标题栏
+        /// 的中区内容槽显隐——同一属性两种落地，观感一致。
+        /// </summary>
+        public bool ShowTitle
+        {
+            get => (bool)GetValue(ShowTitleProperty);
+            set => SetValue(ShowTitleProperty, value);
+        }
+
+        public static readonly DependencyProperty ShowTitleProperty =
+            DependencyProperty.Register(nameof(ShowTitle), typeof(bool), typeof(WindowBase),
+                new PropertyMetadata(true, OnShowTitleChanged));
+
+        private protected virtual void ApplyShowTitle()
+        {
+        }
+
+        private static void OnShowTitleChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            var w = (WindowBase)d;
+            if (w._hwnd != 0)
+                w.ApplyShowTitle();
         }
 
         private static readonly DependencyPropertyKey EffectiveIconPropertyKey =

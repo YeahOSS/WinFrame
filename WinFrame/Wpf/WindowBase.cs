@@ -104,6 +104,7 @@ namespace WinFrame
             _isDwmEnabled = DwmWindow.IsCompositionEnabled();
             ApplyDwmAppearance();
             ApplyShowIcon();
+            ApplyShowTitle();
             UpdateEffectiveIcon();
             ApplyCaptionButtons();
         }

@@ -50,6 +50,20 @@ NOSYSMENU 才隐图标且标题前移；两位**同设同清（单次调用）�
 - **ChromeWindow**（界面可见性）：自绘标题栏的图标元素直接绑定显隐
   （模板触发器），不动 WTNCA（原生 chrome 移除本来恒抑制）。
 
+### ShowTitle 支持
+
+标题文本显隐，`WindowBase.ShowTitle`（默认 true）两种落地：
+
+- **SystemWindow**（Win32 绘制抑制）：`WTNCA_NODRAWCAPTION` 单独一位
+  设/清——纯绘制抑制无连带（无占位/布局变化），与 NODRAWICON/
+  NOSYSMENU 两位无关；不需重绘、即时生效。
+- **ChromeWindow**（界面可见性）：自绘标题栏的中区内容槽直接绑定显隐
+  （模板触发器，与 ShowIcon 同款），藏的是内容槽整体（自定义 Content
+  同受控）。
+
+验证：ShowTitleTests 4 条——默认值/两类窗口落地/初始值窗口显示前生效/
+ChromeWindow 显隐跟随（91 全绿）。
+
 ### 图标源解析（EffectiveIcon）
 
 自绘标题栏的图标显示源是只读属性 `EffectiveIcon`：`Icon` 非空即

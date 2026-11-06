@@ -53,6 +53,9 @@
             <!-- ShowIcon 演示：标题栏图标显隐（SystemWindow=Win32 绘制抑制，
                  ChromeWindow=自绘图标元素显隐） -->
             <CheckBox x:Name="ShowIconCheck" Content="显示图标（ShowIcon）" IsChecked="True" Margin="0,4,0,0" />
+            <!-- ShowTitle 演示：标题文本显隐（SystemWindow=Win32 绘制抑制，
+                 ChromeWindow=中区内容槽显隐） -->
+            <CheckBox x:Name="ShowTitleCheck" Content="显示标题（ShowTitle）" IsChecked="True" Margin="0,4,0,0" />
             <!-- 三键显隐演示：与 ResizeMode 正交（保留 resize 能力逐键裁剪）；
                  原生侧灰显/隐藏随系统渲染，ChromeWindow 直接隐藏 -->
             <CheckBox x:Name="ShowMinimizeButtonCheck" Content="最小化按钮（ShowMinimizeButton）" IsChecked="True" Margin="0,4,0,0" />
