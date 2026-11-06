@@ -261,8 +261,9 @@ Win11 悬停最大化按钮弹出的 Snap Layout 浮窗，自绘标题栏窗口�
   句柄就绪时 ChangeWindowMessageFilterEx 放行（Vista+）。
 - **版本限制**：24H2 起 shell 才发 WM_GETTITLEBARINFOEX 查询
   （消费侧结论）；低版本 Win11 浮窗不锚定汇报坐标（错位/不触发），
-  全局钩子按浮窗类名移窗到标题栏以下的兜底方案（可用但 hack）
-  另立 Labs。
+  全局钩子按浮窗类名（XamlExplorerHostIslandWindow，未公开、实测有效）
+  移窗到标题栏以下的兜底方案（可用但 hack）另立 Labs：
+  WinFrame.Labs.SnapLayoutHack（2026-11-06 全链路实测通过）。
 
 剥 WS_SYSMENU 的连带收益（消费侧实测）：① 自绘标题栏半透明背景
 不再透出原生标题栏按钮，背景特效可用；② 大范围拖拽（HitTest=Caption

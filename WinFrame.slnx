@@ -6,5 +6,6 @@
     <Project Path="Labs\WinFrame.Labs.GdiCorner\WinFrame.Labs.GdiCorner.csproj" />
     <Project Path="Labs\WinFrame.Labs.LayeredBackdrop\WinFrame.Labs.LayeredBackdrop.csproj" />
     <Project Path="Labs\WinFrame.Labs.NativeChrome\WinFrame.Labs.NativeChrome.csproj" />
+    <Project Path="Labs\WinFrame.Labs.SnapLayoutHack\WinFrame.Labs.SnapLayoutHack.csproj" />
   </Folder>
 </Solution>
