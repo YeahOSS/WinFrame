@@ -16,18 +16,27 @@ namespace WinFrame
         // 关闭外部继承：基座只由库内窗口类型扩展；消费者选 SystemWindow/ChromeWindow
         private protected WindowBase()
         {
-            MinimizeCommand = new RelayCommand(
-                () => ExecuteSystemCommand(SC_MINIMIZE, WindowState.Minimized));
+            // 三键命令按 ShowXxxButton 能力闸：按钮移除（原生灰显/自绘隐藏）
+            // 后命令不动作，与按钮语义一致（程序化途径 WindowState 赋值/Close()
+            // 不受属性约束）
+            MinimizeCommand = new RelayCommand(() =>
+            {
+                if (!ShowMinimizeButton) return;
+                ExecuteSystemCommand(SC_MINIMIZE, WindowState.Minimized);
+            });
             MaximizeRestoreCommand = new RelayCommand(() =>
             {
-                if (!IsResizable) return;
+                if (!IsResizable || !ShowMaximizeButton) return;
                 if (IsZoomed)
                     ExecuteSystemCommand(SC_RESTORE, WindowState.Normal);
                 else
                     ExecuteSystemCommand(SC_MAXIMIZE, WindowState.Maximized);
             });
-            CloseCommand = new RelayCommand(
-                () => ExecuteSystemCommand(SC_CLOSE, WindowState.Normal));
+            CloseCommand = new RelayCommand(() =>
+            {
+                if (!ShowCloseButton) return;
+                ExecuteSystemCommand(SC_CLOSE, WindowState.Normal);
+            });
         }
 
         /// <summary>
@@ -45,13 +54,13 @@ namespace WinFrame
                 WindowState = fallbackState;
         }
 
-        /// <summary>最小化命令（三键共用语义，自定义按钮可绑定；走系统命令管线）。</summary>
+        /// <summary>最小化命令（三键共用语义，自定义按钮可绑定；ShowMinimizeButton 移除时不动作；走系统命令管线）。</summary>
         public ICommand MinimizeCommand { get; }
 
-        /// <summary>最大化/还原切换命令（ResizeMode 不可调时不动作；走系统命令管线）。</summary>
+        /// <summary>最大化/还原切换命令（ResizeMode 不可调或 ShowMaximizeButton 移除时不动作；走系统命令管线）。</summary>
         public ICommand MaximizeRestoreCommand { get; }
 
-        /// <summary>关闭命令。</summary>
+        /// <summary>关闭命令（ShowCloseButton 移除时不动作）。</summary>
         public ICommand CloseCommand { get; }
 
         private protected bool IsResizable => ResizeMode >= ResizeMode.CanResize;
@@ -59,6 +68,15 @@ namespace WinFrame
         /// <summary>原生窗口是否最大化（hwnd 就绪前按 WindowState 回落）。</summary>
         private protected bool IsZoomed =>
             _hwnd != 0 ? NativeMethods.IsZoomed(_hwnd) : WindowState == WindowState.Maximized;
+
+        /// <summary>样式位读-改-写：removeMask 先清、addMask 后置，无变化不写。</summary>
+        private protected void ModifyWindowLong(int index, long removeMask, long addMask)
+        {
+            long oldValue = (long)NativeMethods.GetWindowLongPtr(Handle, index);
+            long newValue = (oldValue & ~removeMask) | addMask;
+            if (newValue != oldValue)
+                NativeMethods.SetWindowLongPtr(Handle, index, (nint)(int)newValue);
+        }
 
         private nint _hwnd;
         private bool _isDwmEnabled;
@@ -87,6 +105,7 @@ namespace WinFrame
             ApplyDwmAppearance();
             ApplyShowIcon();
             UpdateEffectiveIcon();
+            ApplyCaptionButtons();
         }
 
         /// <summary>HWND 就绪通知：子类在此做样式/DWM 初始化。</summary>
@@ -112,6 +131,12 @@ namespace WinFrame
 
                 case WM_SYSCOMMAND:
                     HandleSysCommandSizeMove(wParam);
+                    // 三键能力闸先于 StateChanging：被禁命令不惊动消费者
+                    if (HandleSysCommandCaptionButtonGate(wParam))
+                    {
+                        handled = true;
+                        return IntPtr.Zero;
+                    }
                     if (HandleSysCommandStateChanging(wParam))
                     {
                         handled = true;   // 消费者取消：吞掉命令
@@ -121,6 +146,14 @@ namespace WinFrame
 
                 case WM_NCLBUTTONDOWN:
                     HandleNcLButtonDown(wParam);
+                    break;
+
+                case WM_STYLECHANGING:
+                    // 样式写入修正（官方钦定入口：可检查并修改提议样式）：
+                    // WPF 的 ResizeMode 变更重算样式位会冲掉按钮属性的写入，
+                    // 按属性覆写 min/max 能力位（不吞，系统按修正后样式继续）
+                    if (wParam == (nint)GWL_STYLE)
+                        EnforceCaptionButtonStyles(lParam);
                     break;
 
                 case WM_DPICHANGED:

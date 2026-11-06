@@ -224,14 +224,5 @@ namespace WinFrame
             => dpi != 0
                 ? NativeMethods.GetSystemMetricsForDpi(metric, dpi)
                 : NativeMethods.GetSystemMetrics(metric);
-
-        /// <summary>样式位读-改-写：removeMask 先清、addMask 后置，无变化不写。</summary>
-        private void ModifyWindowLong(int index, long removeMask, long addMask)
-        {
-            long oldValue = (long)NativeMethods.GetWindowLongPtr(Handle, index);
-            long newValue = (oldValue & ~removeMask) | addMask;
-            if (newValue != oldValue)
-                NativeMethods.SetWindowLongPtr(Handle, index, (nint)(int)newValue);
-        }
     }
 }

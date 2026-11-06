@@ -5,6 +5,9 @@ namespace WinFrame.Interop
     {
         // ── Window messages ──
         public const uint WM_ENABLE = 0x000A;
+        // 系统关窗协议（关机/任务管理器/Close() 同路径）：SC_CLOSE 的
+        // 默认处理即发本消息，三键能力闸拦 SC_CLOSE、不拦本消息
+        public const uint WM_CLOSE = 0x0010;
         public const uint WM_NCCALCSIZE = 0x0083;
         public const uint WM_NCHITTEST = 0x0084;
         public const uint WM_NCPAINT = 0x0085;
@@ -27,6 +30,9 @@ namespace WinFrame.Interop
         // wParam 类型码 ICON_SMALL2=应用提供的小图标（缺省回落系统生成
         // 图标，XP+ 语义），标题栏显示首选
         public const int ICON_SMALL2 = 2;
+        // 样式写入提议：wParam=GWL_STYLE/GWL_EXSTYLE 区分，lParam=
+        // STYLESTRUCT*（proposed new styles，官方钦定可检查并修改）
+        public const uint WM_STYLECHANGING = 0x007C;
         public const uint WM_ENTERSIZEMOVE = 0x0231;
         public const uint WM_EXITSIZEMOVE = 0x0232;
         // 客户区鼠标族：NC 按钮 SetCapture 后以客户区形式进来（NC 族停发）
@@ -67,6 +73,10 @@ namespace WinFrame.Interop
         // 系统菜单总闸：剥掉后原生图标/三键不绘制、菜单全路径禁绝，
         // 同时去掉系统对原生按钮位置的推断（Snap 浮窗热区）
         public const int WS_SYSMENU = 0x00080000;
+        // 标题栏按钮能力位（WPF ResizeMode 同款裁剪）：min/max 两位全无
+        // → 按钮组只剩关闭；缺一位 → 缺的灰显（不消失）
+        public const int WS_MINIMIZEBOX = 0x00020000;
+        public const int WS_MAXIMIZEBOX = 0x00010000;
 
         // ── ChangeWindowMessageFilterEx（UIPI 消息放行）──
         public const uint MSGFLT_ALLOW = 1;
@@ -91,6 +101,12 @@ namespace WinFrame.Interop
         public const int SC_MAXIMIZE = 0xF030;
         public const int SC_CLOSE = 0xF060;
         public const int SC_RESTORE = 0xF120;
+
+        // ── 系统菜单使能（EnableMenuItem 的 uEnable）──
+        // 关闭按钮无样式位：灰显走系统菜单 SC_CLOSE 使能态（灰显随系统绘制）
+        public const uint MF_BYCOMMAND = 0x00000000;
+        public const uint MF_ENABLED = 0x00000000;
+        public const uint MF_GRAYED = 0x00000001;
 
         // ── DWMWINDOWATTRIBUTE ──
         // 沉浸式深色标题栏：正式值 20（Win10 20H1+/Win11）；19 是 Win10 1809–1909 的旧值；

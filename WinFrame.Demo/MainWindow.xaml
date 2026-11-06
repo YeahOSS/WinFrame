@@ -53,6 +53,11 @@
             <!-- ShowIcon 演示：标题栏图标显隐（SystemWindow=Win32 绘制抑制，
                  ChromeWindow=自绘图标元素显隐） -->
             <CheckBox x:Name="ShowIconCheck" Content="显示图标（ShowIcon）" IsChecked="True" Margin="0,4,0,0" />
+            <!-- 三键显隐演示：与 ResizeMode 正交（保留 resize 能力逐键裁剪）；
+                 原生侧灰显/隐藏随系统渲染，ChromeWindow 直接隐藏 -->
+            <CheckBox x:Name="ShowMinimizeButtonCheck" Content="最小化按钮（ShowMinimizeButton）" IsChecked="True" Margin="0,4,0,0" />
+            <CheckBox x:Name="ShowMaximizeButtonCheck" Content="最大化按钮（ShowMaximizeButton）" IsChecked="True" Margin="0,4,0,0" />
+            <CheckBox x:Name="ShowCloseButtonCheck" Content="关闭按钮（ShowCloseButton）" IsChecked="True" Margin="0,4,0,0" />
             <!-- 两类窗口对照：原生 chrome 与自绘标题栏，样式/能力全量同步主窗。
                  Snap 热区验证在 ChromeWindow 示例窗内（标题栏高度滑块） -->
             <Button x:Name="OpenSystemWindowButton" Content="打开 SystemWindow（原生 chrome）" Padding="12,4" Margin="0,8,0,0" />

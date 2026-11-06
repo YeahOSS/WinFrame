@@ -71,6 +71,16 @@ namespace WinFrame.Interop
         public uint dwMask;
     }
 
+    // WM_STYLECHANGING/WM_STYLECHANGED 的 lParam：样式写入提议值
+    //（官方语义：可检查并修改）。仅 style 两字段——ex 样式经
+    // wParam=GWL_EXSTYLE 走同消息另行传递（SDK 头权威布局）
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct STYLESTRUCT
+    {
+        public int styleOld;
+        public int styleNew;
+    }
+
     // WM_GETTITLEBARINFOEX 载荷（内联定长数组，cbSize 由调用方预填）。
     // rgrect/rgstate 索引按 MSDN：0/1=保留（不填）、2=最小化、3=最大化、
     // 4=帮助、5=关闭

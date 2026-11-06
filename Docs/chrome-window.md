@@ -72,6 +72,37 @@ NOSYSMENU 才隐图标且标题前移；两位**同设同清（单次调用）�
 依赖真实光标（SetCursorPos），光标被操作的环境下稳定失败、纯基线
 复现同样失败，与本特性无关。
 
+### 标题栏按钮显隐（ShowMinimizeButton / ShowMaximizeButton / ShowCloseButton）
+
+三键显隐属性（默认 true），与 ResizeMode 正交——ResizeMode 裁剪能力
+（NoResize 去 min/max、CanMinimize 去最大化），本组属性在**保留窗口
+大小调节能力**（WS_THICKFRAME 不动）的前提下逐键裁剪：
+
+- **原生侧**（Win32 样式/系统菜单，灰显与隐藏随系统渲染）：min/max 清
+  `WS_MINIMIZEBOX`/`WS_MAXIMIZEBOX` 能力位——两位全无按钮组只剩关闭、
+  缺一位则缺的灰显不消失（与原生按钮渲染规则同款，观感人工验证）；
+  关闭按钮无样式位，走系统菜单 `SC_CLOSE` 使能态灰显（灰显随系统绘制，
+  按钮不消失）。目标位=「WPF 按 ResizeMode 会设的位」与属性的与（属性
+  不推翻 ResizeMode：NoResize 下置 true 也不出按钮）；WPF 的 ResizeMode
+  变更会重算样式位冲掉属性写入（先设属性后改 ResizeMode 实测场景），故
+  任何样式写入都在 **WM_STYLECHANGING** 按属性覆写（官方语义：可检查并
+  修改提议样式）。
+- **ChromeWindow**（模板可见性）：直接隐藏对应按钮（原生灰显不复刻）；
+  与 ResizeMode/ToolWindow 触发器同值（Collapsed）叠加，任一命中即隐藏。
+- **命令闸（两层）**：`MinimizeCommand`/`MaximizeRestoreCommand`/
+  `CloseCommand` 按对应属性不动作（拦命令入口与未显示窗口的回落赋值）；
+  **WM_SYSCOMMAND 管线**统一吞掉 `SC_MINIMIZE`/`SC_MAXIMIZE`/`SC_CLOSE`
+  ——按钮灰显/菜单灰显只拦点击，Alt+F4（SC_CLOSE）、任务栏右键
+  （SC_MINIMIZE/SC_MAXIMIZE）与直发同走命令管线，闸在此统一拦住。
+  `SC_RESTORE` 不拦（还原是退出最小化/最大化的恢复路径，进得去出得来，
+  任务栏点击已最小化窗口也走它）；程序化途径 WindowState 赋值/Close()/
+  `WM_CLOSE`（系统关窗协议，关机/任务管理器同路径）不受属性约束。
+
+验证：CaptionButtonTests 10 条——默认值/样式位跟随与恢复/不推翻
+ResizeMode/ResizeMode 变更不回冲（覆盖回归）/SC_CLOSE 灰显往返/
+命令闸/命令管线拦截与 SC_RESTORE 例外/程序化关闭放行/ChromeWindow
+显隐与组合语义（87 全绿）。
+
 ## 原生 chrome 移除
 
 | 手段 | 作用 |

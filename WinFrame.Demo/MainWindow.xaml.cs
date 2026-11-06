@@ -44,6 +44,9 @@ namespace WinFrame.Demo
             WindowStyleBox.SelectionChanged += (s, e) => WindowStyle = (WindowStyle)WindowStyleBox.SelectedItem;
             ResizeModeBox.SelectionChanged += (s, e) => ResizeMode = (ResizeMode)ResizeModeBox.SelectedItem;
             ShowIconCheck.Click += (s, e) => ShowIcon = ShowIconCheck.IsChecked == true;
+            ShowMinimizeButtonCheck.Click += (s, e) => ShowMinimizeButton = ShowMinimizeButtonCheck.IsChecked == true;
+            ShowMaximizeButtonCheck.Click += (s, e) => ShowMaximizeButton = ShowMaximizeButtonCheck.IsChecked == true;
+            ShowCloseButtonCheck.Click += (s, e) => ShowCloseButton = ShowCloseButtonCheck.IsChecked == true;
             // 两类窗口对照：原生 chrome 与自绘标题栏，样式/能力全量同步主窗
             OpenSystemWindowButton.Click += (s, e) =>
             {
@@ -251,6 +254,8 @@ namespace WinFrame.Demo
             DependencyProperty[] dps =
             {
                 WindowStyleProperty, ResizeModeProperty, ShowIconProperty,
+                ShowMinimizeButtonProperty, ShowMaximizeButtonProperty,
+                ShowCloseButtonProperty,
                 DwmUseDarkModeProperty, DwmCornerProperty,
                 DwmBorderColorProperty, DwmCaptionColorProperty,
                 DwmTextColorProperty, DwmBackdropTypeProperty,

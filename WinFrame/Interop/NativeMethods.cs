@@ -65,6 +65,15 @@ namespace WinFrame.Interop
         [DllImport("user32.dll", EntryPoint = "LoadIconW", ExactSpelling = true)]
         internal static extern nint LoadIcon(nint hInstance, nint lpIconName);
 
+        // ── 系统菜单 ──
+        // bRevert=FALSE 取当前系统菜单句柄（不重置）；句柄不归调用方勿销毁。
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern nint GetSystemMenu(nint hWnd, [MarshalAs(UnmanagedType.Bool)] bool bRevert);
+
+        // 菜单项使能（MF_BYCOMMAND 按命令 ID）：返回先前状态（0=可用 1=灰显 -1=无此项）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern int EnableMenuItem(nint hMenu, uint uIDEnableItem, uint uEnable);
+
         // ── 窗口几何与系统度量 ──
 
         // LPARAM 坐标宏：有符号 16 位拆分（NC 鼠标消息的 lParam 为屏幕像素）

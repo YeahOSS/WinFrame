@@ -135,8 +135,9 @@
         </Style.Triggers>
     </Style>
 
-    <!-- 标题栏按钮显隐/字形回归标准属性：ResizeMode / WindowState / Icon 驱动。
-         三键字形在此局部定义（Content 字符串 + 标题栏图标字体） -->
+    <!-- 标题栏按钮显隐/字形回归标准属性：ResizeMode / WindowState / Icon /
+         ShowXxxButton 驱动。三键字形在此局部定义（Content 字符串 + 标题栏
+         图标字体） -->
     <Style TargetType="{x:Type wf:TitleBar}">
         <Setter Property="Height" Value="32" />
         <!-- 图标左距当默认 Padding（图标塌掉时标题起点仍=Padding，可调）；
@@ -228,6 +229,17 @@
                         </DataTrigger>
                         <DataTrigger Binding="{Binding ResizeMode, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="CanMinimize">
                             <Setter TargetName="MaximizeButton" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <!-- 三键显隐属性（ShowXxxButton）：与上方触发器同值
+                             （Collapsed）叠加，命中其一即隐藏；原生侧灰显不复刻 -->
+                        <DataTrigger Binding="{Binding ShowMinimizeButton, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
+                            <Setter TargetName="MinimizeButton" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding ShowMaximizeButton, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
+                            <Setter TargetName="MaximizeButton" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding ShowCloseButton, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
+                            <Setter TargetName="CloseButton" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="Maximized">
                             <Setter TargetName="MaximizeButton" Property="IsChecked" Value="True" />
