@@ -5,7 +5,7 @@
     <!-- 标题栏图标字体：Fluent System Icons 五字形子集（MIT，
          microsoft/fluentui-system-icons，开源字体子集工具裁剪）。
          字形字符：最小化 U+F02B7 / 最大化 U+F533 / 还原 U+EB95 /
-         关闭 U+F369 / 帮助 U+F63F（帮助按钮随 Help 特性包启用）。
+         关闭 U+F369 / 帮助 U+F63F。
          字体使用在样式实现层局部定义，控件本身不感知图标 -->
     <FontFamily x:Key="TitleBar.IconFont">pack://application:,,,/WinFrame;component/Assets/Fonts/TitleBarIcons.ttf#FluentSystemIcons-Regular</FontFamily>
 
@@ -196,9 +196,18 @@
                             <ContentPresenter x:Name="TitleContent"
                                               Grid.Column="1"
                                               VerticalAlignment="Center" />
-                            <!-- 三键字形=Content 字符串（标题栏图标字体），
-                                 字体在样式实现层局部定义，控件不感知图标 -->
+                            <!-- 按钮组字形=Content 字符串（标题栏图标字体），
+                                 字体在样式实现层局部定义，控件不感知图标。
+                                 帮助键无 Command：点击经 NC 命中进帮助模式
+                                 （与原生"?"同语义），默认隐藏（ShowHelpButton
+                                 驱动）；不复刻原生与 min/max 的互斥 -->
                             <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                <wf:TitleBarButton x:Name="HelpButton"
+                                                   wf:ChromeWindow.HitTest="Help"
+                                                   FontFamily="{StaticResource TitleBar.IconFont}"
+                                                   FontSize="16"
+                                                   Content="&#xF63F;"
+                                                   Visibility="Collapsed" />
                                 <wf:TitleBarButton x:Name="MinimizeButton"
                                                    wf:ChromeWindow.HitTest="Minimize"
                                                    FontFamily="{StaticResource TitleBar.IconFont}"
@@ -243,6 +252,12 @@
                         </DataTrigger>
                         <DataTrigger Binding="{Binding ShowCloseButton, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
                             <Setter TargetName="CloseButton" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <!-- 帮助键显隐（ShowHelpButton，默认隐藏反向触发）：
+                             自绘按钮不与 min/max 互斥（原生 WS_EX_CONTEXTHELP
+                             的互斥是 Win32 渲染细节，不复刻） -->
+                        <DataTrigger Binding="{Binding ShowHelpButton, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="True">
+                            <Setter TargetName="HelpButton" Property="Visibility" Value="Visible" />
                         </DataTrigger>
                         <!-- 标题显隐（ShowTitle，与 ShowIcon 同款） -->
                         <DataTrigger Binding="{Binding ShowTitle, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">

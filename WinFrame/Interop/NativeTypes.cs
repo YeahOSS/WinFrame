@@ -81,6 +81,19 @@ namespace WinFrame.Interop
         public int styleNew;
     }
 
+    // WM_HELP 载荷：MousePos=求助点屏幕坐标（F1/菜单帮助项路径）；
+    // 上下文字段对本库语义无意义（hItemHandle/dwContextId 恒 0）
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct HELPINFO
+    {
+        public uint cbSize;
+        public int iContextType;
+        public int iCtrlId;
+        public nint hItemHandle;
+        public nint dwContextId;
+        public POINT MousePos;
+    }
+
     // WM_GETTITLEBARINFOEX 载荷（内联定长数组，cbSize 由调用方预填）。
     // rgrect/rgstate 索引按 MSDN：0/1=保留（不填）、2=最小化、3=最大化、
     // 4=帮助、5=关闭

@@ -544,7 +544,8 @@ namespace WinFrame.Tests
                     Assert.NotNull(titleBar);
                     // 中区内容槽默认绑定窗口 Title
                     Assert.Equal("TB", titleBar.Content);
-                    Assert.Equal(3, CountCaptionButtons(window));
+                    // 四键含默认隐藏的帮助键（ShowHelpButton 驱动）
+                    Assert.Equal(4, CountCaptionButtons(window));
                     // 最大化是双态按钮（TitleBarToggleButton）
                     Assert.NotNull(FindVisual<TitleBarToggleButton>(window,
                         b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize));

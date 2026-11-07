@@ -117,6 +117,57 @@ ResizeMode/ResizeMode 变更不回冲（覆盖回归）/SC_CLOSE 灰显往返/
 命令闸/命令管线拦截与 SC_RESTORE 例外/程序化关闭放行/ChromeWindow
 显隐与组合语义（87 全绿）。
 
+### 帮助按钮（ShowHelpButton）与帮助管线
+
+标题栏帮助按钮（"?"）显隐，`WindowBase.ShowHelpButton`（默认 false）
+两种落地；点击统一进**帮助模式**（问号光标，再点内容区控件求助、
+ESC 取消），求助经帮助请求管线派发：
+
+- **SystemWindow**（原生样式位）：`WS_EX_CONTEXTHELP` 扩展样式位
+  （写入即重绘，无需 FRAMECHANGED 补偿）。Win32 渲染细节：只在
+  min/max 按钮都**缺席**时才绘制"?"（帮助按钮与 min/max 互斥）——
+  库不干预、不推翻，需配合 ShowMinimizeButton=false /
+  ShowMaximizeButton=false（或 ResizeMode.NoResize）；点击走
+  `SC_CONTEXTHELP`（WPF 吞该系统命令进不了系统帮助循环，基座
+  手搓帮助循环代替）。
+- **ChromeWindow**（模板可见性）：自绘帮助键（字形 U+F63F，标注
+  `HitTestCode.Help`），默认 Collapsed、属性置 true 显示；**不复刻
+  原生互斥**（自绘无 Win32 渲染约束，可与三键共存）；NC 点击走
+  按下-释放同键判定后进帮助模式（与原生"?"同语义，不进命令管线）。
+
+**帮助请求管线**（三个入口同一出口）：
+
+| 入口 | 行为 |
+| --- | --- |
+| 原生"?"（SC_CONTEXTHELP）/ ChromeWindow 帮助键 | 进帮助模式：问号光标+捕获，下一次客户区点击=求助点（点击吞掉不落到控件），ESC 取消 |
+| F1（`ApplicationCommands.Help` 命令绑定） | 对**键盘焦点**元素直接派发（不进模式） |
+| `WM_HELP`（F1 未处理的后置翻译/菜单帮助项） | 按 `HELPINFO.MousePos` 屏幕坐标直接派发（OS 已解析求助点） |
+
+派发路由（`DispatchHelpRequest`）：命中元素沿树向上最近的 `HelpTopic`
+附加属性（Inherits）继承值为**共同参数**——`HelpRequested` 通知**恒触发**、
+`HelpCommand` 绑定且 CanExecute 通过时**同次执行**（Button.Click+Command
+同款双触发，互不压制，顺序先事件后命令）。F1 的命令绑定认领条件=
+任一消费者在场（HelpCommand 或 HelpRequested）。
+
+**语义取舍**：
+
+- **不做命令闸**（区别于三键显隐）：三键都改变窗口状态（最小化/
+  最大化/关闭），须闸住键盘路径（Alt+F4、任务栏右键）防绕过按钮；
+  帮助是纯回调、**不影响任何状态**，无状态可守——F1/WM_HELP 是否
+  派发由消费者决定（有 HelpCommand/HelpRequested 即认领），
+  ShowHelpButton 只管按钮显隐。「无按钮但要 F1」由消费侧自建
+  ApplicationCommands.Help 绑定实现（内部绑定让位）。
+- **F1/WM_HELP 直接派发、不进帮助模式**：对齐原生对话框语义
+  （F1=当前焦点的上下文帮助，上下文已知；"?"=鼠标指认求助点，
+  需模式）。两条入口各对应一种上下文来源（键盘焦点 vs 鼠标指认）。
+- **命令/事件双触发、不互斥兜底**：与 Button.Command+Click 一致
+  ——互斥兜底会让事件在命令接管后被静默压制（订阅方无感知）。
+
+验证：HelpButtonTests 10 条——显隐默认值/EXSTYLE 位往返/WM_HELP 路由
+与坐标 topic 命中/命令+事件双触发（含命令拒绝仍通知）/F1 认领闸与
+焦点 topic 解析/ChromeWindow 显隐与 HTHELP 命中/帮助模式端到端
+（101 全绿）。
+
 ## 原生 chrome 移除
 
 | 手段 | 作用 |

@@ -35,5 +35,12 @@ namespace WinFrame
         // NODRAWICON/NOSYSMENU 无关）
         private protected override void ApplyShowTitle()
             => ApplyWtnca(WTNCA_NODRAWCAPTION, ShowTitle);
+
+        // ShowHelpButton：WS_EX_CONTEXTHELP 样式位（实测写入即重绘，无需
+        // FRAMECHANGED 补偿）。Win32 只在 min/max 按钮都缺席时才渲染帮助
+        // 按钮（互斥不干预，见属性注释）；点击走 SC_CONTEXTHELP
+        private protected override void ApplyShowHelp()
+            => ModifyWindowLong(
+                GWL_EXSTYLE, WS_EX_CONTEXTHELP, ShowHelpButton ? WS_EX_CONTEXTHELP : 0);
     }
 }

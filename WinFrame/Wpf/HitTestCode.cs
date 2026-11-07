@@ -3,8 +3,8 @@ namespace WinFrame
     /// <summary>
     /// 非客户区命中测试码（WM_NCHITTEST 返回值），值与 Win32 HT* 码一致
     /// 的完整码表（HTERROR 为 DefWindowProc 错误哨兵、不作标注值收录，
-    /// 同 WindowChrome 体系）。命中分发、NC 消息消费（三键/拖拽双击）与
-    /// 后续特性包（帮助按钮/Snap Layout）共用一套码；方向成员命名同
+    /// 同 WindowChrome 体系）。命中分发、NC 消息消费（三键/帮助键/拖拽
+    /// 双击）、Snap Layout 共用一套码；方向成员命名同
     /// WindowChrome 体系（Top/Left/TopLeft/…）。
     /// </summary>
     public enum HitTestCode

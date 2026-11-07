@@ -48,6 +48,12 @@ namespace WinFrame.Demo
             ShowMinimizeButtonCheck.Click += (s, e) => ShowMinimizeButton = ShowMinimizeButtonCheck.IsChecked == true;
             ShowMaximizeButtonCheck.Click += (s, e) => ShowMaximizeButton = ShowMaximizeButtonCheck.IsChecked == true;
             ShowCloseButtonCheck.Click += (s, e) => ShowCloseButton = ShowCloseButtonCheck.IsChecked == true;
+            ShowHelpButtonCheck.Click += (s, e) => ShowHelpButton = ShowHelpButtonCheck.IsChecked == true;
+            // 帮助请求演示：HelpRequested 通知恒触发（未绑 HelpCommand）；
+            // 「模态对话框」按钮标注 HelpTopic，演示上下文令牌（F1 焦点求助/
+            // 帮助模式点击同路由）
+            HelpRequested += OnHelpRequested;
+            WindowBase.SetHelpTopic(OpenDialogButton, "模态对话框按钮");
             // 两类窗口对照：原生 chrome 与自绘标题栏，样式/能力全量同步主窗
             OpenSystemWindowButton.Click += (s, e) =>
             {
@@ -234,6 +240,17 @@ namespace WinFrame.Demo
                 e.Cancel = true;
         }
 
+        // 帮助请求回显：Topic=命中点最近 HelpTopic 继承值（未标注为 null）
+        private void OnHelpRequested(object sender, HelpRequestedEventArgs e)
+        {
+            var w = (WindowBase)sender;
+            MessageBox.Show(w,
+                $"HelpRequested  Topic={e.Topic ?? "（未标注）"}",
+                $"{w.Title} 帮助",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+
         // 示例窗深浅实底（深色底+浅字；浅色走系统色）与玻璃半透明底
         // （材质扩展时透出 Mica/Acrylic 约一半，材质感明显且文字可读）
         private static readonly Brush DarkSampleBackground = MakeBrush(0xFF, 0x20, 0x20, 0x20);
@@ -257,7 +274,7 @@ namespace WinFrame.Demo
                 WindowStyleProperty, ResizeModeProperty, ShowIconProperty,
                 ShowTitleProperty,
                 ShowMinimizeButtonProperty, ShowMaximizeButtonProperty,
-                ShowCloseButtonProperty,
+                ShowCloseButtonProperty, ShowHelpButtonProperty,
                 DwmUseDarkModeProperty, DwmCornerProperty,
                 DwmBorderColorProperty, DwmCaptionColorProperty,
                 DwmTextColorProperty, DwmBackdropTypeProperty,
@@ -268,6 +285,8 @@ namespace WinFrame.Demo
 
             // StateChanging 演示共用：事件文本与「拦截最大化」对示例窗同样生效
             sample.StateChanging += OnStateChanging;
+            // 帮助请求演示：示例窗同路由（内容区未标注 → 窗口自身主题 null）
+            sample.HelpRequested += OnHelpRequested;
 
             // 内容主题随应用主题走（ApplyAppTheme 重刷），登记活窗
             _samples.Add(sample);

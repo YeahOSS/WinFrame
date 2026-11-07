@@ -37,7 +37,12 @@ namespace WinFrame.Interop
         public const uint WM_EXITSIZEMOVE = 0x0232;
         // 客户区鼠标族：NC 按钮 SetCapture 后以客户区形式进来（NC 族停发）
         public const uint WM_MOUSEMOVE = 0x0200;
+        public const uint WM_LBUTTONDOWN = 0x0201;
         public const uint WM_LBUTTONUP = 0x0202;
+        // 帮助请求：F1 未处理经 DefWindowProc 翻译而来（lParam=HELPINFO*，
+        // MousePos=求助点屏幕坐标）；菜单帮助项同路
+        public const uint WM_HELP = 0x0053;
+        public const uint WM_KEYDOWN = 0x0100;
         // 顶层 DPI 变化（每监视器 DPI）：wParam=新 DPI（x 低 16 位/y 高 16 位），
         // 图标按新 DPI 重解析
         public const uint WM_DPICHANGED = 0x02E0;
@@ -77,6 +82,9 @@ namespace WinFrame.Interop
         // → 按钮组只剩关闭；缺一位 → 缺的灰显（不消失）
         public const int WS_MINIMIZEBOX = 0x00020000;
         public const int WS_MAXIMIZEBOX = 0x00010000;
+        // 扩展样式：标题栏帮助按钮（"?"）。Win32 只在 WS_MINIMIZEBOX 与
+        // WS_MAXIMIZEBOX 都缺席时才渲染——帮助按钮与 min/max 互斥
+        public const int WS_EX_CONTEXTHELP = 0x00000400;
 
         // ── ChangeWindowMessageFilterEx（UIPI 消息放行）──
         public const uint MSGFLT_ALLOW = 1;
@@ -101,6 +109,12 @@ namespace WinFrame.Interop
         public const int SC_MAXIMIZE = 0xF030;
         public const int SC_CLOSE = 0xF060;
         public const int SC_RESTORE = 0xF120;
+        // 原生帮助按钮点击（WS_EX_CONTEXTHELP）：默认处理进系统帮助循环，
+        // WPF 吞掉该命令，接管方手搓帮助循环（见 WindowBase.Help）
+        public const int SC_CONTEXTHELP = 0xF180;
+
+        // ── 虚拟键码 ──
+        public const int VK_ESCAPE = 0x1B;
 
         // ── 系统菜单使能（EnableMenuItem 的 uEnable）──
         // 关闭按钮无样式位：灰显走系统菜单 SC_CLOSE 使能态（灰显随系统绘制）

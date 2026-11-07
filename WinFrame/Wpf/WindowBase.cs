@@ -37,6 +37,11 @@ namespace WinFrame
                 if (!ShowCloseButton) return;
                 ExecuteSystemCommand(SC_CLOSE, WindowState.Normal);
             });
+
+            // F1 默认帮助处理：挂在标准帮助命令上，仅帮助管线有消费者时
+            // 认领（内部绑定，消费侧自建绑定经路由命令优先级让位）
+            CommandBindings.Add(new CommandBinding(
+                ApplicationCommands.Help, OnHelpCommandExecuted, OnHelpCommandCanExecute));
         }
 
         /// <summary>
@@ -105,6 +110,7 @@ namespace WinFrame
             ApplyDwmAppearance();
             ApplyShowIcon();
             ApplyShowTitle();
+            ApplyShowHelp();
             UpdateEffectiveIcon();
             ApplyCaptionButtons();
         }
@@ -132,6 +138,14 @@ namespace WinFrame
 
                 case WM_SYSCOMMAND:
                     HandleSysCommandSizeMove(wParam);
+                    // 原生帮助按钮（WS_EX_CONTEXTHELP）：WPF 吞掉该系统命令
+                    //（进不了系统帮助循环），手搓帮助循环代替——帮助模式入口
+                    if (((long)wParam & SC_MASK) == SC_CONTEXTHELP)
+                    {
+                        EnterHelpMode();
+                        handled = true;
+                        return IntPtr.Zero;
+                    }
                     // 三键能力闸先于 StateChanging：被禁命令不惊动消费者
                     if (HandleSysCommandCaptionButtonGate(wParam))
                     {
@@ -143,6 +157,22 @@ namespace WinFrame
                         handled = true;   // 消费者取消：吞掉命令
                         return IntPtr.Zero;
                     }
+                    break;
+
+                case WM_HELP:
+                    // F1 未处理的后置翻译/菜单帮助项：按坐标派发帮助请求
+                    return HandleHelp(lParam, ref handled);
+
+                case WM_KEYDOWN:
+                    // 帮助模式 ESC=取消（非帮助模式不拦截，落到子类钩子）
+                    if (_isHelpMode)
+                        return HandleHelpModeKeyDown(wParam, ref handled);
+                    break;
+
+                case WM_LBUTTONDOWN:
+                    // 帮助模式下客户区点击=求助点（吞掉不落到控件）
+                    if (_isHelpMode)
+                        return HandleHelpModeLButtonDown(lParam, ref handled);
                     break;
 
                 case WM_NCLBUTTONDOWN:

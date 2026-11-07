@@ -301,6 +301,8 @@ namespace WinFrame
                 MaximizeRestoreCommand.Execute(null);
             else if (releaseHit == HitTestCode.Close)
                 CloseCommand.Execute(null);
+            else if (releaseHit == HitTestCode.Help)
+                EnterHelpMode(); // 与原生"?"按钮同语义：进帮助模式而非直发命令
         }
 
         private IntPtr HandleNcMouseLeave()
@@ -459,7 +461,8 @@ namespace WinFrame
         private static bool IsCaptionButtonHitTest(HitTestCode hitTest)
             => hitTest == HitTestCode.Minimize
             || hitTest == HitTestCode.Maximize
-            || hitTest == HitTestCode.Close;
+            || hitTest == HitTestCode.Close
+            || hitTest == HitTestCode.Help;
 
         // 方向码（resize 边/角）：范围与 WindowBase 拖拽分派一致
         private static bool IsResizeHitTest(HitTestCode hitTest)
