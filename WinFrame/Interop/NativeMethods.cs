@@ -121,6 +121,9 @@ namespace WinFrame.Interop
         internal static extern bool GetClientRect(nint hWnd, out RECT lpRect);
 
         [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern int FillRect(nint hDC, in RECT lprc, nint hBrush);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool ClientToScreen(nint hWnd, ref POINT lpPoint);
 
@@ -140,6 +143,44 @@ namespace WinFrame.Interop
         [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool GetMonitorInfo(nint hMonitor, ref MONITORINFO lpmi);
+
+        // ── gdi32.dll（背景擦除）──
+
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static extern nint CreateSolidBrush(uint color);
+
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool DeleteObject(nint hObject);
+
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static extern nint CreateCompatibleDC(nint hdc);
+
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool DeleteDC(nint hdc);
+
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static extern nint SelectObject(nint hdc, nint h);
+
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool BitBlt(nint hdc, int x, int y, int cx, int cy, nint hdcSrc, int x1, int y1, uint rop);
+
+        // hdc 传 0 即可（BI_RGB 不查调色板）；ppvBits 返回像素缓冲指针
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static extern nint CreateDIBSection(nint hdc, ref BITMAPINFOHEADER pbmi, uint usage, out nint ppvBits, nint hSection, uint offset);
+
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool StretchBlt(nint hdcDest, int xDest, int yDest, int wDest, int hDest, nint hdcSrc, int xSrc, int ySrc, int wSrc, int hSrc, uint rop);
+
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static extern int SetStretchBltMode(nint hdc, int mode);
+
+        // 返回 0 = ERROR（取整段客户区兜底），1 = NULLREGION（无可擦区域）
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        internal static extern int GetClipBox(nint hdc, out RECT lprc);
 
         // ── dwmapi.dll ──
 

@@ -115,6 +115,13 @@ namespace WinFrame
             ApplyCaptionButtons();
         }
 
+        // 生命周期 override 集中主文件：擦除位图句柄随窗释放（见 EraseBackground 分片）
+        protected override void OnClosed(EventArgs e)
+        {
+            ReleaseEraseBitmap();
+            base.OnClosed(e);
+        }
+
         /// <summary>HWND 就绪通知：子类在此做样式/DWM 初始化。</summary>
         protected virtual void OnHandleReady()
         {
@@ -131,6 +138,9 @@ namespace WinFrame
                 case WM_EXITSIZEMOVE:
                     SetValue(SizeMoveStatePropertyKey, SizeMoveState.None);
                     break;
+
+                case WM_ERASEBKGND:
+                    return HandleEraseBkgnd(wParam, ref handled);
 
                 case WM_ENABLE:
                     HandleEnable(wParam);

@@ -107,4 +107,21 @@ namespace WinFrame.Interop
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)]
         public RECT[] rgrect;
     }
+
+    // CreateDIBSection 入参；biHeight 传负值表示自上而下（与 WPF CopyPixels 行序一致）
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct BITMAPINFOHEADER
+    {
+        public uint biSize;
+        public int biWidth;
+        public int biHeight;
+        public ushort biPlanes;
+        public ushort biBitCount;
+        public uint biCompression;
+        public uint biSizeImage;
+        public int biXPelsPerMeter;
+        public int biYPelsPerMeter;
+        public uint biClrUsed;
+        public uint biClrImportant;
+    }
 }
