@@ -88,16 +88,22 @@ ChromeWindow 显隐跟随（91 全绿）。
 
 ### 标题栏按钮显隐（ShowMinimizeButton / ShowMaximizeButton / ShowCloseButton）
 
-三键显隐属性（默认 true），与 ResizeMode 正交——ResizeMode 裁剪能力
-（NoResize 去 min/max、CanMinimize 去最大化），本组属性在**保留窗口
-大小调节能力**（WS_THICKFRAME 不动）的前提下逐键裁剪：
+三键显隐属性（默认 true）。min/max 两键面向的设计=**保留大小调节
+能力**（拖边框 resize）**但不放开最大化/最小化能力**——按钮不出、
+双击标题栏也不放大（如尺寸随内容的工具面板、有合理大小范围的
+设置窗）；关闭键独立（无能力位，见下）。与 ResizeMode 正交——
+ResizeMode 裁剪能力（NoResize 去 min/max、CanMinimize 去最大化），
+本组属性在**保留窗口大小调节能力**（WS_THICKFRAME 不动）的前提下
+逐键裁剪：
 
 - **原生侧**（Win32 样式/系统菜单，灰显与隐藏随系统渲染）：min/max 清
   `WS_MINIMIZEBOX`/`WS_MAXIMIZEBOX` 能力位——两位全无按钮组只剩关闭、
   缺一位则缺的灰显不消失（与原生按钮渲染规则同款，观感人工验证）；
   关闭按钮无样式位，走系统菜单 `SC_CLOSE` 使能态灰显（灰显随系统绘制，
-  按钮不消失）。目标位=「WPF 按 ResizeMode 会设的位」与属性的与（属性
-  不推翻 ResizeMode：NoResize 下置 true 也不出按钮）；WPF 的 ResizeMode
+  按钮不消失）。目标位=「WPF 按 ResizeMode 会设的位」与属性的与——
+  **属性优先级低于 ResizeMode**（不推翻）：NoResize 下两属性置 true
+  也不出按钮，CanMinimize 下 ShowMaximizeButton 同无效（最大化已随
+  ResizeMode 裁掉）；ShowMinimizeButton 在 CanMinimize 下仍有效。WPF 的 ResizeMode
   变更会重算样式位冲掉属性写入（先设属性后改 ResizeMode 实测场景），故
   任何样式写入都在 **WM_STYLECHANGING** 按属性覆写（官方语义：可检查并
   修改提议样式）。
@@ -108,14 +114,24 @@ ChromeWindow 显隐跟随（91 全绿）。
   **WM_SYSCOMMAND 管线**统一吞掉 `SC_MINIMIZE`/`SC_MAXIMIZE`/`SC_CLOSE`
   ——按钮灰显/菜单灰显只拦点击，Alt+F4（SC_CLOSE）、任务栏右键
   （SC_MINIMIZE/SC_MAXIMIZE）与直发同走命令管线，闸在此统一拦住。
-  `SC_RESTORE` 不拦（还原是退出最小化/最大化的恢复路径，进得去出得来，
-  任务栏点击已最小化窗口也走它）；程序化途径 WindowState 赋值/Close()/
-  `WM_CLOSE`（系统关窗协议，关机/任务管理器同路径）不受属性约束。
+  `SC_RESTORE` **分态**：最小化态恒放行（恢复路径——任务栏点击/双击
+  还原已最小化窗口，拦了窗口卡死）；**最大化态且无最大化按钮=锁住**
+  ——程序化最大化（WindowState 赋值）后双击/拖动标题栏不掉出，进出
+  只走程序化途径（与 SC_MAXIMIZE 闸合成"最大化态交互全锁"，消掉
+  单向门）。拖动的 drag-to-restore 不经 `SC_RESTORE`（系统在拖拽循环
+  内还原+移动），故该态连 `WM_NCLBUTTONDOWN(HTCAPTION)` 一并吞掉
+  （拖拽不开始；最大化窗口移动本无意义）。程序化途径 WindowState
+  赋值/Close()/`WM_CLOSE`（系统关窗协议，关机/任务管理器同路径）不受
+  属性约束。
+  系统途径现象（不干预）：Win+上最大化随 WS_MAXIMIZEBOX 清除已被
+  系统禁用；Win+下还原随 SC_RESTORE 闸自然被禁（连带）；Win+左右
+  半屏 snap 不受影响；Snap Layout 浮窗无最大化按钮锚点不出现。
 
-验证：CaptionButtonTests 10 条——默认值/样式位跟随与恢复/不推翻
+验证：CaptionButtonTests 11 条——默认值/样式位跟随与恢复/不推翻
 ResizeMode/ResizeMode 变更不回冲（覆盖回归）/SC_CLOSE 灰显往返/
-命令闸/命令管线拦截与 SC_RESTORE 例外/程序化关闭放行/ChromeWindow
-显隐与组合语义（87 全绿）。
+命令闸/命令管线拦截与 SC_RESTORE 分态（最大化锁定、最小化恢复）/
+拖动标题栏锁定/程序化关闭放行/ChromeWindow 显隐与组合语义
+（102 全绿）。
 
 ### 帮助按钮（ShowHelpButton）与帮助管线
 

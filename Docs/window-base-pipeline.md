@@ -30,8 +30,8 @@ flowchart LR
 | `WM_ENTERSIZEMOVE` | `SizeMoveState` → Moving/Resizing（类型由 WM_SYSCOMMAND 的 SC_MOVE/SC_SIZE 或 WM_NCLBUTTONDOWN 的 HT 码预记） |
 | `WM_EXITSIZEMOVE` | `SizeMoveState` → None |
 | `WM_ENABLE` | `IsWin32Enabled` 翻转（模态对话框持有/释放） |
-| `WM_SYSCOMMAND` | SC_MOVE/SC_SIZE 预记移动/调整类型；SC_CONTEXTHELP 进帮助模式（原生"?"按钮，WPF 吞该命令、基座手搓帮助循环代替）；SC_MAXIMIZE/MINIMIZE/RESTORE 触发 `StateChanging`（可取消，取消即吞命令） |
-| `WM_NCLBUTTONDOWN` | HT 码补移动/调整类型（鼠标拖边框不经 WM_SYSCOMMAND） |
+| `WM_SYSCOMMAND` | SC_MOVE/SC_SIZE 预记移动/调整类型；SC_CONTEXTHELP 进帮助模式（原生"?"按钮，WPF 吞该命令、基座手搓帮助循环代替）；三键能力闸（SC_MIN/MAX/CLOSE 按显隐属性吞，SC_RESTORE 分态——最大化态无最大化按钮时吞、最小化态放行）；SC_MAXIMIZE/MINIMIZE/RESTORE 触发 `StateChanging`（可取消，取消即吞命令） |
+| `WM_NCLBUTTONDOWN` | HT 码补移动/调整类型（鼠标拖边框不经 WM_SYSCOMMAND）；最大化态锁定（无最大化按钮）时吞 HTCAPTION（拦 drag-to-restore） |
 | `WM_NCACTIVATE` | `KeepActiveVisuals`：wParam 固定 1 转 DefWindowProc（失活保持激活观感） |
 | `WM_HELP` | 帮助请求按 `HELPINFO.MousePos` 坐标派发（F1 未处理的后置翻译/菜单帮助项；F1 命令绑定派发后的重复 WM_HELP 以吞标志消噪） |
 | `WM_KEYDOWN` | 帮助模式下 ESC=取消（非帮助模式透传子类） |

@@ -106,9 +106,12 @@ namespace WinFrame
         // 三键命令能力闸（WM_SYSCOMMAND 管线）：返回 true=吞掉命令。
         // 按钮灰显/菜单灰显只拦点击，Alt+F4（SC_CLOSE）、任务栏右键
         //（SC_MINIMIZE/SC_MAXIMIZE）与直发同走命令管线，闸在此统一拦住。
-        // SC_RESTORE 不拦：还原是退出最小化/最大化的恢复路径（进得去
-        // 出得来，任务栏点击已最小化窗口也走它）；程序化途径（WindowState
-        // 赋值/Close()/WM_CLOSE 系统关窗协议）不经命令管线，不受属性约束
+        // SC_RESTORE 分态：最小化态恒放行（恢复路径——任务栏点击/双击
+        // 还原已最小化窗口，拦了窗口卡死）；最大化态且无最大化按钮
+        //（WantMaximizeBox 与样式位同判）=锁住——程序化最大化的态不被
+        // 交互掉出（双击/菜单/直发），进出只走 WindowState 赋值。
+        // 程序化途径（WindowState 赋值/Close()/WM_CLOSE 系统关窗协议）
+        // 不经命令管线，不受属性约束
         private bool HandleSysCommandCaptionButtonGate(nint wParam)
         {
             switch ((long)wParam & SC_MASK)
@@ -117,6 +120,8 @@ namespace WinFrame
                     return !ShowMinimizeButton;
                 case SC_MAXIMIZE:
                     return !ShowMaximizeButton;
+                case SC_RESTORE:
+                    return IsZoomed && !WantMaximizeBox;
                 case SC_CLOSE:
                     return !ShowCloseButton;
                 default:

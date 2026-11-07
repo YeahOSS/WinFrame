@@ -176,6 +176,14 @@ namespace WinFrame
                     break;
 
                 case WM_NCLBUTTONDOWN:
+                    // 最大化态锁定（无最大化按钮）：吞标题栏按下——拖动
+                    // 本会 drag-to-restore（系统拖拽循环内还原+移动，不经
+                    // SC_RESTORE，命令闸拦不到故在此吞消息）
+                    if ((long)wParam == (int)HitTestCode.Caption && IsZoomed && !WantMaximizeBox)
+                    {
+                        handled = true;
+                        return IntPtr.Zero;
+                    }
                     HandleNcLButtonDown(wParam);
                     break;
 

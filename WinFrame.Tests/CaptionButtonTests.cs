@@ -221,10 +221,12 @@ namespace WinFrame.Tests
         }
 
         [Fact]
-        public void SysCommand_min_max_gated_but_restore_allowed()
+        public void SysCommand_restore_gated_only_when_zoomed_without_maximize()
         {
-            // min/max 命令同闸（任务栏右键/直发同管线）；SC_RESTORE 不拦：
-            // 还原是恢复路径（进得去出得来），程序化最大化后仍可还原
+            // min/max 命令同闸（任务栏右键/直发同管线）；SC_RESTORE 分态：
+            // 最大化态且无最大化按钮=锁住（程序化最大化的态不被交互掉出，
+            // 进出只走 WindowState）；最小化态恒放行（恢复路径——任务栏
+            // 点击/双击还原已最小化窗口，拦了窗口卡死）
             StaTestRunner.Run(() =>
             {
                 var window = new SystemWindow
@@ -242,9 +244,47 @@ namespace WinFrame.Tests
                     SendSysCommand(window, SC_MAXIMIZE);
                     Assert.Equal(WindowState.Normal, window.WindowState);
 
-                    window.WindowState = WindowState.Maximized;   // 程序化进入不受约束
+                    // 程序化最大化不受约束，但交互还原被锁
+                    window.WindowState = WindowState.Maximized;
+                    SendSysCommand(window, SC_RESTORE);
+                    Assert.Equal(WindowState.Maximized, window.WindowState);
+
+                    // 程序化最小化：还原是恢复路径，放行
+                    window.WindowState = WindowState.Normal;
+                    window.WindowState = WindowState.Minimized;
                     SendSysCommand(window, SC_RESTORE);
                     Assert.Equal(WindowState.Normal, window.WindowState);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void NcLButtonDown_caption_swallowed_when_zoomed_without_maximize()
+        {
+            // 最大化态锁定连拖动一起锁：标题栏按下被吞——拖动本会
+            // drag-to-restore（系统拖拽循环内还原+移动，不经 SC_RESTORE，
+            // 命令闸拦不到故吞消息）。未吞时合成消息落 DefWindowProc 会进
+            // 模态拖拽循环（WindowStateTests 同款防护说明），此处被吞故
+            // 直接注入安全；真实拖拽为人工验证
+            StaTestRunner.Run(() =>
+            {
+                var window = new SystemWindow
+                {
+                    Width = 400,
+                    Height = 260,
+                    ShowMaximizeButton = false,
+                };
+                window.Show();
+                try
+                {
+                    window.WindowState = WindowState.Maximized;
+                    NativeMethods.SendMessage(window.Handle, WM_NCLBUTTONDOWN,
+                        (nint)(int)HitTestCode.Caption, 0);
+                    Assert.Equal(WindowState.Maximized, window.WindowState);
                 }
                 finally
                 {
