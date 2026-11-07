@@ -1,5 +1,8 @@
 using System;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
 using WinFrame.Interop;
 using static WinFrame.Interop.NativeConstants;
 using Xunit;
@@ -49,6 +52,98 @@ namespace WinFrame.Tests
                     window.Close();
                 }
             });
+        }
+
+        [Fact]
+        public void Derived_window_inherits_default_template()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var window = new TestWindow();
+                window.Show();
+                try
+                {
+                    window.ApplyTemplate();
+                    Assert.NotNull(window.Template);
+                    // 命中 Generic.xaml 的 SystemWindow 模板（遮罩层在树中）
+                    // 而非回退的 Window 主题模板——DefaultStyleKey 经 metadata
+                    // 默认值沿子类继承
+                    Assert.NotNull(FindVisual<Border>(window, b => !b.IsHitTestVisible));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Disable_mask_follows_IsWin32Enabled()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var window = new SystemWindow { Width = 300, Height = 200 };
+                // 默认 35% 黑（#59000000）；置 null 关闭遮罩
+                Assert.Equal(Color.FromArgb(0x59, 0, 0, 0),
+                    ((SolidColorBrush)window.DisableMaskBrush).Color);
+                window.DisableMaskBrush = Brushes.Black;
+                window.Show();
+                try
+                {
+                    window.ApplyTemplate();
+                    var mask = FindVisual<Border>(window, b => !b.IsHitTestVisible);
+                    Assert.NotNull(mask);
+                    Assert.Equal(Visibility.Collapsed, mask.Visibility);
+                    NativeMethods.SendMessage(window.Handle, WM_ENABLE, 0, 0);
+                    Assert.Equal(Visibility.Visible, mask.Visibility);
+                    NativeMethods.SendMessage(window.Handle, WM_ENABLE, 1, 0);
+                    // 出=100ms 渐隐后摘除：渐隐期动画持有 Visibility（可见），
+                    // 到点 Collapsed 退出视觉树（VS 调试点选不被顶层遮罩干扰）
+                    Pump(TimeSpan.FromMilliseconds(250));
+                    Assert.Equal(Visibility.Collapsed, mask.Visibility);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        // 消息泵推进渲染时钟：WPF 动画在 Dispatcher 帧上走，UI 线程 Sleep
+        // 会冻住动画时钟，须泵消息等动画到点
+        private static void Pump(TimeSpan duration)
+        {
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = duration };
+            timer.Tick += (s, e) =>
+            {
+                timer.Stop();
+                frame.Continue = false;
+            };
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+        }
+
+        // 视觉树查找（TitleBarTests 同款姿势）：遮罩 Border 唯一特征
+        // IsHitTestVisible=False（WS_DISABLED 窗口无输入，遮罩不拦命中）
+        private static T FindVisual<T>(DependencyObject root, Func<T, bool> predicate)
+            where T : DependencyObject
+        {
+            return Walk(root);
+
+            T Walk(DependencyObject parent)
+            {
+                T hit = parent as T;
+                if (hit != null && (predicate == null || predicate(hit)))
+                    return hit;
+                int n = VisualTreeHelper.GetChildrenCount(parent);
+                for (int i = 0; i < n; i++)
+                {
+                    T r = Walk(VisualTreeHelper.GetChild(parent, i));
+                    if (r != null) return r;
+                }
+                return null;
+            }
         }
 
         [Fact]

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Windows;
 using WinFrame.Interop;
 using static WinFrame.Interop.NativeConstants;
 
@@ -11,6 +12,15 @@ namespace WinFrame
     /// </summary>
     public class SystemWindow : WindowBase
     {
+        static SystemWindow()
+        {
+            // 默认模板走 Themes/Generic.xaml（客户区 + 禁用遮罩；原生 chrome
+            // 不经 WPF 模板）。子类经 metadata 默认值继承，同样命中
+            DefaultStyleKeyProperty.OverrideMetadata(
+                typeof(SystemWindow),
+                new FrameworkPropertyMetadata(typeof(SystemWindow)));
+        }
+
         // WTNCA 绘制抑制落点：flags=本属性掌管的位（恒作 dwMask，
         // ShowIcon/ShowTitle 各管各的位）；show=是否绘制（显示清抑制位、
         // 隐藏设抑制位）

@@ -126,35 +126,7 @@
             </Border>
         </Grid>
 
-        <!-- 禁用遮罩：库只给 IsWin32Enabled 状态，呈现是消费者决策。
-             淡入进（禁用瞬间窗口完整可见，突变色块刺眼）、瞬时出（多留一帧都是障碍） -->
-        <Border Background="#59000000" IsHitTestVisible="False">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                    <Setter Property="Opacity" Value="0" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsWin32Enabled, RelativeSource={RelativeSource AncestorType=wf:WindowBase}}"
-                                     Value="False">
-                            <Setter Property="Visibility" Value="Visible" />
-                            <DataTrigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </DataTrigger.EnterActions>
-                            <DataTrigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </DataTrigger.ExitActions>
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-        </Border>
+        <!-- 禁用遮罩：DisableMaskBrush 默认即有（35% 黑 #59000000，可自定义
+             刷子/置 null 关闭），库内显隐/动画（淡入进/渐隐摘除） -->
     </Grid>
 </wf:SystemWindow>

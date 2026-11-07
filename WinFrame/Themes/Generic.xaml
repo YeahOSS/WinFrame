@@ -279,6 +279,73 @@
         </Style.Triggers>
     </Style>
 
+    <!-- 禁用遮罩层：Background 经模板绑 DisableMaskBrush（null=不叠加）。
+         显隐随 IsWin32Enabled，动画固化：进=120ms 淡入（禁用瞬间窗口完整
+         可见，突变色块刺眼）；出=100ms 渐隐后摘除——终局 Collapsed 让元素
+         退出视觉树，遮罩不悬在顶层（VS 调试点选不被常驻遮罩干扰），渐隐期
+         极短（两全：出的观感 + 摘除的干净）。Visibility 进出都由动画持有
+         （keyframe 值压过 Style Setter 的立即撤销，HoldEnd 收口与 Setter
+         一致），仅 Setter 管不了渐隐期。IsHitTestVisible=False：WS_DISABLED
+         窗口本就无输入，遮罩不另拦。自定义模板复用本样式放内容顶层即可
+         承接遮罩 -->
+    <Style x:Key="WindowBase.DisabledMask" TargetType="{x:Type Border}">
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Setter Property="Opacity" Value="0" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsWin32Enabled, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
+                <Setter Property="Visibility" Value="Visible" />
+                <DataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <!-- Visibility 动画替换上一轮 Exit 的 HoldEnd 时钟
+                                 （SnapshotAndReplace），并持有 Visible -->
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}" />
+                            </ObjectAnimationUsingKeyFrames>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.12" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </DataTrigger.EnterActions>
+                <DataTrigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1" />
+                            <!-- 0 点保持 Visible 压住 Setter 撤销的立即 Collapsed
+                                 （渐隐期可见），0.1s 摘除 -->
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}" />
+                                <DiscreteObjectKeyFrame KeyTime="0:0:0.1" Value="{x:Static Visibility.Collapsed}" />
+                            </ObjectAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </DataTrigger.ExitActions>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- SystemWindow 默认模板：原生 chrome 不经 WPF 模板，这里只管客户区
+         （WPF 默认模板等价物：背景 + AdornerDecorator + 内容）加禁用遮罩。
+         遮罩只覆盖客户区——原生标题栏是系统渲染层，遮罩无法覆盖 -->
+    <Style TargetType="{x:Type wf:SystemWindow}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type wf:SystemWindow}">
+                    <Border Background="{TemplateBinding Background}">
+                        <AdornerDecorator>
+                            <Grid>
+                                <ContentPresenter />
+                                <Border x:Name="DisableMask"
+                                        Style="{StaticResource WindowBase.DisabledMask}"
+                                        Background="{TemplateBinding DisableMaskBrush}" />
+                            </Grid>
+                        </AdornerDecorator>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ChromeWindow 默认模板：自绘标题栏 + 内容 -->
     <Style TargetType="{x:Type wf:ChromeWindow}">
         <Setter Property="Template">
@@ -300,6 +367,11 @@
                                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                             wf:ChromeWindow.HitTest="BottomRight"
                                             Visibility="Collapsed" />
+                                <!-- 禁用遮罩：覆盖全窗（含自绘标题栏），后声明画上层 -->
+                                <Border x:Name="DisableMask"
+                                        Grid.Row="0" Grid.RowSpan="2"
+                                        Style="{StaticResource WindowBase.DisabledMask}"
+                                        Background="{TemplateBinding DisableMaskBrush}" />
                             </Grid>
                         </AdornerDecorator>
                     </Border>
