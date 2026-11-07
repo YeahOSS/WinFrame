@@ -45,9 +45,9 @@ timeline
 ## 验证
 
 `Labs/WinFrame.Labs.WhiteFlash`（Demo「Labs：暗色窗口白闪对比」按钮启动）。
-三窗对照：深色（SystemWindow，纯色快路径）/ 渐变（ChromeWindow，位图缓存
-路径）/ 深色（原生 Window，闪白基准）。反复打开，对比**启动瞬间**——
-原生窗口闪白一帧，前两者无感。
+四窗对照：深色（SystemWindow，纯色快路径）/ 渐变（ChromeWindow，位图缓存
+路径）/ 深色与渐变（原生 Window，无擦除，闪白基准）。反复打开，
+对比**启动瞬间**——原生窗口闪白一帧，擦除窗无感。
 
 「延时」为一次性同步阻塞（`Latency`，不做每布局连环阻塞——
 那会拖累拖拽/悬停等日常布局），两场景各挂一个时点：

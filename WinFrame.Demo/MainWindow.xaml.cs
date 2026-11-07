@@ -180,6 +180,7 @@ namespace WinFrame.Demo
             OpenLayeredLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.LayeredBackdrop.exe");
             OpenNativeChromeLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.NativeChrome.exe");
             OpenSnapLayoutLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.SnapLayoutHack.exe");
+            OpenWhiteFlashLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.WhiteFlash.exe");
         }
 
         // 按滑块值改示例窗标题栏高度：默认模板内 TitleBar 按名字取

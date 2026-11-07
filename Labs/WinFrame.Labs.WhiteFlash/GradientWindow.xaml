@@ -1,0 +1,22 @@
+<wf:ChromeWindow
+    x:Class="WinFrame.Labs.WhiteFlash.GradientWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:wf="clr-namespace:WinFrame;assembly=WinFrame"
+    Title="渐变窗口（ChromeWindow）"
+    Width="480"
+    Height="320"
+    WindowStartupLocation="CenterOwner">
+    <!-- 渐变 Background：擦除回落本刷（位图缓存路径），首帧前后同色 -->
+    <wf:ChromeWindow.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Offset="0" Color="#1A2A4A" />
+            <GradientStop Offset="1" Color="#3A1A4A" />
+        </LinearGradientBrush>
+    </wf:ChromeWindow.Background>
+    <TextBlock
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        Foreground="#DDDDDD"
+        Text="ChromeWindow：渐变 Background 走缓存位图擦除，启动不闪白" />
+</wf:ChromeWindow>

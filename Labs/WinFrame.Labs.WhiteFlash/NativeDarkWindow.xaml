@@ -1,0 +1,9 @@
+<Window x:Class="WinFrame.Labs.WhiteFlash.NativeDarkWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="深色窗口（原生对照）" Width="480" Height="320"
+        WindowStartupLocation="CenterOwner"
+        Background="#202020">
+    <TextBlock Foreground="#DDDDDD" HorizontalAlignment="Center" VerticalAlignment="Center"
+               Text="原生 Window：启动时闪白一帧（无擦除，对照基准）" />
+</Window>

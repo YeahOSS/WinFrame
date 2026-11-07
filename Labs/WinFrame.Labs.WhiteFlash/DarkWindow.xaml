@@ -1,0 +1,10 @@
+<wf:SystemWindow x:Class="WinFrame.Labs.WhiteFlash.DarkWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wf="clr-namespace:WinFrame;assembly=WinFrame"
+        Title="深色窗口（SystemWindow）" Width="480" Height="320"
+        WindowStartupLocation="CenterOwner"
+        Background="#202020">
+    <TextBlock Foreground="#DDDDDD" HorizontalAlignment="Center" VerticalAlignment="Center"
+               Text="SystemWindow：擦除随 Background 走，启动不闪白" />
+</wf:SystemWindow>

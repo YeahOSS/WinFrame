@@ -94,6 +94,7 @@
             <Button x:Name="OpenLayeredLabsButton" Content="Labs：分层窗口 × DWM 材质" Padding="12,4" Margin="0,4" />
             <Button x:Name="OpenNativeChromeLabsButton" Content="Labs：原生 chrome 显隐开关" Padding="12,4" Margin="0,4" />
             <Button x:Name="OpenSnapLayoutLabsButton" Content="Labs：Snap Layout 浮窗定位 hack" Padding="12,4" Margin="0,4" />
+            <Button x:Name="OpenWhiteFlashLabsButton" Content="Labs：暗色窗口白闪对比" Padding="12,4" Margin="0,4" />
             <!-- DwmBorderColor/DwmCaptionColor/DwmTextColor 演示：Win11 三色属性，预设档切换；
                  Caption/Text 作用于原生标题栏（SystemWindow 示例窗可见），ChromeWindow 不联动 -->
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

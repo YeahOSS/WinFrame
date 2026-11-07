@@ -1,0 +1,22 @@
+<Window x:Class="WinFrame.Labs.WhiteFlash.LabWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Labs: 暗色窗口白闪对比" Width="520" Height="380"
+        WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="24">
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                   Text="四窗对比启动/最大化白闪（WM_ERASEBKGND 擦除修复 vs 无修复）：" />
+        <Button x:Name="OpenDarkButton" Content="深色窗口（SystemWindow 擦除）" Padding="12,4" Margin="0,4" Click="OnOpenDark" />
+        <Button x:Name="OpenGradientButton" Content="渐变窗口（ChromeWindow 擦除）" Padding="12,4" Margin="0,4" Click="OnOpenGradient" />
+        <Button x:Name="OpenNativeButton" Content="深色窗口（原生对照，闪白基准）" Padding="12,4" Margin="0,4" Click="OnOpenNative" />
+        <Button x:Name="OpenNativeGradientButton" Content="渐变窗口（原生对照，闪白基准）" Padding="12,4" Margin="0,4" Click="OnOpenNativeGradient" />
+        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+            <TextBlock Text="延时：" VerticalAlignment="Center" />
+            <Slider x:Name="LatencySlider" Width="160" Minimum="0" Maximum="1000" Value="1000"
+                    TickFrequency="100" IsSnapToTickEnabled="True" />
+            <TextBlock x:Name="LatencyLabel" Text="1000 ms" VerticalAlignment="Center" Margin="8,0,0,0" />
+        </StackPanel>
+        <TextBlock Margin="0,8,0,0" Foreground="Gray" TextWrapping="Wrap"
+                   Text="延时为一次性同步阻塞：开窗=显示前耗时（启动白闪），最大化/还原=瞬时重算耗时（重布局白闪）。原生窗闪白，擦除窗无感。" />
+    </StackPanel>
+</Window>

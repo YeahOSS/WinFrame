@@ -7,5 +7,6 @@
     <Project Path="Labs\WinFrame.Labs.LayeredBackdrop\WinFrame.Labs.LayeredBackdrop.csproj" />
     <Project Path="Labs\WinFrame.Labs.NativeChrome\WinFrame.Labs.NativeChrome.csproj" />
     <Project Path="Labs\WinFrame.Labs.SnapLayoutHack\WinFrame.Labs.SnapLayoutHack.csproj" />
+    <Project Path="Labs\WinFrame.Labs.WhiteFlash\WinFrame.Labs.WhiteFlash.csproj" />
   </Folder>
 </Solution>
