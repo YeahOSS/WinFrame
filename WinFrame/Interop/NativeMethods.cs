@@ -140,6 +140,10 @@ namespace WinFrame.Interop
         [DllImport("user32.dll", ExactSpelling = true)]
         internal static extern nint MonitorFromWindow(nint hwnd, uint dwFlags);
 
+        // 点所在显示器（启动定位：CenterScreen 无 owner 时按光标定基准屏）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern nint MonitorFromPoint(POINT ptScreenCoords, uint dwFlags);
+
         [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool GetMonitorInfo(nint hMonitor, ref MONITORINFO lpmi);

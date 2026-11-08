@@ -121,6 +121,9 @@ namespace WinFrame
             ApplyShowHelp();
             UpdateEffectiveIcon();
             ApplyCaptionButtons();
+            // 启动定位首修（CenterScreen/CenterOwner）先于全屏应用：EnterFullScreen
+            // 保存的还原矩形即修正后的居中位（见 Positioning 分片）
+            BeginStartupPositionCorrection();
             // XAML 预设 IsFullScreen=true：HWND 就绪后补一次应用（属性变更
             // 回调在句柄就绪前早退）；放在样式初始化全完成之后
             if (IsFullScreen)
@@ -144,6 +147,8 @@ namespace WinFrame
             switch ((uint)msg)
             {
                 case WM_ENTERSIZEMOVE:
+                    // 用户开始原生拖拽/调整即终止启动定位修正：保留拖拽矩形优先于居中
+                    EndStartupPositionCorrection();
                     SetValue(SizeMoveStatePropertyKey, _pendingSizeMove);
                     break;
 
