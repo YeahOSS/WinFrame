@@ -106,5 +106,18 @@ namespace WinFrame.Native
             var margins = new MARGINS { cxLeftWidth = m, cxRightWidth = m, cyTopHeight = m, cyBottomHeight = m };
             return NativeMethods.DwmExtendFrameIntoClientArea(hwnd, ref margins) >= 0;
         }
+
+        /// <summary>
+        /// 禁/解禁 DWM 窗口过渡动画（attr 3）。全屏几何落位、最大化往返期间
+        /// 禁用：过渡动画的中间帧会把内容呈现到中间矩形（越过屏幕边缘一圈
+        /// 边框厚度），快速连切时在相邻显示器闪内容带。属性在发起时读取、
+        /// 落位后立即恢复（WindowBase.FullScreen 同款用法）。
+        /// </summary>
+        internal static void SetTransitionsDisabled(nint hwnd, bool disabled)
+        {
+            int value = disabled ? 1 : 0;
+            _ = NativeMethods.DwmSetWindowAttribute(
+                hwnd, NativeConstants.DWMWA_TRANSITIONS_FORCEDISABLED, ref value, sizeof(int));
+        }
     }
 }

@@ -264,6 +264,9 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
   主题），`ResizeMode=CanResizeWithGrip` 显示、最大化隐藏，标注
   `BottomRight`——拖拽即右下角 resize。客户区内显式标注由此生效：
   非 `Client`/`Nowhere` 标注透传，方向码在 NoResize/最大化下忽略。
+- **全屏命中**（`IsFullScreen`）：resize 全禁（矩形带与手柄标注同禁），
+  caption/最大化钮降级 `Client`、min/close/help 保持可用（自定义模板保留
+  标题栏时的兜底，默认模板已折叠）——详见 [full-screen.md](full-screen.md)。
 
 ### NC 交互与三键命令
 

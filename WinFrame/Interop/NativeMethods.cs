@@ -144,6 +144,20 @@ namespace WinFrame.Interop
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool GetMonitorInfo(nint hMonitor, ref MONITORINFO lpmi);
 
+        // 窗口安置（全屏 placement 直达/还原矩形保存，见 WindowBase.FullScreen）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool SetWindowPos(
+            nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GetWindowPlacement(nint hWnd, ref WINDOWPLACEMENT lpwndpl);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool SetWindowPlacement(nint hWnd, ref WINDOWPLACEMENT lpwndpl);
+
         // ── gdi32.dll（背景擦除）──
 
         [DllImport("gdi32.dll", ExactSpelling = true)]

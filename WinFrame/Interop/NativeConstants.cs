@@ -85,9 +85,20 @@ namespace WinFrame.Interop
         // → 按钮组只剩关闭；缺一位 → 缺的灰显（不消失）
         public const int WS_MINIMIZEBOX = 0x00020000;
         public const int WS_MAXIMIZEBOX = 0x00010000;
+
+        // 瞬态位/可见位：全屏样式保存还原时剥除或强制（WindowBase.FullScreen）
+        public const int WS_VISIBLE = 0x10000000;
+        public const int WS_MINIMIZE = 0x20000000;
+        public const int WS_MAXIMIZE = 0x01000000;
         // 扩展样式：标题栏帮助按钮（"?"）。Win32 只在 WS_MINIMIZEBOX 与
         // WS_MAXIMIZEBOX 都缺席时才渲染——帮助按钮与 min/max 互斥
         public const int WS_EX_CONTEXTHELP = 0x00000400;
+
+        // 边缘扩展样式：全屏剥除（Chromium FullscreenHandler 同款掩码）
+        public const int WS_EX_DLGMODALFRAME = 0x00000001;
+        public const int WS_EX_WINDOWEDGE = 0x00000100;
+        public const int WS_EX_CLIENTEDGE = 0x00000200;
+        public const int WS_EX_STATICEDGE = 0x00020000;
 
         // ── ChangeWindowMessageFilterEx（UIPI 消息放行）──
         public const uint MSGFLT_ALLOW = 1;
@@ -116,6 +127,16 @@ namespace WinFrame.Interop
         // WPF 吞掉该命令，接管方手搓帮助循环（见 WindowBase.Help）
         public const int SC_CONTEXTHELP = 0xF180;
 
+        // ── 窗口安置（WINDOWPLACEMENT.showCmd / SetWindowPos 标志）──
+        public const int SW_SHOWNORMAL = 1;
+        public const int SW_SHOWMAXIMIZED = 3;
+        public const uint SWP_NOSIZE = 0x0001;
+        public const uint SWP_NOMOVE = 0x0002;
+        public const uint SWP_NOZORDER = 0x0004;
+        public const uint SWP_NOACTIVATE = 0x0010;
+        // 样式变更后强制 NC 重算（退出全屏重申框架）
+        public const uint SWP_FRAMECHANGED = 0x0020;
+
         // ── 虚拟键码 ──
         public const int VK_ESCAPE = 0x1B;
 
@@ -130,6 +151,9 @@ namespace WinFrame.Interop
         // 1809 之前无此能力
         public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
         public const int DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY = 19;
+
+        // 禁窗口过渡动画（全屏几何落位防过渡中间帧越界；落位后恢复）
+        public const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;
 
         // 窗口圆角：Win11 起有效（Win10 上 DwmSetWindowAttribute 拒绝该属性）
         public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;

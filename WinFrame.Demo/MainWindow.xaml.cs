@@ -49,6 +49,14 @@ namespace WinFrame.Demo
             ShowMaximizeButtonCheck.Click += (s, e) => ShowMaximizeButton = ShowMaximizeButtonCheck.IsChecked == true;
             ShowCloseButtonCheck.Click += (s, e) => ShowCloseButton = ShowCloseButtonCheck.IsChecked == true;
             ShowHelpButtonCheck.Click += (s, e) => ShowHelpButton = ShowHelpButtonCheck.IsChecked == true;
+            // 全屏演示：主窗即演示体（IsFullScreen）；F11 切换 / Esc 退出=
+            // 命令内置、手势外置（InputBinding 挂 F11/Esc）；勾选框随 IsFullScreen
+            // 回写（F11/Esc/程序化切换同步）
+            FullScreenCheck.Click += (s, e) => IsFullScreen = FullScreenCheck.IsChecked == true;
+            DependencyPropertyDescriptor
+                .FromProperty(IsFullScreenProperty, typeof(WindowBase))
+                .AddValueChanged(this, (s, e) => FullScreenCheck.IsChecked = IsFullScreen);
+            AttachFullScreenDemo(this);
             // 帮助请求演示：HelpRequested 通知恒触发（未绑 HelpCommand）；
             // 「模态对话框」按钮标注 HelpTopic，演示上下文令牌（F1 焦点求助/
             // 帮助模式点击同路由）
@@ -57,6 +65,12 @@ namespace WinFrame.Demo
             // 两类窗口对照：原生 chrome 与自绘标题栏，样式/能力全量同步主窗
             OpenSystemWindowButton.Click += (s, e) =>
             {
+                var contentPanel = new System.Windows.Controls.StackPanel { Margin = new Thickness(16) };
+                contentPanel.Children.Add(new System.Windows.Controls.TextBlock
+                {
+                    Text = "系统原生 chrome：标题栏/边框/caption 按钮全部系统渲染，样式与能力实时同步主窗口。",
+                    TextWrapping = TextWrapping.Wrap,
+                });
                 var w = new SystemWindow
                 {
                     Owner = this,
@@ -64,13 +78,9 @@ namespace WinFrame.Demo
                     Width = 420,
                     Height = 260,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                    Content = new System.Windows.Controls.TextBlock
-                    {
-                        Text = "系统原生 chrome：标题栏/边框/caption 按钮全部系统渲染，样式与能力实时同步主窗口。",
-                        Margin = new Thickness(16),
-                        TextWrapping = TextWrapping.Wrap,
-                    },
+                    Content = contentPanel,
                 };
+                contentPanel.Children.Add(MakeFullScreenButton(w));
                 BindSampleFromMain(w);
                 w.Show();
             };
@@ -114,6 +124,7 @@ namespace WinFrame.Demo
                 };
                 heightSlider.ValueChanged += (s2, e2) => ApplyTitleBarHeight(w, e2.NewValue);
                 w.Loaded += (s2, e2) => ApplyTitleBarHeight(w, heightSlider.Value);
+                ((System.Windows.Controls.StackPanel)w.Content).Children.Add(MakeFullScreenButton(w));
                 BindSampleFromMain(w);
                 w.Show();
             };
@@ -191,6 +202,36 @@ namespace WinFrame.Demo
             var titleBar = window.Template.FindName("TitleBar", window) as TitleBar;
             if (titleBar != null)
                 titleBar.Height = height;
+        }
+
+        // 全屏演示接线：InputBinding 挂库命令的标准姿势（命令不带默认
+        // 手势，手势归属消费者）——F11 切换、Esc 只出不进；Esc 的
+        // CanExecute=IsFullScreen，不在全屏时不吃键（照常走取消语义）
+        private static void AttachFullScreenDemo(WindowBase window)
+        {
+            window.InputBindings.Add(new System.Windows.Input.KeyBinding(
+                WindowBase.ToggleFullScreenCommand,
+                new System.Windows.Input.KeyGesture(System.Windows.Input.Key.F11)));
+            window.InputBindings.Add(new System.Windows.Input.KeyBinding(
+                WindowBase.ExitFullScreenCommand,
+                new System.Windows.Input.KeyGesture(System.Windows.Input.Key.Escape)));
+        }
+
+        // 示例窗独立全屏按钮（IsFullScreen 不随主窗同步——多窗同时全屏互相
+        // 遮挡）；全屏时 ChromeWindow 默认模板折叠标题栏、SystemWindow 原生
+        // chrome 随样式剥离收起，退出后原位还原
+        private static System.Windows.Controls.Button MakeFullScreenButton(WindowBase window)
+        {
+            var button = new System.Windows.Controls.Button
+            {
+                Content = "全屏切换（F11，Esc 退出）",
+                Padding = new Thickness(12, 4, 12, 4),
+                Margin = new Thickness(0, 12, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            button.Click += (s, e) => window.IsFullScreen = !window.IsFullScreen;
+            AttachFullScreenDemo(window);
+            return button;
         }
 
         // 按文件名启动 Labs 实验（与 Demo 同目录同 TFM 输出）。

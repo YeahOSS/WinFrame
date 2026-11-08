@@ -75,9 +75,12 @@ namespace WinFrame
             int x = NativeMethods.GetXLParam(lParam);
             int y = NativeMethods.GetYLParam(lParam);
 
-            // resize 热区优先（顶补偿带先判才有斜向角区，矩形比较兜左右底）
-            HitTestCode resizeHitTest = GetTopEdgeResizeHitTest(x, y);
-            if (resizeHitTest == HitTestCode.Nowhere)
+            // resize 热区优先（顶补偿带先判才有斜向角区，矩形比较兜左右底）；
+            // 全屏窗口即整个屏幕，禁 resize 命中
+            HitTestCode resizeHitTest = IsFullScreen
+                ? HitTestCode.Nowhere
+                : GetTopEdgeResizeHitTest(x, y);
+            if (resizeHitTest == HitTestCode.Nowhere && !IsFullScreen)
                 resizeHitTest = GetResizeHitTest(x, y);
             if (resizeHitTest != HitTestCode.Nowhere)
             {
@@ -99,16 +102,26 @@ namespace WinFrame
                     RequestNcMouseLeave();
                 handled = true;
                 // 显式 Nowhere=不声明，按区域默认（标题栏内 Caption 整条可拖）
-                return (IntPtr)(int)(hitTest == HitTestCode.Nowhere
-                    ? HitTestCode.Caption : hitTest);
+                HitTestCode resolved = hitTest == HitTestCode.Nowhere
+                    ? HitTestCode.Caption : hitTest;
+                // 全屏标题栏纯展示（默认模板已折叠；自定义模板保留标题栏时
+                // 兜底）：caption（拖拽/双击最大化）与最大化按钮降级为普通
+                // 客户区命中，min/close/help 保持可用
+                if (IsFullScreen
+                    && (resolved == HitTestCode.Caption || resolved == HitTestCode.Maximize))
+                {
+                    resolved = HitTestCode.Client;
+                }
+                return (IntPtr)(int)resolved;
             }
 
             // 客户区内显式标注（默认模板的 resize 手柄标 BottomRight）：非
             // Client/Nowhere 标注透传 NC 语义；方向码在不可 resize 态
-            // （NoResize/最大化）忽略，防使用方常驻标注致误拖
+            // （NoResize/最大化/全屏）忽略，防使用方常驻标注致误拖
             GetHitTestOwner(InputHitTest(PointFromScreen(new Point(x, y))), out HitTestCode annotation);
             if (annotation != HitTestCode.Client && annotation != HitTestCode.Nowhere
-                && !(IsResizeHitTest(annotation) && (!IsResizable || WindowState != WindowState.Normal)))
+                && !(IsResizeHitTest(annotation)
+                    && (!IsResizable || WindowState != WindowState.Normal || IsFullScreen)))
             {
                 ClearNcHover();
                 handled = true;

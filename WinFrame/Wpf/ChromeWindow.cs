@@ -126,11 +126,14 @@ namespace WinFrame
                     return HandleCapturedLButtonUp(lParam, ref handled);
 
                 case WM_NCPAINT:
-                    // Win10：吞掉 NCPAINT。边框线（激活黑边/失活淡边）由 DWM
-                    // 在合成期绘制，与 NCPAINT 无关（吞不吞观感一致）；uxtheme
-                    // 默认绘制对无标题栏窗口只会在 NC 带里填白，吞掉更确定。
-                    // Win11 不动（DWM 画边框线，默认路径无害）
-                    if (!OsInfo.IsWin11OrNewer)
+                    // 全屏：样式已剥 CAPTION/THICKFRAME、NCCALCSIZE 零内缩，
+                    // 非客户区并不存在；失活时默认 NCPAINT 路径仍会画经典
+                    // 蓝框（瞬态），吞掉。
+                    // Win10：无条件吞掉 NCPAINT。边框线（激活黑边/失活淡边）
+                    // 由 DWM 在合成期绘制，与 NCPAINT 无关（吞不吞观感一致）；
+                    // uxtheme 默认绘制对无标题栏窗口只会在 NC 带里填白，吞掉
+                    // 更确定。Win11 不动（DWM 画边框线，默认路径无害）
+                    if ((IsFullScreen && !IsZoomed) || !OsInfo.IsWin11OrNewer)
                         handled = true;
                     break;
 
@@ -163,7 +166,10 @@ namespace WinFrame
         private void HandleNcCalcSize(nint lParam)
         {
             var clientRect = (RECT)Marshal.PtrToStructure(lParam, typeof(RECT));
-            ApplyNonClientInsets(ref clientRect);
+            // 全屏：客户区直接覆盖整个窗口矩形——不内缩 resize 边框，也不留
+            // 顶锚（frame 样式已剥，非客户区不存在）
+            if (!IsFullScreen || IsZoomed)
+                ApplyNonClientInsets(ref clientRect);
             Marshal.StructureToPtr(clientRect, lParam, false);
         }
 

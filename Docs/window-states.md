@@ -42,6 +42,10 @@
 `WM_SYSCOMMAND`，拦不到也不应拦——那是调用方自己的决定；这类路径只能在
 事后用 `StateChanged`/`SizeChanged` 感知。
 
+例外是全屏（`IsFullScreen`）的最大化禁令：命令闸吞 `SC_MAXIMIZE` + 状态
+守卫拨回 Normal，均先于/外于 `StateChanging`（不惊动消费者）——见
+[full-screen.md](full-screen.md)。
+
 ## 禁用遮罩（`DisableMaskBrush`）
 
 原生 `EnableWindow(FALSE)`（模态对话框持有 owner）不会灰显 WPF 内容。

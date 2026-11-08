@@ -388,6 +388,14 @@
                         <Trigger Property="WindowState" Value="Maximized">
                             <Setter TargetName="ResizeGrip" Property="Visibility" Value="Collapsed" />
                         </Trigger>
+                        <!-- 全屏：chrome 收起语义，标题栏/resize 手柄折叠
+                             （SystemWindow 随样式剥离自然收起，两型对称）；
+                             自定义模板保留标题栏时命中测试降级兜底（拖拽/
+                             最大化失效、min/close 可用，见 full-screen.md） -->
+                        <Trigger Property="IsFullScreen" Value="True">
+                            <Setter TargetName="TitleBar" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="ResizeGrip" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

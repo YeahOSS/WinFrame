@@ -31,6 +31,19 @@ namespace WinFrame.Interop
         public uint dwFlags;
     }
 
+    // 窗口安置：showCmd=SW_*，rcNormalPosition=普通态还原矩形。
+    // length 须由调用方预填 Marshal.SizeOf（Win32 契约）
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WINDOWPLACEMENT
+    {
+        public uint length;
+        public uint flags;
+        public int showCmd;
+        public POINT ptMinPosition;
+        public POINT ptMaxPosition;
+        public RECT rcNormalPosition;
+    }
+
     // TrackMouseEvent：dwFlags=TME_* 掩码，dwHoverTime 对 LEAVE 无意义
     [StructLayout(LayoutKind.Sequential)]
     internal struct TRACKMOUSEEVENT

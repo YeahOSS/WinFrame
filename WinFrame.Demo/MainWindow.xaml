@@ -68,6 +68,11 @@
                  可执行时同次执行（Button 同款双触发）；F1 同管线（对焦点控件
                  派发，「模态对话框」按钮已标 HelpTopic 演示令牌） -->
             <CheckBox x:Name="ShowHelpButtonCheck" Content="帮助按钮（ShowHelpButton）" Margin="0,4,0,0" />
+            <!-- 全屏演示：主窗即演示体（IsFullScreen 覆盖所在显示器含任务栏、
+                 chrome 收起、退出恢复原位）；F11 切换 / Esc 退出=消费侧按键
+                 语义示例（命令内置、手势外置——InputBinding 挂 F11/Esc）；示例窗各带独立全屏按钮（不随
+                 主窗同步——多窗同时全屏互相遮挡） -->
+            <CheckBox x:Name="FullScreenCheck" Content="全屏（F11 切换，Esc 退出）" Margin="0,8,0,0" />
             <!-- 两类窗口对照：原生 chrome 与自绘标题栏，样式/能力全量同步主窗。
                  Snap 热区验证在 ChromeWindow 示例窗内（标题栏高度滑块） -->
             <Button x:Name="OpenSystemWindowButton" Content="打开 SystemWindow（原生 chrome）" Padding="12,4" Margin="0,8,0,0" />

@@ -42,6 +42,14 @@ namespace WinFrame
             // 认领（内部绑定，消费侧自建绑定经路由命令优先级让位）
             CommandBindings.Add(new CommandBinding(
                 ApplicationCommands.Help, OnHelpCommandExecuted, OnHelpCommandCanExecute));
+
+            // 全屏命令：均不带默认手势（手势归属消费者，Demo 以
+            // InputBinding 挂 F11/Esc 演示标准姿势）；Exit 的
+            // CanExecute=IsFullScreen，无事可退时不吃键
+            CommandBindings.Add(new CommandBinding(
+                ToggleFullScreenCommand, OnToggleFullScreenExecuted));
+            CommandBindings.Add(new CommandBinding(
+                ExitFullScreenCommand, OnExitFullScreenExecuted, OnExitFullScreenCanExecute));
         }
 
         /// <summary>
@@ -113,6 +121,10 @@ namespace WinFrame
             ApplyShowHelp();
             UpdateEffectiveIcon();
             ApplyCaptionButtons();
+            // XAML 预设 IsFullScreen=true：HWND 就绪后补一次应用（属性变更
+            // 回调在句柄就绪前早退）；放在样式初始化全完成之后
+            if (IsFullScreen)
+                EnterFullScreen();
         }
 
         // 生命周期 override 集中主文件：擦除位图句柄随窗释放（见 EraseBackground 分片）
@@ -158,6 +170,12 @@ namespace WinFrame
                     }
                     // 三键能力闸先于 StateChanging：被禁命令不惊动消费者
                     if (HandleSysCommandCaptionButtonGate(wParam))
+                    {
+                        handled = true;
+                        return IntPtr.Zero;
+                    }
+                    // 全屏语义闸同先于 StateChanging（见 FullScreen 分片）
+                    if (HandleSysCommandFullScreenGate(wParam))
                     {
                         handled = true;
                         return IntPtr.Zero;
