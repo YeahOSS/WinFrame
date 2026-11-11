@@ -114,6 +114,10 @@ namespace WinFrame
             // 时序契约：子类初始化（OnHandleReady）完成后基座才采集 DWM 状态。
             // 窗口刚创建时 DWM 框架状态未就绪，先采集会让子类拿到半成品状态做分支
             OnHandleReady();
+            // 扩展项挂载须在子类样式初始化之后（句柄改造需窗口样式就绪）；
+            // ChromeWindow 恒剥 WS_SYSMENU，句柄改造对其跳过（壳层取不到
+            // 菜单），弹出走自建路径
+            ApplySystemMenuIfReady();
             _isDwmEnabled = DwmWindow.IsCompositionEnabled();
             ApplyDwmAppearance();
             ApplyShowIcon();
@@ -134,6 +138,7 @@ namespace WinFrame
         protected override void OnClosed(EventArgs e)
         {
             ReleaseEraseBitmap();
+            UnhookSystemMenuMouse();   // 兜底摘 WH_MOUSE 钩子（见 SystemMenuWpf 分片）
             base.OnClosed(e);
         }
 
@@ -163,7 +168,28 @@ namespace WinFrame
                     HandleEnable(wParam);
                     break;
 
+                case WM_GETSYSMENU:
+                    // 任务栏菜单请求（见 SystemMenu 分片）：接管态在 lParam
+                    // 坐标处自弹增强菜单，总阀关吞掉，未接管透传（shell
+                    // 取句柄弹原生）
+                    HandleGetSysMenu(lParam, ref handled);
+                    break;
+
                 case WM_SYSCOMMAND:
+                    // 扩展项命令（自动路径 DefWindowProc 原生弹出点选回传）：
+                    // 分发后消费，不进默认项管线
+                    if (HandleSysCommandCustomItem(wParam))
+                    {
+                        handled = true;
+                        return IntPtr.Zero;
+                    }
+                    // SC_KEYMENU / SC_MOUSEMENU 弹出引擎分派（见 SystemMenu
+                    // 分片）：放行=DefWindowProc 弹句柄，拦截=自建弹出
+                    if (HandleSysCommandMenuPopup(wParam, lParam))
+                    {
+                        handled = true;
+                        return IntPtr.Zero;
+                    }
                     HandleSysCommandSizeMove(wParam);
                     // 原生帮助按钮（WS_EX_CONTEXTHELP）：WPF 吞掉该系统命令
                     //（进不了系统帮助循环），手搓帮助循环代替——帮助模式入口
@@ -209,6 +235,15 @@ namespace WinFrame
                     break;
 
                 case WM_NCLBUTTONDOWN:
+                    // 图标（HTSYSMENU）：拦截态吞进捕获状态机（单击释放
+                    // 才弹、按住可拖）；放行态双击判定（阈值内第二击=执行
+                    // 默认项），单击记录后放行落 DefWindowProc 弹增强菜单
+                    //（弹出定位归系统）
+                    if (HandleNcLButtonDownSystemMenu(wParam, lParam))
+                    {
+                        handled = true;
+                        return IntPtr.Zero;
+                    }
                     // 最大化态锁定（无最大化按钮）：吞标题栏按下——拖动
                     // 本会 drag-to-restore（系统拖拽循环内还原+移动，不经
                     // SC_RESTORE，命令闸拦不到故在此吞消息）
@@ -218,6 +253,67 @@ namespace WinFrame
                         return IntPtr.Zero;
                     }
                     HandleNcLButtonDown(wParam);
+                    break;
+
+                case WM_NCLBUTTONDBLCLK:
+                    // 图标双击=执行菜单默认项（DefWindowProc 硬编码 SC_CLOSE，
+                    // 「执行默认命令」语义须接管）；吞掉防默认处理重发
+                    if (HandleNcLButtonDblClkSystemMenu(wParam))
+                    {
+                        handled = true;
+                        return IntPtr.Zero;
+                    }
+                    break;
+
+                case WM_NCLBUTTONUP:
+                    // 自建路径图标状态机：捕获期 NC 族停发的兜底释放入口
+                    //（捕获态才接管；其余照落 OnWndProc 给子类按钮状态机）
+                    if (_sysMenuPressed)
+                        return HandleNcLButtonUpSystemMenu(wParam, lParam, ref handled);
+                    break;
+
+                case WM_NCRBUTTONUP:
+                    // 标题栏右键弹菜单：弹出引擎分派（拦截=光标处自建
+                    // 弹出，放行=落 DefWindowProc 弹句柄）；未认领照落 OnWndProc
+                    HandleNcRButtonUp(wParam, ref handled);
+                    if (handled) return IntPtr.Zero;
+                    break;
+
+                case WM_CONTEXTMENU:
+                    // 上下文菜单请求（右键 NC 后置翻译）：仅标题栏带内弹系统
+                    // 菜单；键盘菜单键/客户区右键属客户区上下文菜单语义，放行
+                    HandleContextMenu(lParam, ref handled);
+                    if (handled) return IntPtr.Zero;
+                    break;
+
+                case WM_MOUSEMOVE:
+                    // 自建路径图标拖动：超拖拽阈值转系统拖拽（移动窗口）
+                    if (_sysMenuPressed)
+                        return HandleSystemMenuCapturedMove(lParam);
+                    break;
+
+                case WM_LBUTTONUP:
+                    // 自建路径图标捕获期释放（SetCapture 后鼠标消息走客户区族）
+                    if (_sysMenuPressed)
+                        return HandleSystemMenuCapturedLButtonUp(lParam, ref handled);
+                    break;
+
+                case WM_INITMENU:
+                    // 系统菜单弹出前：重建刷新灰显（菜单栏激活路径；无菜单
+                    // 栏窗口弹出发 WM_INITMENUPOPUP 而非本消息）
+                    HandleInitMenu(wParam);
+                    break;
+
+                case WM_INITMENUPOPUP:
+                    // 弹出菜单即将显示：系统菜单句柄即重建（勾选/灰显刷新；
+                    // 放行 DefWindowProc 弹出的刷新实际归此）
+                    HandleInitMenuPopup(wParam);
+                    break;
+
+                case WM_EXITMENULOOP:
+                    // 菜单循环退出（放行弹出收起）：图标点击收起打吞击点，
+                    // 双击阈值内执行默认项（自建弹出的收起侧另有归口）
+                    HandleExitMenuLoop();
                     break;
 
                 case WM_STYLECHANGING:
@@ -246,6 +342,7 @@ namespace WinFrame
                         return NativeMethods.DefWindowProc(_hwnd, WM_NCACTIVATE, 1, lParam);
                     }
                     break;
+
             }
 
             return OnWndProc(msg, wParam, lParam, ref handled);

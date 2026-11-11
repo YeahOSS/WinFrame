@@ -22,20 +22,38 @@ flowchart LR
 
 ## WndProc 管线
 
-基座消费九条消息，其余转交子类 `OnWndProc(msg, wParam, lParam, ref handled)`；
+基座消费二十一条消息，其余转交子类 `OnWndProc(msg, wParam, lParam, ref handled)`；
 `handled = true` 时返回值即消息结果。
 
 | 消息 | 基座行为 |
 | --- | --- |
-| `WM_ENTERSIZEMOVE` | `SizeMoveState` → Moving/Resizing（类型由 WM_SYSCOMMAND 的 SC_MOVE/SC_SIZE 或 WM_NCLBUTTONDOWN 的 HT 码预记） |
+| `WM_ENTERSIZEMOVE` | `SizeMoveState` → Moving/Resizing（类型由 WM_SYSCOMMAND 的 SC_MOVE/SC_SIZE 或 WM_NCLBUTTONDOWN 的 HT 码预记）；终止启动定位修正（拖拽矩形优先于居中） |
 | `WM_EXITSIZEMOVE` | `SizeMoveState` → None |
+| `WM_ERASEBKGND` | `EraseBackgroundBrush` 背景擦除（启动白屏闪防护） |
 | `WM_ENABLE` | `IsWin32Enabled` 翻转（模态对话框持有/释放） |
-| `WM_SYSCOMMAND` | SC_MOVE/SC_SIZE 预记移动/调整类型；SC_CONTEXTHELP 进帮助模式（原生"?"按钮，WPF 吞该命令、基座手搓帮助循环代替）；三键能力闸（SC_MIN/MAX/CLOSE 按显隐属性吞，SC_RESTORE 分态——最大化态无最大化按钮时吞、最小化态放行）；SC_MAXIMIZE/MINIMIZE/RESTORE 触发 `StateChanging`（可取消，取消即吞命令） |
-| `WM_NCLBUTTONDOWN` | HT 码补移动/调整类型（鼠标拖边框不经 WM_SYSCOMMAND）；最大化态锁定（无最大化按钮）时吞 HTCAPTION（拦 drag-to-restore） |
-| `WM_NCACTIVATE` | `KeepActiveVisuals`：wParam 固定 1 转 DefWindowProc（失活保持激活观感） |
+| `WM_SYSCOMMAND` | SC_MOVE/SC_SIZE 预记移动/调整类型；SC_KEYMENU 分派（Alt+Space lParam=' ' 进弹出引擎分派；Alt 单独松开 lParam=0 HMENU 呈现放行落 DefWindowProc 置菜单键盘激活态+进菜单循环（下划线 cues 粘滞载体）、WPF 呈现吞掉防菜单循环劫持图标单击，键盘入口仅 Alt+Space；其余 lParam：坐标形态进弹出引擎分派、scan code 放行）/SC_MOUSEMENU（图标单击，真实输入下由 DefWindowProc 处理 HTSYSMENU 时自发带坐标）接管态进弹出引擎分派（放行=落回 DefWindowProc 弹句柄，定位/cues/命令回传原生同款；拦截=自建弹出，锚点修正/全屏定位所在屏左上角；未接管放行，全屏补位自建弹出=同定位+锁几何灰显；菜单弹出非状态切换、不进 StateChanging；WPF 呈现=ContextMenu 弹出可主题化，助记恒转 `_` 显隐不归库自管，见 system-menu-presentation.md）；扩展项命令 id（0x8000+）分发执行；SC_CONTEXTHELP 进帮助模式（原生"?"按钮，WPF 吞该命令、基座手搓帮助循环代替）；三键能力闸（SC_MIN/MAX/CLOSE 按显隐属性吞，SC_RESTORE 分态——最大化态无最大化按钮时吞、最小化态放行）；全屏闸（SC_MOVE/SIZE/MAXIMIZE 吞，Chromium 同款锁几何）；SC_MAXIMIZE/MINIMIZE/RESTORE 触发 `StateChanging`（可取消，取消即吞命令） |
 | `WM_HELP` | 帮助请求按 `HELPINFO.MousePos` 坐标派发（F1 未处理的后置翻译/菜单帮助项；F1 命令绑定派发后的重复 WM_HELP 以吞标志消噪） |
 | `WM_KEYDOWN` | 帮助模式下 ESC=取消（非帮助模式透传子类） |
 | `WM_LBUTTONDOWN` | 帮助模式下点击=求助点派发（吞点击；非帮助模式透传子类） |
+| `WM_NCLBUTTONDOWN` | 图标（HTSYSMENU）：吞击命中先吞（菜单弹出期间穿透点击/点击收起重发，只收起不重弹）；拦截态吞入捕获状态机（单击释放弹出/拖拽转 HTCAPTION 移动）；放行态记时间戳后放行（弹出归系统，时间戳供回放消息双击兜底）；HT 码补移动/调整类型（鼠标拖边框不经 WM_SYSCOMMAND）；最大化态锁定（无最大化按钮）时吞 HTCAPTION（拦 drag-to-restore） |
+| `WM_NCLBUTTONUP` | 图标释放兜路径（捕获期 NC 族停发，正常走 WM_LBUTTONUP）；未接管回落 `OnWndProc`（ChromeWindow 三键释放在子类处理） |
+| `WM_NCLBUTTONDBLCLK` | 图标双击=执行菜单默认项（IsDefault 扩展项优先，否则 `SystemMenu.DefaultCommand`），吞掉防 DefWindowProc 重发 |
+| `WM_NCRBUTTONUP` | 标题栏右键（HTCAPTION/HTSYSMENU）：弹出引擎分派（拦截=光标处自建弹出，内容=Items 语义；放行=DefWindowProc 光标处弹句柄）；未接管落 DefWindowProc（原生模板） |
+| `WM_CONTEXTMENU` | 右键 NC 后置翻译：标题栏带内同上弹出引擎分派，未接管落默认处理；键盘菜单键（VK_APPS/Shift+F10，lParam=(-1,-1)）与客户区右键属客户区上下文菜单语义，放行留给消费者 ContextMenu |
+| `WM_MOUSEMOVE` | 图标捕获期拖拽判定（超阈值转系统拖拽），其余回落 WPF |
+| `WM_LBUTTONUP` | 图标捕获期释放（SetCapture 后必达）：单击计时/拖拽收口 |
+| `WM_GETSYSMENU`（0x0313） | 任务栏菜单请求（缩略图右键/Shift+右键任务栏按钮，未文档化）：lParam=屏幕坐标，语义=应用在该坐标自弹系统菜单（MFC 框架层语义，DefWindowProc/WPF 均不处理——WPF 窗口原生收到即无菜单）；接管态坐标处弹增强菜单（呈现开关同样生效），总阀关吞掉（防 shell 见无应答自取句柄弹原生菜单），未接管透传（shell 取句柄弹原生） |
+| `WM_INITMENUPOPUP` | 弹出菜单即将显示：wParam=本窗口系统菜单句柄即重建刷新（灰显/勾选/默认项加粗/按钮锚点随状态）——`TrackPopupMenu` 家族（标题栏右键/Alt+Space/图标单击/任务栏缩略图，含放行 DefWindowProc 的委托弹出）的实际通知 |
+| `WM_INITMENU` | 同款重建刷新，但只随菜单栏激活送达（无菜单栏的 WPF 窗口恒不触发） |
+| `WM_EXITMENULOOP` | 菜单循环退出=放行弹出收起：收起于图标点击打吞击闩（重发点击只收起不重弹）+双击阈值内执行菜单默认项；自建弹出的收起侧归 TrackPopupMenu 返回/WPF Closed（本消息在其模态内发出，不重复处理） |
+| `WM_STYLECHANGING` | GWL_STYLE 提议样式按三键显隐属性覆写 min/max 能力位（防 ResizeMode 重算冲掉；不吞） |
+| `WM_DPICHANGED` | 生效图标按新 DPI 重解析（不吞） |
+| `WM_NCACTIVATE` | `KeepActiveVisuals`：wParam 固定 1 转 DefWindowProc（失活保持激活观感） |
+
+> 系统菜单总阀 `IsSystemMenuEnabled=false` 时弹出类入口（SC_KEYMENU/
+> SC_MOUSEMENU、WM_NCRBUTTONUP 标题栏命中、WM_CONTEXTMENU 标题栏带内、
+> WM_GETSYSMENU）一律吞掉禁弹；图标区命中降级 Caption（可拖，双击
+> 关窗不吞）。详见 `system-menu.md` 总阀段。
 
 ## API 面
 

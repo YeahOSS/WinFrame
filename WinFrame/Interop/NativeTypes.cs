@@ -137,4 +137,37 @@ namespace WinFrame.Interop
         public uint biClrUsed;
         public uint biClrImportant;
     }
+
+    // 菜单项属性（Set/GetMenuItemInfoW）：MIIM_BITMAP 挂系统内置位图
+    // HBMMENU_*，MIIM_FTYPE 读 fType（MFT_RADIOCHECK 等）
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    internal struct MENUITEMINFO
+    {
+        public uint cbSize;
+        public uint fMask;
+        public uint fType;
+        public uint fState;
+        public uint wID;
+        public nint hSubMenu;
+        public nint hbmpChecked;
+        public nint hbmpUnchecked;
+        public nint dwItemData;
+        public nint dwTypeData;
+        public uint cch;
+        public nint hbmpItem;
+    }
+
+    // 钩子过程（SetWindowsHookEx lpfn）：调用方持有 delegate 实例防 GC
+    internal delegate nint HookProc(int nCode, nint wParam, nint lParam);
+
+    // WH_MOUSE 钩子 lParam：鼠标消息出队时点的观测快照
+    //（pt=屏幕坐标，用于图标区命中查询）
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MOUSEHOOKSTRUCT
+    {
+        public POINT pt;
+        public nint hwnd;
+        public uint wHitTestCode;
+        public nint dwExtraInfo;
+    }
 }

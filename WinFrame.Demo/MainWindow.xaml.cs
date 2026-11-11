@@ -57,6 +57,72 @@ namespace WinFrame.Demo
                 .FromProperty(IsFullScreenProperty, typeof(WindowBase))
                 .AddValueChanged(this, (s, e) => FullScreenCheck.IsChecked = IsFullScreen);
             AttachFullScreenDemo(this);
+            // 增强系统菜单演示：勾选=挂载 SystemMenu（示例窗同批挂/摘）；
+            // XAML 的 MainMenu 只配扩展项（Header/分隔线/子菜单），挂载时
+            // 库自动补齐原生七项在前，Command 代码侧挂
+            SystemMenuCheck.Click += OnSystemMenuCheck;
+            // WPF 呈现切换：窗口级独立开关（与 SystemMenu 挂载正交）——
+            // false=原生 HMENU（缺省）；true=ContextMenu（全局隐式样式/
+            // 主题生效，见 App.xaml 演示样式）。仅勾本开关（未挂 SystemMenu）
+            // =纯默认项样式化菜单；示例窗经 DP 绑定自动跟随
+            WpfMenuCheck.Click += (s, e) => UseWpfSystemMenu = WpfMenuCheck.IsChecked == true;
+
+            // 系统菜单总阀演示：取消勾选=禁止一切系统菜单弹出（接管入口
+            // 不弹，原生 Alt+Space/图标单击/标题栏右键同吞；示例窗
+            // 经 BindSampleFromMain 绑定同步）
+            MasterSwitchCheck.Click += (s, e) => IsSystemMenuEnabled = MasterSwitchCheck.IsChecked == true;
+
+            // 默认项定制演示：挂载补齐的默认项直接改（隐藏「移动」+「关闭」
+            // 覆盖文案/图标——Header/Icon 留空=库托管，赋值即覆盖）；取消=
+            // 还原改动（回库托管）
+            CustomizeDefaultCheck.Click += (s, e) =>
+            {
+                if (CustomizeDefaultCheck.IsChecked == true)
+                {
+                    var move = FindSystemMenuItem(SystemMenuCommand.Move);
+                    if (move != null)
+                        move.Visibility = Visibility.Collapsed;
+                    var close = FindSystemMenuItem(SystemMenuCommand.Close);
+                    if (close != null)
+                    {
+                        close.Header = "退出(&X)";
+                        close.Icon = new System.Windows.Controls.TextBlock
+                        {
+                            Text = "✕", FontSize = 12,
+                        };
+                    }
+                }
+                else
+                {
+                    var move = FindSystemMenuItem(SystemMenuCommand.Move);
+                    if (move != null)
+                        move.Visibility = Visibility.Visible;
+                    var close = FindSystemMenuItem(SystemMenuCommand.Close);
+                    if (close != null)
+                    {
+                        close.Header = null;
+                        close.Icon = null;
+                    }
+                }
+            };
+            DefaultItemCheck.Click += (s, e) => TopmostMenuItem.IsDefault = DefaultItemCheck.IsChecked == true;
+            HideThemeCheck.Click += (s, e) => ThemeSubMenuItem.Visibility =
+                HideThemeCheck.IsChecked != true ? Visibility.Visible : Visibility.Collapsed;
+            DisableThemeCheck.Click += (s, e) => ThemeSubMenuItem.IsEnabled = DisableThemeCheck.IsChecked != true;
+            // 勾选（IsChecked）：置顶切换的勾选态=置顶中；界面复选同款
+            // 联动（SyncTopmost 统一入口：窗口置顶/菜单项对勾/界面复选
+            // 三方恒一致）
+            TopmostMenuItem.Command = new DelegateCommand(() => SyncTopmost(!Topmost));
+            TopmostCheck.Click += (s, e) => SyncTopmost(TopmostCheck.IsChecked == true);
+            // 复选（IsRadioCheck）：三态单选互斥，菜单项↔界面 Radio 双向联动
+            //（SelectTheme 统一入口，勾选态收敛 SyncThemeSelection）
+            ThemeLightItem.Command = new DelegateCommand(() => SelectTheme("light"));
+            ThemeDarkItem.Command = new DelegateCommand(() => SelectTheme("dark"));
+            ThemeFollowItem.Command = new DelegateCommand(() => SelectTheme("follow"));
+            // 默认关=回原生：SystemMenu 置 null（XAML 已挂载 MainMenu，摘下
+            // 即窗口菜单域零接触；MainMenu 对象保留，勾选时重新挂载）
+            if (SystemMenuCheck.IsChecked != true)
+                SystemMenu = null;
             // 帮助请求演示：HelpRequested 通知恒触发（未绑 HelpCommand）；
             // 「模态对话框」按钮标注 HelpTopic，演示上下文令牌（F1 焦点求助/
             // 帮助模式点击同路由）
@@ -81,6 +147,23 @@ namespace WinFrame.Demo
                     Content = contentPanel,
                 };
                 contentPanel.Children.Add(MakeFullScreenButton(w));
+                // 增强系统菜单（与 ChromeWindow 示例窗同款）：SystemMenu 代码侧
+                // 构建（Items 只配扩展项，挂载自动补齐原生七项）；挂载随主窗
+                // 勾选；原生 chrome 走 DefWindowProc 弹出
+                var note = (System.Windows.Controls.TextBlock)contentPanel.Children[0];
+                var menu = new SystemMenu();
+                menu.Items.Add(new SystemMenuItem
+                {
+                    Header = "示例命令(&E)",
+                    Command = new DelegateCommand(() =>
+                        note.Text = "示例命令已执行 " + DateTime.Now.ToLongTimeString()),
+                });
+                menu.Items.Add(new System.Windows.Controls.Separator());
+                var submenu = new SystemMenuItem { Header = "子菜单(&S)" };
+                submenu.Items.Add(new SystemMenuItem { Header = "子项 1" });
+                submenu.Items.Add(new SystemMenuItem { Header = "子项 2" });
+                menu.Items.Add(submenu);
+                RegisterSystemMenu(w, menu);
                 BindSampleFromMain(w);
                 w.Show();
             };
@@ -124,7 +207,34 @@ namespace WinFrame.Demo
                 };
                 heightSlider.ValueChanged += (s2, e2) => ApplyTitleBarHeight(w, e2.NewValue);
                 w.Loaded += (s2, e2) => ApplyTitleBarHeight(w, heightSlider.Value);
-                ((System.Windows.Controls.StackPanel)w.Content).Children.Add(MakeFullScreenButton(w));
+                var panel = (System.Windows.Controls.StackPanel)w.Content;
+                panel.Children.Add(MakeFullScreenButton(w));
+                // 增强系统菜单扩展项（代码侧构建，主窗演示 XAML 配置同款模型）：
+                // 挂载随主窗勾选（非空即启用），弹出锚点随标题栏高度滑块
+                //（自绘标题栏高度=菜单纵坐标，不回落原生）
+                var menuNote = new System.Windows.Controls.TextBlock
+                {
+                    Text = "增强系统菜单（主窗勾选启用）：右键标题栏/图标单击/Alt+Space 弹出，图标双击关窗；拖标题栏高度滑块后 Alt+Space 验证锚点跟随自绘高度。",
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 8, 0, 0),
+                };
+                panel.Children.Add(menuNote);
+                // 增强系统菜单（代码侧构建，主窗演示 XAML 配置同款模型）：
+                // 挂载随主窗勾选，弹出锚点随标题栏高度滑块（自绘标题栏
+                // 高度=菜单纵坐标，不回落原生）
+                var menu = new SystemMenu();
+                menu.Items.Add(new SystemMenuItem
+                {
+                    Header = "示例命令(&E)",
+                    Command = new DelegateCommand(() =>
+                        menuNote.Text = "示例命令已执行 " + DateTime.Now.ToLongTimeString()),
+                });
+                menu.Items.Add(new System.Windows.Controls.Separator());
+                var submenu = new SystemMenuItem { Header = "子菜单(&S)" };
+                submenu.Items.Add(new SystemMenuItem { Header = "子项 1" });
+                submenu.Items.Add(new SystemMenuItem { Header = "子项 2" });
+                menu.Items.Add(submenu);
+                RegisterSystemMenu(w, menu);
                 BindSampleFromMain(w);
                 w.Show();
             };
@@ -133,13 +243,9 @@ namespace WinFrame.Demo
             // 应用主题三态：浅/深直接应用；跟随系统 = 订阅感知（SystemThemeWatcher，
             // 可拷走的示例）+ 按当前值应用，切到其他档退订
             SystemThemeWatcher.Start();
-            ThemeLightRadio.Checked += (s, e) => { DetachFollow(); ApplyAppTheme(false); };
-            ThemeDarkRadio.Checked += (s, e) => { DetachFollow(); ApplyAppTheme(true); };
-            ThemeFollowRadio.Checked += (s, e) =>
-            {
-                SystemThemeWatcher.IsDarkChanged += OnSystemThemeChanged;
-                ApplyAppTheme(SystemThemeWatcher.IsDark);
-            };
+            ThemeLightRadio.Checked += (s, e) => SelectTheme("light");
+            ThemeDarkRadio.Checked += (s, e) => SelectTheme("dark");
+            ThemeFollowRadio.Checked += (s, e) => SelectTheme("follow");
             foreach (var pref in Enum.GetValues(typeof(DwmCornerPreference)))
                 CornerBox.Items.Add(pref);
             CornerBox.SelectedItem = DwmCornerPreference.Default;
@@ -307,20 +413,69 @@ namespace WinFrame.Demo
         private readonly System.Collections.Generic.List<WindowBase> _samples
             = new System.Collections.Generic.List<WindowBase>();
 
+        // ── 系统菜单挂载/复位（SystemMenu=接管，null=原生）──
+
+        // 每窗 SystemMenu 暂存（主窗 XAML 的 MainMenu+示例窗代码构建）：
+        // 勾选=挂载，取消=置 null（回原生行为）。同批挂/摘保持与主窗
+        // 勾选一致
+        private readonly System.Collections.Generic.List<
+            System.Collections.Generic.KeyValuePair<WindowBase, SystemMenu>>
+            _systemMenuSets = new System.Collections.Generic.List<
+                System.Collections.Generic.KeyValuePair<WindowBase, SystemMenu>>();
+
+        private void RegisterSystemMenu(WindowBase window, SystemMenu menu)
+        {
+            _systemMenuSets.Add(
+                new System.Collections.Generic.KeyValuePair<WindowBase, SystemMenu>(window, menu));
+            window.Closed += (s, e) => _systemMenuSets.RemoveAll(p => p.Key == window);
+            if (SystemMenuCheck.IsChecked == true)
+                window.SystemMenu = menu;
+        }
+
+        private void OnSystemMenuCheck(object sender, RoutedEventArgs e)
+        {
+            bool enabled = SystemMenuCheck.IsChecked == true;
+            SystemMenu = enabled ? MainMenu : null;
+            foreach (var pair in _systemMenuSets)
+                pair.Key.SystemMenu = enabled ? pair.Value : null;
+        }
+
+        // 置顶三方联动（窗口 Topmost/菜单项对勾/界面复选）：菜单项与
+        // 界面复选共用入口，切换必经此处=三态恒一致
+        private void SyncTopmost(bool topmost)
+        {
+            Topmost = topmost;
+            TopmostMenuItem.IsChecked = topmost;
+            TopmostCheck.IsChecked = topmost;
+        }
+
         // 示例窗全量同步主窗：样式/能力 DP OneWay 绑定（主窗即控制台，
         // 主窗改动实时跟随）
+        // 默认项检索（演示用：按原生命令找 MainMenu.Items 中的默认项）
+        private SystemMenuItem FindSystemMenuItem(SystemMenuCommand command)
+        {
+            foreach (object entry in MainMenu.Items)
+            {
+                if (entry is SystemMenuItem item && item.SystemCommand == command)
+                    return item;
+            }
+            return null;
+        }
+
         private void BindSampleFromMain(WindowBase sample)
         {
             DependencyProperty[] dps =
             {
                 WindowStyleProperty, ResizeModeProperty, ShowIconProperty,
                 ShowTitleProperty,
+                IsSystemMenuEnabledProperty,
                 ShowMinimizeButtonProperty, ShowMaximizeButtonProperty,
                 ShowCloseButtonProperty, ShowHelpButtonProperty,
                 DwmUseDarkModeProperty, DwmCornerProperty,
                 DwmBorderColorProperty, DwmCaptionColorProperty,
                 DwmTextColorProperty, DwmBackdropTypeProperty,
                 DwmExtendFrameToClientProperty, KeepActiveVisualsProperty,
+                UseWpfSystemMenuProperty,
             };
             for (int i = 0; i < dps.Length; i++)
                 sample.SetBinding(dps[i], new Binding { Source = this, Path = new PropertyPath(dps[i]) });
@@ -369,9 +524,50 @@ namespace WinFrame.Demo
 
         private void DetachFollow() => SystemThemeWatcher.IsDarkChanged -= OnSystemThemeChanged;
 
+        // ── 应用主题三态（浅/深/跟随）：菜单项↔界面 Radio 双向联动 ──
+
+        // 当前模式（light/dark/follow）与勾选同步重入闸：程序设 Radio
+        // IsChecked 会触发 Checked 进 SelectTheme，同步期间挡掉
+        private string _appThemeMode = "light";
+        private bool _syncingThemeSelection;
+
+        /// <summary>主题模式统一入口：菜单项 Command 与 Radio.Checked 共用。</summary>
+        private void SelectTheme(string mode)
+        {
+            if (_syncingThemeSelection)
+                return;
+            _appThemeMode = mode;
+            if (mode == "follow")
+            {
+                SystemThemeWatcher.IsDarkChanged += OnSystemThemeChanged;
+                ApplyAppTheme(SystemThemeWatcher.IsDark);
+            }
+            else
+            {
+                DetachFollow();
+                ApplyAppTheme(mode == "dark");
+            }
+            SyncThemeSelection();
+        }
+
+        // 勾选态收敛：三菜单项（圆点）↔三 Radio 双向一致。跟随态选中项
+        // 跟模式走——dark 值随系统变但选中保持「跟随系统」
+        private void SyncThemeSelection()
+        {
+            _syncingThemeSelection = true;
+            ThemeLightRadio.IsChecked = _appThemeMode == "light";
+            ThemeDarkRadio.IsChecked = _appThemeMode == "dark";
+            ThemeFollowRadio.IsChecked = _appThemeMode == "follow";
+            ThemeLightItem.IsChecked = _appThemeMode == "light";
+            ThemeDarkItem.IsChecked = _appThemeMode == "dark";
+            ThemeFollowItem.IsChecked = _appThemeMode == "follow";
+            _syncingThemeSelection = false;
+        }
+
         // 应用主题 → 窗口（DwmUseDarkMode 一体开关）+ 应用内叠层色 +
         // 示例窗内容主题。Border 无 Foreground 属性，文字前景用
-        // TextElement 附加属性全树继承
+        // TextElement 附加属性全树继承。勾选态不在此管（SelectTheme →
+        // SyncThemeSelection 收敛，跟随态 dark 值变不动选中）
         private void ApplyAppTheme(bool dark)
         {
             _appDark = dark;
@@ -391,6 +587,23 @@ namespace WinFrame.Demo
             bool extend = ExtendBackdropCheck.IsChecked == true;
             DwmExtendFrameToClient = extend;
             Background = extend ? Brushes.Transparent : SystemColors.WindowBrush;
+        }
+
+        // 菜单扩展项命令包装（演示用；库内 RelayCommand 不出库）
+        private sealed class DelegateCommand : System.Windows.Input.ICommand
+        {
+            // net30 无无参 Action：命名委托替代
+            public delegate void ExecuteCallback();
+
+            private readonly ExecuteCallback _execute;
+
+            public DelegateCommand(ExecuteCallback execute) { _execute = execute; }
+
+            public event EventHandler CanExecuteChanged { add { } remove { } }
+
+            public bool CanExecute(object parameter) => true;
+
+            public void Execute(object parameter) => _execute();
         }
     }
 }

@@ -30,11 +30,17 @@ namespace WinFrame
 
         protected override void OnHandleReady()
         {
+            // 系统菜单文案抢读：剥 WS_SYSMENU 后 GetSystemMenu 返回 NULL
+            //（见 WindowBase.SystemMenu 文案段），必须在剥位前读自身
+            EnsureSystemMenuTextsLoaded();
             SuppressNativeTitleBar();
-            // 系统菜单总闸（Snap 浮窗热区）：剥 WS_SYSMENU——原生图标/
-            // 三键不再绘制（半透明标题栏背景不再透出原生按钮）、菜单全路径
-            // 禁绝（大范围拖拽区无右键菜单困扰），系统对原生按钮位置的推断
-            // 随之失效：Snap 浮窗锚点改经 WM_GETTITLEBARINFOEX 汇报按钮坐标
+            // WS_SYSMENU 恒剥不补——原生图标/三键不再绘制（半透明标题栏
+            // 背景不再透出原生按钮）、菜单全路径禁绝（大范围拖拽区无右键
+            // 菜单困扰），系统对原生按钮位置的推断随之失效：Snap 浮窗锚点
+            // 改经 WM_GETTITLEBARINFOEX 汇报按钮坐标。曾试过总闸开时补回
+            // 该位打通壳层取菜单，实测 Snap 浮窗热区与半透明修复双双回归
+            //（样式位一旦存在系统即重推原生按钮位置/绘制），故恒剥：
+            // 壳层（任务栏缩略图）对本类取不到菜单，与剥除态一致
             RemoveSystemMenuStyle();
             // UIPI 放行：提权运行时 shell 的 WM_GETTITLEBARINFOEX 跨不过
             // 完整性边界，浮窗失去锚点
@@ -56,13 +62,19 @@ namespace WinFrame
         }
 
         /// <summary>
-        /// 经主题引擎抑制原生标题栏内容绘制：文字、图标、系统菜单不再出现。
-        /// 只挡绘制不动框架合成（框架白条另由 Win10 样式修正处理）。
+        /// 经主题引擎抑制原生标题栏内容绘制：文字、图标不再出现，
+        /// 恒带 WTNCA_NOSYSMENU（与 WS_SYSMENU 恒剥一致，防右键/键盘
+        /// 路径唤起原生菜单）。只挡绘制不动框架合成（框架白条另由
+        /// Win10 样式修正处理）。
         /// </summary>
         private void SuppressNativeTitleBar()
         {
-            const uint flags = WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON | WTNCA_NOSYSMENU;
-            var options = new WTA_OPTIONS { dwFlags = flags, dwMask = flags };
+            uint flags = WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON | WTNCA_NOSYSMENU;
+            var options = new WTA_OPTIONS
+            {
+                dwFlags = flags,
+                dwMask = flags,
+            };
             _ = NativeMethods.SetWindowThemeAttribute(
                 Handle, WTA_NONCLIENT, ref options, Marshal.SizeOf(typeof(WTA_OPTIONS)));
         }

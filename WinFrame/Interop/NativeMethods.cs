@@ -70,9 +70,109 @@ namespace WinFrame.Interop
         [DllImport("user32.dll", ExactSpelling = true)]
         internal static extern nint GetSystemMenu(nint hWnd, [MarshalAs(UnmanagedType.Bool)] bool bRevert);
 
+        // 双击判定阈值（毫秒，图标双击=执行菜单默认项的第二次按下间隔）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern uint GetDoubleClickTime();
+
         // 菜单项使能（MF_BYCOMMAND 按命令 ID）：返回先前状态（0=可用 1=灰显 -1=无此项）
         [DllImport("user32.dll", ExactSpelling = true)]
         internal static extern int EnableMenuItem(nint hMenu, uint uIDEnableItem, uint uEnable);
+
+        // ── 菜单构建/弹出（增强系统菜单）──
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern nint CreatePopupMenu();
+
+        // 销毁菜单句柄（MF_POPUP 子菜单随父级销毁，勿单独 DestroyMenu）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool DestroyMenu(nint hMenu);
+
+        // 追加项：MF_STRING 时 uIDNewItem=命令 ID、MF_POPUP 时=子菜单句柄、
+        // MF_SEPARATOR 时忽略。lpNewItem 走 Unicode 字符串
+        [DllImport("user32.dll", EntryPoint = "AppendMenuW", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool AppendMenu(nint hMenu, uint uFlags, nint uIDNewItem, [MarshalAs(UnmanagedType.LPWStr)] string lpNewItem);
+
+        // 取菜单项文本（含 "&" 助记与 "\t" 后快捷键，系统本地化文案）：
+        // 返回复制字符数，0=无此项。uIDItem 按 MF_BYCOMMAND 语义
+        [DllImport("user32.dll", EntryPoint = "GetMenuStringW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        internal static extern int GetMenuString(nint hMenu, uint uIDItem, System.Text.StringBuilder lpString, int cchMax, uint flags);
+
+        // 设置默认项（加粗呈现）：每菜单唯一槽位，后设覆盖先设。
+        // fByPos：MF_BYCOMMAND=按命令 ID（0）/ MF_BYPOSITION=按位置
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern bool SetMenuDefaultItem(nint hMenu, uint uItem, uint fByPos);
+
+        // 查询默认项：返回命令 ID（MF_BYCOMMAND），-1=无默认项
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern int GetMenuDefaultItem(nint hMenu, uint fByPos, uint gmdiFlags);
+
+        // 设置菜单项属性（MIIM_BITMAP 挂系统内置位图 HBMMENU_*：图标
+        // 由 user32 按 DPI 渲染，与原生系统菜单像素同款）
+        [DllImport("user32.dll", EntryPoint = "SetMenuItemInfoW", ExactSpelling = true)]
+        internal static extern bool SetMenuItemInfo(nint hMenu, uint uItem, bool fByPosition, ref MENUITEMINFO lpmii);
+
+        // 查询菜单项属性（MIIM_BITMAP 读 hbmpItem；MIIM_FTYPE 读 fType）
+        [DllImport("user32.dll", EntryPoint = "GetMenuItemInfoW", ExactSpelling = true)]
+        internal static extern bool GetMenuItemInfo(nint hMenu, uint uItem, bool fByPosition, ref MENUITEMINFO lpmii);
+
+        // 查询项状态：返回 MF_* 位组合（MF_CHECKED 等），-1=无此项
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern int GetMenuState(nint hMenu, uint uId, uint uFlags);
+
+        // 移除项（MF_BYPOSITION 按位置；子菜单句柄保留不销毁）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern bool RemoveMenu(nint hMenu, uint uPosition, uint uFlags);
+
+        // 删除项（同 RemoveMenu，但子菜单句柄随项销毁）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern bool DeleteMenu(nint hMenu, uint uPosition, uint uFlags);
+
+        // 查询项数（-1=句柄无效）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern int GetMenuItemCount(nint hMenu);
+
+        // 弹出菜单（模态，自建弹出路径用）：TPM_RETURNCMD 时返回命令 ID
+        //（0=被点击/ESC 收起），不发 WM_COMMAND。nReserved/prcRect 传 0；
+        // 弹前 SetForegroundWindow 否则点击外部不自动收起
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern int TrackPopupMenu(nint hMenu, uint uFlags, int x, int y, int nReserved, nint hWnd, nint prcRect);
+
+        // 置前台窗口（TrackPopupMenu 前置要求，MSDN 经典坑）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool SetForegroundWindow(nint hWnd);
+
+        // 创建窗口（系统类借道用：STATIC 顶层 + WS_SYSMENU 即有系统菜单
+        // 模板，读文案后即毁）；hInstance 系统类传 0
+        [DllImport("user32.dll", EntryPoint = "CreateWindowExW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        internal static extern nint CreateWindowEx(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int x, int y, int nWidth, int nHeight, nint hWndParent, nint hMenu, nint hInstance, nint lpParam);
+
+        // 销毁窗口
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool DestroyWindow(nint hWnd);
+
+        // ── 线程钩子（WPF 呈现双击判定观测点）──
+
+        // 挂线程钩子（hMod 传 0，dwThreadId=GetCurrentThreadId）。
+        // lpfn 委托必须由调用方持有防 GC（钩子期常驻）
+        [DllImport("user32.dll", EntryPoint = "SetWindowsHookExW", ExactSpelling = true)]
+        internal static extern nint SetWindowsHookEx(int idHook, HookProc lpfn, nint hMod, uint dwThreadId);
+
+        // 链下一钩子（钩子过程标准收尾，返回值即消息结果）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern nint CallNextHookEx(nint hhk, int nCode, nint wParam, nint lParam);
+
+        // 摘钩子
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool UnhookWindowsHookEx(nint hhk);
+
+        // 当前线程 id（SetWindowsHookEx 线程钩子的目标）
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        internal static extern uint GetCurrentThreadId();
 
         // ── 窗口几何与系统度量 ──
 
@@ -111,6 +211,10 @@ namespace WinFrame.Interop
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool GetCursorPos(out POINT lpPoint);
+
+        // 键态（高位=当前按下）：菜单被点击收起/ESC 收起判别用
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern short GetAsyncKeyState(int vKey);
 
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]

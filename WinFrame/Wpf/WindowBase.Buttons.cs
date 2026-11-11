@@ -61,8 +61,9 @@ namespace WinFrame
         private bool WantMaximizeBox => ShowMaximizeButton && IsResizable;
 
         // 三键施加。min/max 写样式位（WM_STYLECHANGING 统一修正，两路径
-        // 同一目标计算）；关闭改系统菜单 SC_CLOSE 使能。时机：句柄就绪、
-        // 属性变更
+        // 同一目标计算）；关闭改系统菜单 SC_CLOSE 使能——按钮点击使能
+        // 查询系统菜单 SC_* 槽位（缺槽=按钮失灵），槽位由句柄改造的
+        // 按钮锚点保障（见 SystemMenu.cs）。时机：句柄就绪、属性变更
         private protected void ApplyCaptionButtons()
         {
             if (_hwnd == 0) return;

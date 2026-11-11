@@ -22,11 +22,26 @@ namespace WinFrame.Interop
         public const uint WM_NCLBUTTONDOWN = 0x00A1;
         public const uint WM_NCLBUTTONUP = 0x00A2;
         public const uint WM_NCLBUTTONDBLCLK = 0x00A3;
+        public const uint WM_NCRBUTTONUP = 0x00A5;
         public const uint WM_NCMOUSELEAVE = 0x02A2;
         // 标题栏元素矩形查询（shell 悬停最大化按钮浮窗锚点）：
         // lParam=TITLEBARINFOEX*，DefWindowProc 按原生按钮位置填充
         public const uint WM_GETTITLEBARINFOEX = 0x033F;
         public const uint WM_SYSCOMMAND = 0x0112;
+        // 菜单栏被激活前通知（wParam=菜单句柄）：系统菜单弹出前刷新灰显
+        public const uint WM_INITMENU = 0x0116;
+        // 弹出菜单/子菜单即将显示（wParam=将被弹出的菜单句柄，lParam 高位
+        // =是否窗口菜单）：TrackPopupMenu 家族（标题栏右键/Alt+Space/图标
+        // 单击/任务栏缩略图）由系统发给 owner——无菜单栏窗口的弹出全走
+        // 此消息，WM_INITMENU 只随菜单栏激活送达
+        public const uint WM_INITMENUPOPUP = 0x0117;
+        // 菜单循环退出（TrackPopupMenu 返回/DefWindowProc 弹出收起均发）：
+        // 收起于图标点击在此打吞击点（只收起不重弹）
+        public const uint WM_EXITMENULOOP = 0x0212;
+        // 任务栏菜单请求（未文档化；wParam=0，lParam=屏幕坐标）：缩略图
+        // 右键/Shift+右键任务栏按钮时 shell 送达，语义=应用在该坐标自弹
+        // 系统菜单（DefWindowProc/WPF 均不处理）
+        public const uint WM_GETSYSMENU = 0x0313;
         // 图标查询：WM_GETICON 的 lParam=被取图标的 DPI（查询方按目标
         // DPI 要图标，应答方可按 DPI 返不同图标）
         public const uint WM_GETICON = 0x007F;
@@ -45,6 +60,9 @@ namespace WinFrame.Interop
         // 帮助请求：F1 未处理经 DefWindowProc 翻译而来（lParam=HELPINFO*，
         // MousePos=求助点屏幕坐标）；菜单帮助项同路
         public const uint WM_HELP = 0x0053;
+        // 上下文菜单请求：右键 NC 的 DefWindowProc 后置翻译/键盘菜单键
+        // （VK_APPS）/Shift+F10。lParam=屏幕坐标，键盘触发为 (-1,-1)
+        public const uint WM_CONTEXTMENU = 0x007B;
         public const uint WM_KEYDOWN = 0x0100;
         // 顶层 DPI 变化（每监视器 DPI）：wParam=新 DPI（x 低 16 位/y 高 16 位），
         // 图标按新 DPI 重解析
@@ -70,6 +88,13 @@ namespace WinFrame.Interop
         public const int SM_CXSIZEFRAME = 32;
         public const int SM_CYSIZEFRAME = 33;
         public const int SM_CXPADDEDBORDER = 92;
+        // 拖拽判定阈值（图标拖动转系统拖拽：位移超阈值重发按下进移动循环）
+        public const int SM_CXDRAG = 68;
+        public const int SM_CYDRAG = 69;
+        // 双击判定阈值（图标双击=执行菜单默认项）：第二次按下距上次
+        // 点击位置/时间的容差
+        public const int SM_CXDOUBLECLK = 42;
+        public const int SM_CYDOUBLECLK = 43;
 
         // ── 窗口样式（Get/SetWindowLongPtr 的 nIndex）──
         public const int GWL_STYLE = -16;
@@ -126,6 +151,13 @@ namespace WinFrame.Interop
         // 原生帮助按钮点击（WS_EX_CONTEXTHELP）：默认处理进系统帮助循环，
         // WPF 吞掉该命令，接管方手搓帮助循环（见 WindowBase.Help）
         public const int SC_CONTEXTHELP = 0xF180;
+        // 图标单击（NCLBUTTONDOWN(HTSYSMENU) 的默认翻译，wParam 低 4 位
+        // 带命中码如 0xF093）：弹出走引擎分派（见 WindowBase.SystemMenu）
+        public const int SC_MOUSEMENU = 0xF090;
+        // 菜单键盘激活（lParam 语义：' '=Alt+Space、0=Alt 松开（置态+进
+        // 系统菜单菜单循环）、鼠标坐标=鼠标唤起、scan code=Alt+字母）：
+        // 分派见 WindowBase.SystemMenu 的 DecideSystemMenuPopup
+        public const int SC_KEYMENU = 0xF100;
 
         // ── 窗口安置（WINDOWPLACEMENT.showCmd / SetWindowPos 标志）──
         public const int SW_SHOWNORMAL = 1;
@@ -138,13 +170,40 @@ namespace WinFrame.Interop
         public const uint SWP_FRAMECHANGED = 0x0020;
 
         // ── 虚拟键码 ──
+        public const int VK_LBUTTON = 0x01;
         public const int VK_ESCAPE = 0x1B;
 
-        // ── 系统菜单使能（EnableMenuItem 的 uEnable）──
+        // ── 菜单（EnableMenuItem 的 uEnable / AppendMenu 的 uFlags）──
         // 关闭按钮无样式位：灰显走系统菜单 SC_CLOSE 使能态（灰显随系统绘制）
         public const uint MF_BYCOMMAND = 0x00000000;
+        public const uint MF_BYPOSITION = 0x00000400;
         public const uint MF_ENABLED = 0x00000000;
         public const uint MF_GRAYED = 0x00000001;
+        public const uint MF_STRING = 0x00000000;
+        // 子菜单：uIDNewItem=子菜单句柄（由父菜单接管销毁）
+        public const uint MF_POPUP = 0x00000010;
+        public const uint MF_SEPARATOR = 0x00000800;
+        public const uint MF_CHECKED = 0x00000008;
+
+        // ── 菜单项类型（fType 位，AppendMenu uFlags 可混用）──
+        public const uint MFT_RADIOCHECK = 0x00000200;
+        public const uint MFT_SEPARATOR = 0x00002000;
+
+        // ── MENUITEMINFO（fMask / hbmpItem 系统内置位图）──
+        public const uint MIIM_BITMAP = 0x00000080;
+        public const uint MIIM_FTYPE = 0x00000100;
+
+        // 系统内置菜单位图（hbmpItem 特殊值，user32 按当前 DPI 渲染，
+        // 与原生系统菜单图标像素同款）。实测系统菜单模板即用这组值
+        public const int HBMMENU_POPUP_CLOSE = 8;
+        public const int HBMMENU_POPUP_RESTORE = 9;
+        public const int HBMMENU_POPUP_MAXIMIZE = 10;
+        public const int HBMMENU_POPUP_MINIMIZE = 11;
+
+        // ── TrackPopupMenu（uFlags）──
+        // 右键语义（右键点击项同左键选中）；RETURNCMD=返回命令 ID 不发 WM_COMMAND
+        public const uint TPM_RIGHTBUTTON = 0x00000002;
+        public const uint TPM_RETURNCMD = 0x00000100;
 
         // ── DWMWINDOWATTRIBUTE ──
         // 沉浸式深色标题栏：正式值 20（Win10 20H1+/Win11）；19 是 Win10 1809–1909 的旧值；
@@ -185,6 +244,9 @@ namespace WinFrame.Interop
         public const int AppModeAllowDark = 1;
         public const int AppModeForceDark = 2;
         public const int AppModeForceLight = 3;
+
+        // ── 线程钩子（SetWindowsHookEx idHook）──
+        public const int WH_MOUSE = 7;
 
         // ── GDI ──
         public const uint SRCCOPY = 0x00CC0020;

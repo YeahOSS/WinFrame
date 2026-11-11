@@ -2,4 +2,12 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <!-- 演示：全局隐式菜单样式（使用方主题姿势）——WPF 呈现的系统菜单
+             弹出即套用（库不内置样式，观感归使用方；显式定制另挂窗口
+             SystemMenuStyle）。-->
+        <Style TargetType="MenuItem">
+            <Setter Property="Foreground" Value="Red" />
+        </Style>
+    </Application.Resources>
 </Application>

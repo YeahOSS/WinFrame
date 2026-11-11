@@ -303,12 +303,16 @@ namespace WinFrame
 
         // ── 状态交互 ──
 
-        // 全屏语义闸（WM_SYSCOMMAND 管线，先于 StateChanging）：全屏不接受
-        // 最大化（Win+Up / 任务栏菜单 / 直发），吞掉不惊动消费者。
-        // 返回 true = 吞掉命令
+        // 全屏语义闸（WM_SYSCOMMAND 管线，先于 StateChanging）：全屏锁几何——
+        // 最大化（Win+Up / 任务栏菜单 / 直发）、移动（任务栏拖动）、大小
+        // 全部吞掉不惊动消费者（菜单灰显同款集合，见 IsDefaultCommandEnabled；
+        // SC_RESTORE 放行=最小化恢复路径）。返回 true = 吞掉命令
         private bool HandleSysCommandFullScreenGate(nint wParam)
         {
-            return IsFullScreen && ((long)wParam & SC_MASK) == SC_MAXIMIZE;
+            if (!IsFullScreen)
+                return false;
+            long command = (long)wParam & SC_MASK;
+            return command == SC_MAXIMIZE || command == SC_MOVE || command == SC_SIZE;
         }
 
         /// <inheritdoc />

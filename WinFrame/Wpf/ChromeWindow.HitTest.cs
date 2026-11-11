@@ -104,11 +104,17 @@ namespace WinFrame
                 // 显式 Nowhere=不声明，按区域默认（标题栏内 Caption 整条可拖）
                 HitTestCode resolved = hitTest == HitTestCode.Nowhere
                     ? HitTestCode.Caption : hitTest;
+                // 图标（SystemMenu 标注）：菜单可弹才认（单击弹菜单/双击执行
+                // 默认项/拖动移动由接管方代发，见 WindowBase.SystemMenu）；不可弹
+                // 降级 Caption——图标区保持标题栏可拖语义（与启用前一致）
+                if (resolved == HitTestCode.SystemMenu && !CanShowSystemMenu)
+                    resolved = HitTestCode.Caption;
                 // 全屏标题栏纯展示（默认模板已折叠；自定义模板保留标题栏时
                 // 兜底）：caption（拖拽/双击最大化）与最大化按钮降级为普通
                 // 客户区命中，min/close/help 保持可用
                 if (IsFullScreen
-                    && (resolved == HitTestCode.Caption || resolved == HitTestCode.Maximize))
+                    && (resolved == HitTestCode.Caption || resolved == HitTestCode.Maximize
+                        || resolved == HitTestCode.SystemMenu))
                 {
                     resolved = HitTestCode.Client;
                 }
@@ -531,8 +537,9 @@ namespace WinFrame
             return VisualTreeHelper.GetParent(element);
         }
 
-        // 拖拽区元素的屏幕矩形（标题栏命中分发的作用域）
-        private bool TryGetTitleBarScreenRect(out RECT bounds)
+        // 拖拽区元素的屏幕矩形（标题栏命中分发的作用域 + 系统菜单弹出锚点：
+        // 自绘标题栏高度即菜单纵坐标，不回落原生）
+        internal override bool TryGetTitleBarScreenRect(out RECT bounds)
         {
             FrameworkElement titleBar = FindHitTestElement(HitTestCode.Caption);
             if (titleBar != null && titleBar.ActualWidth > 0 && titleBar.ActualHeight > 0)

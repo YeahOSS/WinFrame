@@ -5,6 +5,25 @@
         Title="WinFrame Demo" Width="900" Height="600"
         WindowStartupLocation="CenterScreen"
         Background="Transparent">
+    <!-- 增强系统菜单（SystemMenu 聚合，XAML 属性元素直配）：设置即接管
+         （挂载时自动补齐原生七项在扩展项之前），取消定制=代码侧置 null 回
+         原生。Items 内只声明扩展项（命令项/分隔线/子菜单，与 WPF MenuItem
+         同款）；无特殊属性的项/分隔线直接用 WPF 原类，特有属性在
+         SystemMenuItem；呈现开关（UseWpfSystemMenu/SystemMenuStyle）是
+         窗口级独立属性，不挂聚合也可单开（纯默认项样式化菜单） -->
+    <wf:SystemWindow.SystemMenu>
+        <wf:SystemMenu x:Name="MainMenu">
+            <wf:SystemMenuItem x:Name="TopmostMenuItem" Header="窗口置顶切换(&amp;T)" />
+            <Separator />
+            <wf:SystemMenuItem x:Name="ThemeSubMenuItem" Header="应用主题(&amp;H)">
+                <!-- 复选（IsRadioCheck）：原生 HMENU 呈现圆点（MFT_RADIOCHECK），
+                     与界面 Radio 三态同款互斥单选 -->
+                <wf:SystemMenuItem x:Name="ThemeLightItem" Header="浅色" IsRadioCheck="True" IsChecked="True" />
+                <wf:SystemMenuItem x:Name="ThemeDarkItem" Header="深色" IsRadioCheck="True" />
+                <wf:SystemMenuItem x:Name="ThemeFollowItem" Header="跟随系统" IsRadioCheck="True" />
+            </wf:SystemMenuItem>
+        </wf:SystemMenu>
+    </wf:SystemWindow.SystemMenu>
     <Grid>
         <!-- 叠层卡片：材质从卡片边缘与留白透出；深浅两套叠层色在 code 切换
              （「跟随系统主题」联动，见 ApplyAppTheme） -->
@@ -73,6 +92,31 @@
                  语义示例（命令内置、手势外置——InputBinding 挂 F11/Esc）；示例窗各带独立全屏按钮（不随
                  主窗同步——多窗同时全屏互相遮挡） -->
             <CheckBox x:Name="FullScreenCheck" Content="全屏（F11 切换，Esc 退出）" Margin="0,8,0,0" />
+            <!-- 系统菜单总阀演示：默认勾选=启用；取消=禁止一切系统菜单弹出
+                 （接管入口不弹，原生 Alt+Space/图标单击/标题栏右键同吞，
+                 图标区命中降级 Caption 保持可拖，翻转即时生效） -->
+            <CheckBox x:Name="MasterSwitchCheck" Content="系统菜单总阀（取消=禁一切弹出）" IsChecked="True" Margin="0,8,0,0" />
+            <!-- 增强系统菜单演示：勾选=挂载 XAML 声明的 SystemMenu（MainMenu，
+                 含扩展项：置顶切换/主题子菜单）；取消=SystemMenu 置 null（回
+                 原生行为，窗口菜单域零接触）。启用后标题栏右键/图标单击（双击
+                 关窗）/Alt+Space 弹增强菜单：默认项灰显随窗口状态与
+                 能力闸更新 -->
+            <CheckBox x:Name="SystemMenuCheck" Content="增强系统菜单（右键标题栏/图标/Alt+Space）" Margin="0,4,0,0" />
+            <!-- 菜单项勾选态展示：界面复选↔菜单项对勾↔窗口置顶三方联动
+                （SyncTopmost 统一入口） -->
+            <CheckBox x:Name="TopmostCheck" Content="窗口置顶（菜单项对勾联动展示）" Margin="0,4,0,0" />
+            <!-- WPF 呈现演示：窗口级开关 UseWpfSystemMenu（与增强菜单正交
+                 ——仅勾本开关=纯默认项样式化菜单）；观感=App 全局隐式样式
+                 （见 App.xaml）或 SystemMenuStyle 显式挂 -->
+            <CheckBox x:Name="WpfMenuCheck" Content="WPF 样式化菜单（ContextMenu，可主题化）" Margin="0,4,0,0" />
+            <!-- 默认项定制演示：挂载补齐的默认项直接改（隐藏「移动」+「关闭」
+                 覆盖文案/图标——Header/Icon 留空=库托管，赋值即覆盖）；取消=
+                 还原改动（Visibility/Header/Icon 回托管） -->
+            <CheckBox x:Name="CustomizeDefaultCheck" Content="定制默认项（隐藏移动+关闭覆盖）" Margin="0,4,0,0" />
+            <CheckBox x:Name="DefaultItemCheck" Content="默认菜单项加粗（置顶切换 IsDefault）" Margin="0,4,0,0" />
+            <!-- 可见/灰显演示：主题子菜单（Visibility 不入菜单 / IsEnabled 灰显） -->
+            <CheckBox x:Name="HideThemeCheck" Content="隐藏主题子菜单（Visibility）" Margin="0,4,0,0" />
+            <CheckBox x:Name="DisableThemeCheck" Content="灰显主题子菜单（IsEnabled）" Margin="0,4,0,0" />
             <!-- 两类窗口对照：原生 chrome 与自绘标题栏，样式/能力全量同步主窗。
                  Snap 热区验证在 ChromeWindow 示例窗内（标题栏高度滑块） -->
             <Button x:Name="OpenSystemWindowButton" Content="打开 SystemWindow（原生 chrome）" Padding="12,4" Margin="0,8,0,0" />
