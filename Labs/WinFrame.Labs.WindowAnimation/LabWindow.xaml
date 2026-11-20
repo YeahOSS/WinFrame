@@ -1,0 +1,29 @@
+<wf:SystemWindow x:Class="WinFrame.Labs.WindowAnimation.LabWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:wf="clr-namespace:WinFrame;assembly=WinFrame"
+                 Title="Labs: 窗口过渡（附加属性形态）" Width="560" Height="440"
+                 WindowStartupLocation="CenterScreen">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                       Text="过渡能力以附加属性挂载，不侵入主线：WindowTransitions.SetShowTransition(窗口, 效果)。本窗口自己就挂了效果——直接按标题栏的最大化/还原/最小化按钮看几何过渡，关窗看退场；下面开出的是「任意窗口可挂」验证。" />
+
+            <Button Content="开系统窗（SystemWindow）" Padding="12,4" Margin="0,4" Click="OnOpenSystem" />
+            <Button Content="开自绘窗（ChromeWindow）" Padding="12,4" Margin="0,4" Click="OnOpenChrome" />
+
+            <TextBlock Margin="0,8,0,4" Text="对当前演示窗：" />
+            <StackPanel Orientation="Horizontal">
+                <Button Content="隐藏（HideWithTransition）" Padding="12,4" Margin="0,0,8,4" Click="OnHide" />
+                <Button Content="关闭（带退场）" Padding="12,4" Margin="0,0,8,4" Click="OnClose" />
+            </StackPanel>
+
+            <TextBlock x:Name="StatusText" Margin="0,8,0,0" Foreground="Gray" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- 主体卡片区：几何过渡逐帧改真实窗口矩形，WrapPanel 随可用宽度流式
+             换行——最大化/还原时卡片一列列增减，内容重排一目了然（纯文字
+             只有重绘没有位移，看起来只剩闪烁） -->
+        <WrapPanel x:Name="CardsPanel" Margin="0,12,0,0" VerticalAlignment="Top" />
+    </DockPanel>
+</wf:SystemWindow>

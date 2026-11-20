@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- 演示窗用主线的 SystemWindow/ChromeWindow，三档全参与 -->
+    <TargetFrameworks>net30;net6.0-windows;net8.0-windows</TargetFrameworks>
+    <UseWPF>true</UseWPF>
+    <!-- 输出到 Demo 的 bin（SDK 自动追加 TFM 子目录）：主 Demo 按文件名即启 -->
+    <OutputPath>..\..\WinFrame.Demo\bin\$(Configuration)\</OutputPath>
+    <ApplicationManifest>..\..\WinFrame.Demo\app.manifest</ApplicationManifest>
+    <AppConfig>..\..\WinFrame.Demo\app.config</AppConfig>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\WinFrame.Demo\app.config" Link="app.config" />
+    <None Include="..\..\WinFrame.Demo\app.manifest" Link="app.manifest" />
+    <ProjectReference Include="..\..\WinFrame\WinFrame.csproj" />
+  </ItemGroup>
+
+  </Project>
