@@ -119,6 +119,13 @@ namespace WinFrame.Interop
         // WS_MAXIMIZEBOX 都缺席时才渲染——帮助按钮与 min/max 互斥
         public const int WS_EX_CONTEXTHELP = 0x00000400;
 
+        // Shell 可见性（任务栏按钮 / Alt+Tab 列表）：TOOLWINDOW 是排除位
+        //（工具窗不进两份列表），APPWINDOW 是强制上屏位且优先于排除位
+        //（两位同时置位时任务栏与 Alt+Tab 都显示）。
+        // ShowInAltTab=false 同时置/摘两位，任务栏按钮连带消失
+        public const int WS_EX_TOOLWINDOW = 0x00000080;
+        public const int WS_EX_APPWINDOW = 0x00040000;
+
         // 边缘扩展样式：全屏剥除（Chromium FullscreenHandler 同款掩码）
         public const int WS_EX_DLGMODALFRAME = 0x00000001;
         public const int WS_EX_WINDOWEDGE = 0x00000100;
@@ -168,6 +175,11 @@ namespace WinFrame.Interop
         public const uint SWP_NOACTIVATE = 0x0010;
         // 样式变更后强制 NC 重算（退出全屏重申框架）
         public const uint SWP_FRAMECHANGED = 0x0020;
+        // 隐藏/显示刷新（Shell 列表不监听样式位变更：隐藏→改位→显示重枚举；
+        // 与 WPF ShowInTaskbar 动态切换同款 workaround）
+        public const uint SWP_HIDEWINDOW = 0x0080;
+        public const uint SWP_SHOWWINDOW = 0x0040;
+        public const uint SWP_NOSENDCHANGING = 0x0400;
 
         // ── 虚拟键码 ──
         public const int VK_LBUTTON = 0x01;

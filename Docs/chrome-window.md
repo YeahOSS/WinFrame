@@ -148,9 +148,12 @@ ESC 取消），求助经帮助请求管线派发：
 
 - **SystemWindow**（原生样式位）：`WS_EX_CONTEXTHELP` 扩展样式位
   （写入即重绘，无需 FRAMECHANGED 补偿）。Win32 渲染细节：只在
-  min/max 按钮都**缺席**时才绘制"?"（帮助按钮与 min/max 互斥）——
-  库不干预、不推翻，需配合 ShowMinimizeButton=false /
-  ShowMaximizeButton=false（或 ResizeMode.NoResize）；点击走
+  min/max 按钮都**缺席**时才绘制"?"（帮助按钮与 min/max 互斥），
+  且**工具窗框架不绘制**——`WindowStyle.ToolWindow` 或
+  `ShowInAltTab=false` 时哪怕只剩关闭按钮、哪怕
+  `ResizeMode=NoResize`，"?"也不出现；库不干预、不推翻。普通窗口
+  需配合 ShowMinimizeButton=false / ShowMaximizeButton=false（或
+  ResizeMode.NoResize）。点击走
   `SC_CONTEXTHELP`（WPF 吞该系统命令进不了系统帮助循环，基座
   手搓帮助循环代替）。
 - **ChromeWindow**（模板可见性）：自绘帮助键（字形 U+F63F，标注

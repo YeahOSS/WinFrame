@@ -125,6 +125,7 @@ namespace WinFrame
             ApplyShowHelp();
             UpdateEffectiveIcon();
             ApplyCaptionButtons();
+            ApplyShowInAltTab();
             // 启动定位首修（CenterScreen/CenterOwner）先于全屏应用：EnterFullScreen
             // 保存的还原矩形即修正后的居中位（见 Positioning 分片）
             BeginStartupPositionCorrection();
@@ -319,9 +320,13 @@ namespace WinFrame
                 case WM_STYLECHANGING:
                     // 样式写入修正（官方钦定入口：可检查并修改提议样式）：
                     // WPF 的 ResizeMode 变更重算样式位会冲掉按钮属性的写入，
-                    // 按属性覆写 min/max 能力位（不吞，系统按修正后样式继续）
+                    // 按属性覆写 min/max 能力位；WindowStyle/ShowInTaskbar
+                    // 变更重算扩展样式，按 ShowInAltTab 覆写 TOOLWINDOW/
+                    // APPWINDOW（不吞，系统按修正后样式继续）
                     if (wParam == (nint)GWL_STYLE)
                         EnforceCaptionButtonStyles(lParam);
+                    else if (wParam == (nint)GWL_EXSTYLE)
+                        EnforceAltTabStyles(lParam);
                     break;
 
                 case WM_DPICHANGED:

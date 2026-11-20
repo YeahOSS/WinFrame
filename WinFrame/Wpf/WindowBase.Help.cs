@@ -23,8 +23,10 @@ namespace WinFrame
         /// <summary>
         /// 标题栏是否显示帮助按钮（"?"），默认 false。SystemWindow 落
         /// WS_EX_CONTEXTHELP 样式位——Win32 只在最小化/最大化按钮都缺席时
-        /// 才渲染帮助按钮（两者互斥），需配合 ShowMinimizeButton=false /
-        /// ShowMaximizeButton=false（或 ResizeMode.NoResize）；ChromeWindow
+        /// 才渲染帮助按钮（两者互斥），且工具窗框架（ToolWindow 样式位）
+        /// 下不渲染（即使 min/max 缺席）；普通窗口需配合
+        /// ShowMinimizeButton=false / ShowMaximizeButton=false（或
+        /// ResizeMode.NoResize）；ChromeWindow
         /// 为自绘按钮，不复刻该互斥（可与三键共存）。点击不进命令管线，
         /// 而是进入帮助模式（见 <see cref="HelpCommand"/>）。
         /// 只控按钮显隐、不是能力闸：帮助管线（F1/WM_HELP 派发）的可用性

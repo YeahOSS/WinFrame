@@ -75,17 +75,22 @@
             <!-- ShowTitle 演示：标题文本显隐（SystemWindow=Win32 绘制抑制，
                  ChromeWindow=中区内容槽显隐） -->
             <CheckBox x:Name="ShowTitleCheck" Content="显示标题（ShowTitle）" IsChecked="True" Margin="0,4,0,0" />
+            <!-- ShowInAltTab 演示：取消=Alt+Tab 条目消失（示例窗经绑定同步）；
+                 Shell 两份列表共用样式位且 APPWINDOW 优先，任务栏按钮连带
+                 消失（ShowInTaskbar 被压制），原生标题栏变工具窗样式 -->
+            <CheckBox x:Name="ShowInAltTabCheck" Content="Alt+Tab 显示（ShowInAltTab）" IsChecked="True" Margin="0,4,0,0" />
             <!-- 三键显隐演示：与 ResizeMode 正交（保留 resize 能力逐键裁剪）；
                  原生侧灰显/隐藏随系统渲染，ChromeWindow 直接隐藏 -->
             <CheckBox x:Name="ShowMinimizeButtonCheck" Content="最小化按钮（ShowMinimizeButton）" IsChecked="True" Margin="0,4,0,0" />
             <CheckBox x:Name="ShowMaximizeButtonCheck" Content="最大化按钮（ShowMaximizeButton）" IsChecked="True" Margin="0,4,0,0" />
             <CheckBox x:Name="ShowCloseButtonCheck" Content="关闭按钮（ShowCloseButton）" IsChecked="True" Margin="0,4,0,0" />
             <!-- ShowHelpButton 演示：SystemWindow 落 WS_EX_CONTEXTHELP——Win32
-                 只在 min/max 都缺席时渲染"?"（取消上方两勾选即现），点击进帮助
-                 模式（问号光标，点内容区求助/ESC 取消）；ChromeWindow 自绘键与
-                 三键共存不互斥。求助路由=HelpRequested 通知恒触发、HelpCommand
-                 可执行时同次执行（Button 同款双触发）；F1 同管线（对焦点控件
-                 派发，「模态对话框」按钮已标 HelpTopic 演示令牌） -->
+                 只在 min/max 都缺席时渲染"?"（取消上方两勾选即现），且工具窗
+                 框架（WindowStyle.ToolWindow / ShowInAltTab=false）下不渲染；
+                 点击进帮助模式（问号光标，点内容区求助/ESC 取消）；ChromeWindow
+                 自绘键与三键共存不互斥。求助路由=HelpRequested 通知恒触发、
+                 HelpCommand 可执行时同次执行（Button 同款双触发）；F1 同管线
+                 （对焦点控件派发，「模态对话框」按钮已标 HelpTopic 演示令牌） -->
             <CheckBox x:Name="ShowHelpButtonCheck" Content="帮助按钮（ShowHelpButton）" Margin="0,4,0,0" />
             <!-- 全屏演示：主窗即演示体（IsFullScreen 覆盖所在显示器含任务栏、
                  chrome 收起、退出恢复原位）；F11 切换 / Esc 退出=消费侧按键

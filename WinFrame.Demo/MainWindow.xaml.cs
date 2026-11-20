@@ -45,6 +45,7 @@ namespace WinFrame.Demo
             ResizeModeBox.SelectionChanged += (s, e) => ResizeMode = (ResizeMode)ResizeModeBox.SelectedItem;
             ShowIconCheck.Click += (s, e) => ShowIcon = ShowIconCheck.IsChecked == true;
             ShowTitleCheck.Click += (s, e) => ShowTitle = ShowTitleCheck.IsChecked == true;
+            ShowInAltTabCheck.Click += (s, e) => ShowInAltTab = ShowInAltTabCheck.IsChecked == true;
             ShowMinimizeButtonCheck.Click += (s, e) => ShowMinimizeButton = ShowMinimizeButtonCheck.IsChecked == true;
             ShowMaximizeButtonCheck.Click += (s, e) => ShowMaximizeButton = ShowMaximizeButtonCheck.IsChecked == true;
             ShowCloseButtonCheck.Click += (s, e) => ShowCloseButton = ShowCloseButtonCheck.IsChecked == true;
@@ -468,7 +469,7 @@ namespace WinFrame.Demo
             DependencyProperty[] dps =
             {
                 WindowStyleProperty, ResizeModeProperty, ShowIconProperty,
-                ShowTitleProperty,
+                ShowTitleProperty, ShowInAltTabProperty,
                 IsSystemMenuEnabledProperty,
                 ShowMinimizeButtonProperty, ShowMaximizeButtonProperty,
                 ShowCloseButtonProperty, ShowHelpButtonProperty,
