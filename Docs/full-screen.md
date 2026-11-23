@@ -72,6 +72,32 @@ window.InputBindings.Add(new KeyBinding(WindowBase.ExitFullScreenCommand, new Ke
 收尾 `MarkFullscreenWindow(false)` + `SWP_FRAMECHANGED` 重申框架（退到 Normal
 没有状态变化事件，不重申则 Win10 阴影丢失）。
 
+## 坐标单位（rcNormalPosition）
+
+`WINDOWPLACEMENT.rcNormalPosition` 的单位随 `WS_EX_TOOLWINDOW` 位变化，
+与其余几何 API 不一致：
+
+| 窗口 | `rcNormalPosition` 单位 | 原点 |
+| --- | --- | --- |
+| 普通顶层窗口 | 工作区坐标 | 所在显示器 `rcWork` 左上角 |
+| 工具窗（`WindowStyle.ToolWindow` / `ShowInAltTab=false`） | 屏幕坐标 | 虚拟桌面原点 |
+
+其余 API（`GetWindowRect`/`SetWindowPos`/`MONITORINFO.rcMonitor`）一律
+屏幕坐标。库内统一：**还原矩形保存为屏幕坐标**，只有读写 `WINDOWPLACEMENT`
+时按当前工具窗位换算（偏移 = `rcWork` 原点 − `rcMonitor` 原点）。
+
+| 路径 | 换算 |
+| --- | --- |
+| 进入时保存 `GetWindowPlacement` | 普通窗工作区 → 屏幕（加偏移）；工具窗原样；`GetWindowRect` 兜底已是屏幕 |
+| 进入时写 `placement.rcNormalPosition` | `rcMonitor` 屏幕 → 工作区（减偏移）；工具窗原样 |
+| 退出最大化写回还原矩形 | 屏幕 → 工作区（减偏移）；工具窗原样 |
+| 退出收缩（`RestoreFullScreenBounds`） | `SetWindowPos` 直接用屏幕坐标，不换算 |
+
+偏移只在任务栏位于左/顶时非零（=任务栏厚度），右/底为 0——所以该问题
+只在任务栏不在底部时暴露：直接写 `rcMonitor` 会让普通窗全屏矩形正向偏移
+一个任务栏厚度，退出还原反向偏移。工具窗的 placement 本就是屏幕坐标，
+不受影响（[show-in-alttab.md](show-in-alttab.md) 的样式副作用）。
+
 ## 两型差异
 
 | | SystemWindow | ChromeWindow |
@@ -110,9 +136,10 @@ min/close/help 保持可用（退出全屏的消费侧途径：Esc、内容按�
 ## 验证
 
 - `FullScreenTests`：两型进入盖 `rcMonitor` + frame 剥除/标题栏折叠、退出还原
- 几何与样式、最大化往返（还原矩形写回）、`SC_MAXIMIZE` 命令闸、程序化最大化
- 守卫、XAML 预设补偿、全屏命中降级（resize 禁用）、Toggle/Exit 命令语义
- （Exit 的 CanExecute 门控只出不进）。
+ 几何与样式、最大化往返（还原矩形写回）、工具窗（`ShowInAltTab=false`）进出
+ 与最大化往返、placement 坐标换算纯函数（覆盖任务栏左/顶的非零偏移）、
+  `SC_MAXIMIZE` 命令闸、程序化最大化守卫、XAML 预设补偿、全屏命中降级
+ （resize 禁用）、Toggle/Exit 命令语义（Exit 的 CanExecute 门控只出不进）。
 - Demo：「全屏（F11 切换，Esc 退出）」勾选主窗全屏；F11/Esc 经 InputBinding
  挂库命令（手势外置的标准姿势）。示例窗内容内「全屏切换」按钮各自验证
  （ChromeWindow 看标题栏折叠，退出看原位还原）。

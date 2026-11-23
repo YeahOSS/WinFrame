@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows;
 using WinFrame.Interop;
+using WinFrame.Native;
 using static WinFrame.Interop.NativeConstants;
 using Xunit;
 
@@ -91,6 +92,87 @@ namespace WinFrame.Tests
                     window.Close();
                 }
             });
+        }
+
+        [Fact]
+        public void Tool_window_enter_exit_restores_geometry()
+        {
+            // ShowInAltTab=false 置 WS_EX_TOOLWINDOW：placement 的坐标单位
+            // 变为屏幕坐标，与普通窗（工作区坐标）的换算互不影响
+            StaTestRunner.Run(() =>
+            {
+                var window = new SystemWindow { Width = 400, Height = 300, ShowInAltTab = false };
+                window.Show();
+                try
+                {
+                    NativeMethods.GetWindowRect(window.Handle, out RECT before);
+                    window.IsFullScreen = true;
+                    AssertFullScreenGeometry(window);
+                    window.IsFullScreen = false;
+
+                    NativeMethods.GetWindowRect(window.Handle, out RECT after);
+                    AssertRectEqual(before, after);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Tool_window_exit_returns_to_maximized_with_saved_restore_bounds()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 300, ShowInAltTab = false };
+                window.Show();
+                try
+                {
+                    RECT normalBounds = GetPlacement(window).rcNormalPosition;
+
+                    window.WindowState = WindowState.Maximized;
+                    window.IsFullScreen = true;
+                    Assert.Equal(WindowState.Normal, window.WindowState);
+                    window.IsFullScreen = false;
+
+                    Assert.Equal(WindowState.Maximized, window.WindowState);
+                    // 工具窗 rcNormalPosition 本就是屏幕坐标，往返不得漂移
+                    AssertRectEqual(normalBounds, GetPlacement(window).rcNormalPosition);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        // ── placement 坐标单位（任务栏左/顶时工作区原点≠屏幕原点）──
+
+        [Fact]
+        public void Placement_coordinates_normalize_work_area_offset()
+        {
+            var screen = new RECT { left = 100, top = 80, right = 500, bottom = 380 };
+
+            // 普通窗：工作区坐标 = 屏幕坐标 - (rcWork 原点 - rcMonitor 原点)
+            var workspace = WindowPlacementCoordinates.ScreenToWorkspace(
+                screen, toolWindow: false, workDx: 60, workDy: 40);
+            AssertRectEqual(
+                new RECT { left = 40, top = 40, right = 440, bottom = 340 }, workspace);
+            AssertRectEqual(
+                screen,
+                WindowPlacementCoordinates.WorkspaceToScreen(
+                    workspace, toolWindow: false, workDx: 60, workDy: 40));
+
+            // 工具窗：placement 本就是屏幕坐标，偏移不参与
+            AssertRectEqual(
+                screen,
+                WindowPlacementCoordinates.ScreenToWorkspace(
+                    screen, toolWindow: true, workDx: 60, workDy: 40));
+            AssertRectEqual(
+                screen,
+                WindowPlacementCoordinates.WorkspaceToScreen(
+                    screen, toolWindow: true, workDx: 60, workDy: 40));
         }
 
         [Fact]

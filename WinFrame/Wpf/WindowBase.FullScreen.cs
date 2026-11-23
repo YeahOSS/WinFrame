@@ -64,6 +64,19 @@ namespace WinFrame
 
         private void EnterFullScreen()
         {
+            // rcNormalPosition 的单位随工具窗位而变（普通窗=工作区坐标、
+            // 工具窗=屏幕坐标），与其余几何 API 的屏幕坐标换算；偏移按
+            // 窗口所在显示器取（任务栏在左/顶时 = 任务栏厚度，右/底为 0）
+            var monitor = NativeMethods.MonitorFromWindow(_hwnd, MONITOR_DEFAULTTONEAREST);
+            var mi = new MONITORINFO();
+            mi.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO));
+            if (monitor == 0 || !NativeMethods.GetMonitorInfo(monitor, ref mi))
+                return;
+
+            bool toolWindow = WindowPlacementCoordinates.IsToolWindow(_hwnd);
+            int workDx = mi.rcWork.left - mi.rcMonitor.left;
+            int workDy = mi.rcWork.top - mi.rcMonitor.top;
+
             if (!_isFullScreenApplied)
             {
                 _fullScreenRestoreState = WindowState;
@@ -77,13 +90,15 @@ namespace WinFrame
 
                 // 还原矩形经 GetWindowPlacement 直接取 rcNormalPosition——
                 // 最大化窗口无需先归位 normal（归位会把窗口落到普通矩形，
-                // 闪出背后窗口）
+                // 闪出背后窗口）。普通窗读回的是工作区坐标，统一归一化为
+                // 屏幕坐标（SetWindowPos 消费）；工具窗本就是屏幕坐标
                 if (!_restorePending)
                 {
                     var current = new WINDOWPLACEMENT();
                     current.length = (uint)Marshal.SizeOf(typeof(WINDOWPLACEMENT));
                     if (NativeMethods.GetWindowPlacement(_hwnd, ref current))
-                        _fullScreenRestoreBounds = current.rcNormalPosition;
+                        _fullScreenRestoreBounds = WindowPlacementCoordinates.WorkspaceToScreen(
+                            current.rcNormalPosition, toolWindow, workDx, workDy);
                     else
                         NativeMethods.GetWindowRect(_hwnd, out _fullScreenRestoreBounds);
                 }
@@ -91,12 +106,6 @@ namespace WinFrame
                 // hwnd 仍停在全屏几何、rcNormalPosition 是全屏矩形——此刻
                 // 重存会污染还原目标（退出后窗口变"准最大化"），沿用旧值
             }
-
-            var monitor = NativeMethods.MonitorFromWindow(_hwnd, MONITOR_DEFAULTTONEAREST);
-            var mi = new MONITORINFO();
-            mi.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO));
-            if (monitor == 0 || !NativeMethods.GetMonitorInfo(monitor, ref mi))
-                return;
 
             _isFullScreenApplied = true;
             // 必须先剥样式、再 placement 直达——两个替代顺序都已实测踩雷：
@@ -116,14 +125,16 @@ namespace WinFrame
             // 属性在过渡发起时读取，落位后立即恢复
             DwmWindow.SetTransitionsDisabled(_hwnd, true);
             // placement 直达全屏矩形（SW_SHOWNORMAL 还原单步到位），全程
-            // 盖屏不经普通矩形。rcNormalPosition=全屏矩形仅供本次 restore；
-            // 真正的还原矩形已在上面保存，退出时写回
+            // 盖屏不经普通矩形。rcNormalPosition=全屏矩形仅供本次 restore，
+            // 按 placement 的单位写（普通窗=工作区坐标、工具窗=屏幕坐标）；
+            // 真正的还原矩形已在上面归一化为屏幕坐标，退出时写回
             var placement = new WINDOWPLACEMENT();
             placement.length = (uint)Marshal.SizeOf(typeof(WINDOWPLACEMENT));
             placement.showCmd = SW_SHOWNORMAL;
             placement.ptMinPosition = new POINT { X = -1, Y = -1 };
             placement.ptMaxPosition = new POINT { X = -1, Y = -1 };
-            placement.rcNormalPosition = mi.rcMonitor;
+            placement.rcNormalPosition = WindowPlacementCoordinates.ScreenToWorkspace(
+                mi.rcMonitor, toolWindow, workDx, workDy);
             NativeMethods.SetWindowPlacement(_hwnd, ref placement);
             DwmWindow.SetTransitionsDisabled(_hwnd, false);
             // 显式向 Shell 登记全屏（Chromium 同款：样式启发式探测不可靠）
@@ -156,13 +167,25 @@ namespace WinFrame
                 // WPF 最大化把 rcNormalPosition 写成了全屏矩形——已最大化
                 // 窗口上 SetWindowPlacement 只更新存储的还原矩形、窗口
                 // 纹丝不动，借此静默改回进入全屏前保存的还原矩形，保证
-                // 之后从最大化还原时回到原大小
+                // 之后从最大化还原时回到原大小。写回值按 placement 单位
+                // （屏幕坐标的还原矩形转回工作区坐标；工具窗原样）
+                int workDx = 0, workDy = 0;
+                var monitor = NativeMethods.MonitorFromWindow(_hwnd, MONITOR_DEFAULTTONEAREST);
+                var mi = new MONITORINFO();
+                mi.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO));
+                if (monitor != 0 && NativeMethods.GetMonitorInfo(monitor, ref mi))
+                {
+                    workDx = mi.rcWork.left - mi.rcMonitor.left;
+                    workDy = mi.rcWork.top - mi.rcMonitor.top;
+                }
                 var placement = new WINDOWPLACEMENT();
                 placement.length = (uint)Marshal.SizeOf(typeof(WINDOWPLACEMENT));
                 placement.showCmd = SW_SHOWMAXIMIZED;
                 placement.ptMinPosition = new POINT { X = -1, Y = -1 };
                 placement.ptMaxPosition = new POINT { X = -1, Y = -1 };
-                placement.rcNormalPosition = _fullScreenRestoreBounds;
+                placement.rcNormalPosition = WindowPlacementCoordinates.ScreenToWorkspace(
+                    _fullScreenRestoreBounds, WindowPlacementCoordinates.IsToolWindow(_hwnd),
+                    workDx, workDy);
                 NativeMethods.SetWindowPlacement(_hwnd, ref placement);
             }
             else
