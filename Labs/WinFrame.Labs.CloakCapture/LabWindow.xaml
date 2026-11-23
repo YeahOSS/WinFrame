@@ -1,0 +1,36 @@
+<wf:SystemWindow x:Class="WinFrame.Labs.CloakCapture.LabWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:wf="clr-namespace:WinFrame;assembly=WinFrame"
+                 Title="Labs: Cloak × 防截屏捕获矩阵" Width="560" Height="720"
+                 WindowStartupLocation="Manual">
+    <DockPanel Margin="14">
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,10"
+                   Text="DWM Cloak（IsDwmCloaked）与捕获保护（CaptureProtection）组合出 6 种状态，各用屏幕 BitBlt（合成结果）与 PrintWindow(全内容)（窗口表面）两条路径抓左侧目标窗。目标窗背后垫亮绿背板：品红≥8%=含内容；黑≥85%=黑块；亮绿≥50%=透底。人工验证：Win+Shift+S 框选目标窗。" />
+
+        <StackPanel DockPanel.Dock="Top">
+            <CheckBox x:Name="CloakCheck" Margin="0,0,0,6"
+                      Content="DWM Cloak（IsDwmCloaked：合成器不绘制，逻辑可见性不变）" />
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="CaptureProtection：" VerticalAlignment="Center" />
+                <ComboBox x:Name="WdaBox" Width="300" Margin="6,0,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <Button x:Name="ScreenGrabButton" Content="抓屏（BitBlt）" Padding="12,4" Margin="0,0,8,0" />
+                <Button x:Name="PrintWindowButton" Content="抓窗（PrintWindow）" Padding="12,4" />
+            </StackPanel>
+            <Button x:Name="RunMatrixButton" Content="运行自动矩阵（6 状态 × 2 路径）" Padding="12,6" />
+        </StackPanel>
+
+        <TextBlock x:Name="StatusText" DockPanel.Dock="Top" Margin="0,8,0,6"
+                   Foreground="Gray" TextWrapping="Wrap" />
+
+        <TextBox x:Name="ResultBox" DockPanel.Dock="Bottom" Height="230" IsReadOnly="True"
+                 FontFamily="Consolas" FontSize="12"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+
+        <Border Background="#FF1E1E1E" Margin="0,0,0,8">
+            <Image x:Name="PreviewImage" Stretch="Uniform" />
+        </Border>
+    </DockPanel>
+</wf:SystemWindow>

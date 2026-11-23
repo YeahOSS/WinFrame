@@ -41,6 +41,7 @@
                     <TextBlock Text="● 状态管线" Margin="12,10,8,10" />
                     <TextBlock Text="● DWM 外观" Margin="12,10,8,10" />
                     <TextBlock Text="● 背景材质" Margin="12,10,8,10" />
+                    <TextBlock Text="● 隐藏 / 防截屏" Margin="12,10,8,10" />
                 </StackPanel>
             </Border>
             <Border x:Name="ContentCard" Grid.Column="1" CornerRadius="8" Background="#CDEFEFEF" BorderBrush="#14000000"
@@ -79,6 +80,18 @@
                  Shell 两份列表共用样式位且 APPWINDOW 优先，任务栏按钮连带
                  消失（ShowInTaskbar 被压制），原生标题栏变工具窗样式 -->
             <CheckBox x:Name="ShowInAltTabCheck" Content="Alt+Tab 显示（ShowInAltTab）" IsChecked="True" Margin="0,4,0,0" />
+            <!-- 隐藏与捕获保护（作用于示例窗，主窗自身不隐藏——否则开关无法
+                 再操作）：IsDwmCloaked 停 DWM 桌面合成，窗口从屏幕消失但
+                 任务栏/Alt+Tab 条目与缩略图预览照常（预览仍是实时内容）；
+                 CaptureProtection 挡屏幕捕获与 PrintWindow（Win+Shift+S
+                 验证：Monitor=窗口本体黑块（外侧露背景），
+                 ExcludeFromCapture=透出下层）。打开
+                 示例窗后切换即时生效，新建示例窗继承当前开关 -->
+            <CheckBox x:Name="HideCloakCheck" Content="示例窗 DWM 隐藏（IsDwmCloaked）" Margin="0,4,0,0" />
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <TextBlock Text="示例窗捕获保护：" VerticalAlignment="Center" />
+                <ComboBox x:Name="CaptureProtectionBox" Width="190" Margin="4,0,0,0" />
+            </StackPanel>
             <!-- 三键显隐演示：与 ResizeMode 正交（保留 resize 能力逐键裁剪）；
                  原生侧灰显/隐藏随系统渲染，ChromeWindow 直接隐藏 -->
             <CheckBox x:Name="ShowMinimizeButtonCheck" Content="最小化按钮（ShowMinimizeButton）" IsChecked="True" Margin="0,4,0,0" />
@@ -150,6 +163,7 @@
             <Button x:Name="OpenSnapLayoutLabsButton" Content="Labs：Snap Layout 浮窗定位 hack" Padding="12,4" Margin="0,4" />
             <Button x:Name="OpenWhiteFlashLabsButton" Content="Labs：暗色窗口白闪对比" Padding="12,4" Margin="0,4" />
             <Button x:Name="OpenWindowAnimationLabsButton" Content="Labs：窗口过渡动画" Padding="12,4" Margin="0,4" />
+            <Button x:Name="OpenCloakCaptureLabsButton" Content="Labs：Cloak × 防截屏捕获矩阵" Padding="12,4" Margin="0,4" />
             <!-- DwmBorderColor/DwmCaptionColor/DwmTextColor 演示：Win11 三色属性，预设档切换；
                  Caption/Text 作用于原生标题栏（SystemWindow 示例窗可见），ChromeWindow 不联动 -->
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

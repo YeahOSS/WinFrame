@@ -46,6 +46,13 @@ namespace WinFrame.Demo
             ShowIconCheck.Click += (s, e) => ShowIcon = ShowIconCheck.IsChecked == true;
             ShowTitleCheck.Click += (s, e) => ShowTitle = ShowTitleCheck.IsChecked == true;
             ShowInAltTabCheck.Click += (s, e) => ShowInAltTab = ShowInAltTabCheck.IsChecked == true;
+            // 隐藏/捕获保护演示：作用于示例窗（主窗自身不隐藏，否则无法再
+            // 操作开关）；之后打开的示例窗按当前开关值初始化
+            foreach (var mode in Enum.GetValues(typeof(CaptureProtectionMode)))
+                CaptureProtectionBox.Items.Add(mode);
+            CaptureProtectionBox.SelectedItem = CaptureProtectionMode.None;
+            HideCloakCheck.Click += (s, e) => ApplyHideDemoToSamples();
+            CaptureProtectionBox.SelectionChanged += (s, e) => ApplyHideDemoToSamples();
             ShowMinimizeButtonCheck.Click += (s, e) => ShowMinimizeButton = ShowMinimizeButtonCheck.IsChecked == true;
             ShowMaximizeButtonCheck.Click += (s, e) => ShowMaximizeButton = ShowMaximizeButtonCheck.IsChecked == true;
             ShowCloseButtonCheck.Click += (s, e) => ShowCloseButton = ShowCloseButtonCheck.IsChecked == true;
@@ -166,6 +173,7 @@ namespace WinFrame.Demo
                 menu.Items.Add(submenu);
                 RegisterSystemMenu(w, menu);
                 BindSampleFromMain(w);
+                ApplyHideDemoState(w);
                 w.Show();
             };
             OpenChromeWindowButton.Click += (s, e) =>
@@ -237,6 +245,7 @@ namespace WinFrame.Demo
                 menu.Items.Add(submenu);
                 RegisterSystemMenu(w, menu);
                 BindSampleFromMain(w);
+                ApplyHideDemoState(w);
                 w.Show();
             };
             StateChanging += OnStateChanging;
@@ -300,6 +309,7 @@ namespace WinFrame.Demo
             OpenSnapLayoutLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.SnapLayoutHack.exe");
             OpenWhiteFlashLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.WhiteFlash.exe");
             OpenWindowAnimationLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.WindowAnimation.exe");
+            OpenCloakCaptureLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.CloakCapture.exe");
         }
 
         // 按滑块值改示例窗标题栏高度：默认模板内 TitleBar 按名字取
@@ -343,7 +353,7 @@ namespace WinFrame.Demo
         }
 
         // 按文件名启动 Labs 实验（与 Demo 同目录同 TFM 输出）。
-        // 部分实验仅 net45/net8 档：net30 Demo 同目录没有实验 exe 时向 net45 档探测。
+        // 部分实验仅 net6/net8 档：net30 Demo 同目录没有实验 exe 时向 net6 档探测。
         // Path.Combine 多参重载是 .NET 4 起，net30 须两参嵌套
         private void StartLabs(string exe)
         {
@@ -353,8 +363,8 @@ namespace WinFrame.Demo
                 string path = Path.Combine(dir, exe);
                 if (!File.Exists(path))
                 {
-                    string net45Dir = Path.Combine(Path.Combine(dir, ".."), "net45");
-                    string fallback = Path.GetFullPath(Path.Combine(net45Dir, exe));
+                    string net6Dir = Path.Combine(Path.Combine(dir, ".."), "net6.0-windows");
+                    string fallback = Path.GetFullPath(Path.Combine(net6Dir, exe));
                     if (File.Exists(fallback)) path = fallback;
                 }
                 var psi = new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true };
@@ -506,6 +516,22 @@ namespace WinFrame.Demo
                 sample.Closed += (s2, e2) => desc.RemoveValueChanged(this, handler);
             }
             ApplySampleTheme(sample);
+        }
+
+        // 隐藏/捕获保护演示统一出口：主窗开关作用于全部活示例窗；新建
+        // 示例窗在 BindSampleFromMain 后取当前开关值（ApplyHideDemoState）
+        private void ApplyHideDemoToSamples()
+        {
+            for (int i = 0; i < _samples.Count; i++)
+                ApplyHideDemoState(_samples[i]);
+        }
+
+        private void ApplyHideDemoState(WindowBase sample)
+        {
+            sample.IsDwmCloaked = HideCloakCheck.IsChecked == true;
+            sample.CaptureProtection = CaptureProtectionBox.SelectedItem is CaptureProtectionMode mode
+                ? mode
+                : CaptureProtectionMode.None;
         }
 
         private void ApplySampleTheme(WindowBase sample)

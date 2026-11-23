@@ -1,0 +1,22 @@
+<wf:SystemWindow x:Class="WinFrame.Labs.CloakCapture.TargetWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:wf="clr-namespace:WinFrame;assembly=WinFrame"
+                 Title="捕获目标窗" Width="640" Height="420"
+                 WindowStartupLocation="Manual"
+                 Topmost="True"
+                 ResizeMode="NoResize"
+                 Background="#FFFF00FF">
+    <!-- 纯品红底 + 白色文字：捕获结果按品红像素占比判读；时钟每 50ms
+         走时，可肉眼确认抓到的内容是实时帧还是旧表面缓存 -->
+    <Grid>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Text="CAPTURE TARGET" FontSize="40" FontWeight="Bold"
+                       Foreground="White" HorizontalAlignment="Center" />
+            <TextBlock x:Name="ClockText" FontSize="30" Foreground="White"
+                       HorizontalAlignment="Center" Margin="0,10,0,0" />
+            <TextBlock Text="品红背景 + 走时时间戳" FontSize="14" Foreground="White"
+                       HorizontalAlignment="Center" Margin="0,14,0,0" />
+        </StackPanel>
+    </Grid>
+</wf:SystemWindow>

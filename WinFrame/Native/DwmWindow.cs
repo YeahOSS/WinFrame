@@ -12,6 +12,31 @@ namespace WinFrame.Native
         }
 
         /// <summary>
+        /// DWM 隐藏开关（attr 13）：true 时 DWM 不把窗口合成到桌面（用户
+        /// 不可见），但保留其合成内容——任务栏缩略图/Alt+Tab 预览与
+        /// PrintWindow 仍取实时内容。Win8+；更早系统静默跳过。
+        /// </summary>
+        internal static bool SetCloaked(nint hwnd, bool cloaked)
+        {
+            if (OsInfo.BuildNumber < 9200) return false;
+            int value = cloaked ? 1 : 0;
+            return NativeMethods.DwmSetWindowAttribute(
+                hwnd, NativeConstants.DWMWA_CLOAK, ref value, sizeof(int)) >= 0;
+        }
+
+        /// <summary>
+        /// 读回实际 cloak 状态（attr 14，位标志 DWM_CLOAKED_*）。系统/Shell
+        /// 也会自行 cloak 窗口，本值不等于 IsDwmCloaked 的请求值。
+        /// </summary>
+        internal static bool TryGetCloaked(nint hwnd, out int state)
+        {
+            state = 0;
+            if (OsInfo.BuildNumber < 9200) return false;
+            return NativeMethods.DwmGetWindowAttribute(
+                hwnd, NativeConstants.DWMWA_CLOAKED, ref state, sizeof(int)) >= 0;
+        }
+
+        /// <summary>
         /// 设置沉浸式深色标题栏。正式属性值 20（Win10 20H1+）；Win10 1809–1909
         /// 用旧值 19；1809 之前无此能力，直接跳过。
         /// 返回 true = 设置后需要补 NC 刷新（<see cref="RefreshNcTitleBar"/>）：

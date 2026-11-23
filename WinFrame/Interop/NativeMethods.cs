@@ -304,6 +304,18 @@ namespace WinFrame.Interop
         [DllImport("gdi32.dll", ExactSpelling = true)]
         internal static extern int GetClipBox(nint hdc, out RECT lprc);
 
+        // ── 捕获保护（SetWindowDisplayAffinity）──
+
+        // Vista+：设置窗口显示亲和（WDA_*）；失败返回 false（旧系统/不支持的值）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool SetWindowDisplayAffinity(nint hWnd, uint dwAffinity);
+
+        // 读回当前亲和（诊断/测试用）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GetWindowDisplayAffinity(nint hWnd, out uint pdwAffinity);
+
         // ── dwmapi.dll ──
 
         [DllImport("dwmapi.dll", ExactSpelling = true)]

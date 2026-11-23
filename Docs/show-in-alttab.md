@@ -85,9 +85,9 @@ WPF 直接显示窗口），首次显示时 Shell 自然按新样式枚举。
 
 - **Shell 行为非 API 契约**：Alt+Tab/任务栏过滤是实现细节（经典算法 +
   TOOLWINDOW/APPWINDOW 覆盖位）。
-- **与 DWM Cloak 无关**：Cloak 只停桌面合成，不影响任务栏与 Alt+Tab；
-  两者可叠加（Shell 列表归本属性，桌面合成归 DWM）。捕获（WDA）与
-  Cloak 是独立维度，本页不展开。
+- **与 DWM Cloak 无关**：Cloak 只影响桌面呈现（DWM 仍保留合成内容），
+  不影响任务栏与 Alt+Tab；两者可叠加（Shell 列表归本属性，桌面呈现归
+  DWM）。捕获（WDA）与 Cloak 是独立维度，见 [window-hiding.md](window-hiding.md)。
 - **彻底隐身组合**：`ShowInAltTab=false` + `ShowInTaskbar=false` + Cloak
   后，Alt+Tab/任务栏/悬停缩略图/桌面合成全隐；窗口表面仍可被 PrintWindow
   抓取（防捕获由 WDA 另行管理）。

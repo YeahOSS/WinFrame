@@ -126,6 +126,9 @@ namespace WinFrame
             UpdateEffectiveIcon();
             ApplyCaptionButtons();
             ApplyShowInAltTab();
+            // 隐藏/捕获保护独立于样式位，放在样式初始化之后即可
+            ApplyDwmCloaked();
+            ApplyCaptureProtection();
             // 启动定位首修（CenterScreen/CenterOwner）先于全屏应用：EnterFullScreen
             // 保存的还原矩形即修正后的居中位（见 Positioning 分片）
             BeginStartupPositionCorrection();

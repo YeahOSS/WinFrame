@@ -132,6 +132,13 @@ namespace WinFrame.Interop
         public const int WS_EX_CLIENTEDGE = 0x00000200;
         public const int WS_EX_STATICEDGE = 0x00020000;
 
+        // ── SetWindowDisplayAffinity（捕获保护）──
+        // Vista+：窗口只显示在物理显示器上，屏幕捕获与 PrintWindow 均得黑块；
+        // Win10 2004（build 19041+）：从捕获中排除（透出下层内容）
+        public const uint WDA_NONE = 0x00000000;
+        public const uint WDA_MONITOR = 0x00000001;
+        public const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
+
         // ── ChangeWindowMessageFilterEx（UIPI 消息放行）──
         public const uint MSGFLT_ALLOW = 1;
 
@@ -218,6 +225,14 @@ namespace WinFrame.Interop
         public const uint TPM_RETURNCMD = 0x00000100;
 
         // ── DWMWINDOWATTRIBUTE ──
+        // DWM 隐藏（Cloak）：13 写（BOOL，Win8+）；14 只读实际状态
+        //（位标志：应用/Shell/继承自 owner；系统与 Shell 也会自行 cloak）
+        public const int DWMWA_CLOAK = 13;
+        public const int DWMWA_CLOAKED = 14;
+        public const int DWM_CLOAKED_APP = 0x00000001;
+        public const int DWM_CLOAKED_SHELL = 0x00000002;
+        public const int DWM_CLOAKED_INHERITED = 0x00000004;
+
         // 沉浸式深色标题栏：正式值 20（Win10 20H1+/Win11）；19 是 Win10 1809–1909 的旧值；
         // 1809 之前无此能力
         public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
