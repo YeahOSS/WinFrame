@@ -118,6 +118,8 @@ namespace WinFrame.Interop
 
         // 瞬态位/可见位：全屏样式保存还原时剥除或强制（WindowBase.FullScreen）
         public const int WS_VISIBLE = 0x10000000;
+        // 无边框顶层窗口（拖放图像窗口）
+        public const int WS_POPUP = unchecked((int)0x80000000);
         public const int WS_MINIMIZE = 0x20000000;
         public const int WS_MAXIMIZE = 0x01000000;
         // 扩展样式：标题栏帮助按钮（"?"）。Win32 只在 WS_MINIMIZEBOX 与
@@ -136,6 +138,13 @@ namespace WinFrame.Interop
         public const int WS_EX_WINDOWEDGE = 0x00000100;
         public const int WS_EX_CLIENTEDGE = 0x00000200;
         public const int WS_EX_STATICEDGE = 0x00020000;
+
+        // 拖放图像窗口（DragImageWindow）：layered + 命中穿透（目标端
+        // 判定不受遮挡）+ 不抢焦点 + 置顶（不主动激活）
+        public const int WS_EX_LAYERED = 0x00080000;
+        public const int WS_EX_TRANSPARENT = 0x00000020;
+        public const int WS_EX_TOPMOST = 0x00000008;
+        public const int WS_EX_NOACTIVATE = 0x08000000;
 
         // ── SetWindowDisplayAffinity（捕获保护）──
         // Vista+：窗口只显示在物理显示器上，屏幕捕获与 PrintWindow 均得黑块；
@@ -201,6 +210,8 @@ namespace WinFrame.Interop
         public const uint SWP_HIDEWINDOW = 0x0080;
         public const uint SWP_SHOWWINDOW = 0x0040;
         public const uint SWP_NOSENDCHANGING = 0x0400;
+        // SetWindowPos 的 hWndInsertAfter：置顶带（不抢焦点组合 SWP_NOACTIVATE）
+        public static readonly nint HWND_TOPMOST = new System.IntPtr(-1);
 
         // ── 虚拟键码 ──
         public const int VK_LBUTTON = 0x01;
@@ -286,8 +297,59 @@ namespace WinFrame.Interop
         public const int AppModeForceDark = 2;
         public const int AppModeForceLight = 3;
 
+        // ── 全局内存（OLE 拖放介质，HGLOBAL） ──
+        public const uint GMEM_MOVEABLE = 0x0002;
+        public const uint GMEM_ZEROINIT = 0x0040;
+
+        // ── OLE/COM HRESULT（数据对象实现返回） ──
+        public const int S_OK = 0;
+        public const int S_FALSE = 1;
+        // GetCanonicalFormatEtc 应答：没有不同的规范形式，输出与输入相同
+        // （S_FALSE 类成功码；WPF/WinForms DataObject 同样返回它）
+        public const int DATA_S_SAMEFORMATETC = 0x00040130;
+        public const int E_NOTIMPL = unchecked((int)0x80004001);
+        public const int OLE_E_ADVISENOTSUPPORTED = unchecked((int)0x80040003);
+        // 格式/介质类型不匹配：QueryGetData 未命中与 GetData 失败都用它
+        public const int DV_E_FORMATETC = unchecked((int)0x80040064);
+        public const int DV_E_TYMED = unchecked((int)0x80040069);
+        public const int DV_E_DVASPECT = unchecked((int)0x8004006B);
+        // GetDataHere 目标介质容量不足
+        public const int STG_E_MEDIUMFULL = unchecked((int)0x80030070);
+
+        // ── 拖放图像辅助（IDragSourceHelper2::SetFlags） ──
+        // 允许拖放目标写 DropDescription 文本（否则只允许系统默认文案）
+        public const uint DSH_ALLOWDROPDESCRIPTIONTEXT = 0x00000001;
+
+        // ── 已知文件夹（SHGetSpecialFolderLocation） ──
+        public const int CSIDL_DESKTOP = 0x0000;
+
+        // ── 拖放窗口刷新（发给 Shell 的 DragWindow） ──
+        public const uint DDWM_UPDATEWINDOW = 0x0403;
+
+        // ── Shell 拖放格式名（RegisterClipboardFormat；CFSTR_*） ──
+        // 源端 helper 写入的拖放图像与状态
+        public const string CFSTR_DRAGIMAGEBITS = "DragImageBits";
+        public const string CFSTR_ISSHOWINGLAYERED = "IsShowingLayered";
+        public const string CFSTR_DRAGWINDOW = "DragWindow";
+        // 文件拖放的完整 Shell 格式（SHCreateDataObject 自带）
+        public const string CFSTR_FILENAMEW = "FileNameW";
+        public const string CFSTR_SHELLIDLIST = "Shell IDList Array";
+        public const string CFSTR_PREFERREDDROPEFFECT = "Preferred DropEffect";
+        public const string CFSTR_INDRAGLOOP = "InShellDragLoop";
+
+        // ── 剪贴板标准格式（FORMATETC.cfFormat） ──
+        public const short CF_TEXT = 1;
+        public const short CF_DIB = 8;
+        public const short CF_UNICODETEXT = 13;
+        public const short CF_HDROP = 15;
+
         // ── 线程钩子（SetWindowsHookEx idHook）──
         public const int WH_MOUSE = 7;
+
+        // ── UpdateLayeredWindow（拖放图像窗口）──
+        public const uint ULW_ALPHA = 0x00000002;
+        public const byte AC_SRC_OVER = 0x00;
+        public const byte AC_SRC_ALPHA = 0x01;
 
         // ── GDI ──
         public const uint SRCCOPY = 0x00CC0020;

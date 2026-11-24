@@ -164,6 +164,50 @@ namespace WinFrame.Interop
         public int TokenIsElevated;
     }
 
+    // 尺寸（SHDRAGIMAGE 等）
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct SIZE
+    {
+        public int cx;
+        public int cy;
+    }
+
+    // 拖放图像描述（IDragSourceHelper::InitializeFromBitmap）：
+    // ptOffset 是光标在图像中的位置（物理像素），默认 (0, 高度) 即
+    // 图像左下角对齐光标、整体落在光标右下方；crColorKey 是 32bpp
+    // 无 alpha 时的透明色键（有 alpha 通道时 Shell 忽略它）
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct SHDRAGIMAGE
+    {
+        public SIZE sizeDragImage;
+        public POINT ptOffset;
+        public nint hbmpDragImage;
+        public int crColorKey;
+    }
+
+    // 全局内存里的 DROPFILES 头（CF_HDROP 载荷）：pFiles=结构自身大小，
+    // fWide=1 时文件名是 UTF-16 多字符串（双 NUL 结尾）
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    internal struct DROPFILES
+    {
+        public uint pFiles;
+        public int ptX;
+        public int ptY;
+        public int fNC;
+        public int fWide;
+    }
+
+    // UpdateLayeredWindow 的混合参数：AC_SRC_ALPHA（per-pixel alpha）时
+    // SourceConstantAlpha 再整体乘一层（拖放图像的整体不透明度）
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    internal struct BLENDFUNCTION
+    {
+        public byte BlendOp;
+        public byte BlendFlags;
+        public byte SourceConstantAlpha;
+        public byte AlphaFormat;
+    }
+
     // 钩子过程（SetWindowsHookEx lpfn）：调用方持有 delegate 实例防 GC
     internal delegate nint HookProc(int nCode, nint wParam, nint lParam);
 

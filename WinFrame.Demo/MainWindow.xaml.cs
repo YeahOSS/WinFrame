@@ -1,8 +1,10 @@
 using System;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace WinFrame.Demo
@@ -66,6 +68,7 @@ namespace WinFrame.Demo
                     && selected == FileDropMode.Win32;
             AllowElevatedFileDropCheck.IsEnabled = false;
             OpenFileDropSampleButton.Click += (s, e) => OpenFileDropSample();
+            OpenShellDragImageSampleButton.Click += (s, e) => OpenShellDragImageSample();
             ShowMinimizeButtonCheck.Click += (s, e) => ShowMinimizeButton = ShowMinimizeButtonCheck.IsChecked == true;
             ShowMaximizeButtonCheck.Click += (s, e) => ShowMaximizeButton = ShowMaximizeButtonCheck.IsChecked == true;
             ShowCloseButtonCheck.Click += (s, e) => ShowCloseButton = ShowCloseButtonCheck.IsChecked == true;
@@ -462,6 +465,196 @@ namespace WinFrame.Demo
                 : "FileDropMode=Ole（WPF AllowDrop/Drop）：拖入文件触发 Drop（日志前缀 [Ole]）。"
                   + "本模式不放行提权拖放消息（OLE 跨完整性被 COM 代理拦截）；"
                   + "管理员启动的进程请切到 Win32。提权放行开关在 Ole 下不生效。";
+        }
+
+        // Shell 拖放图像示例窗：按住卡片拖到资源管理器 / 桌面 / Outlook，
+        // 观察自定义拖放图像（源端 IDragSourceHelper2 写入 DragImageBits）。
+        // 同目录与跨目录都走 SHCreateDataObject（跨目录以桌面 PIDL 作父、
+        // 绝对 PIDL 作 child），两种构造方式都在日志里标注
+        private void OpenShellDragImageSample()
+        {
+            var log = new System.Windows.Controls.ListBox
+            {
+                Height = 180,
+                Margin = new Thickness(0, 10, 0, 0),
+            };
+            ImageSource image = CreateShellDragImageSource();
+
+            var hint = new System.Windows.Controls.TextBlock
+            {
+                Text = "按住下面任一卡片拖到资源管理器 / 桌面 / Outlook：Shell 显示自定义"
+                       + "拖放图像（默认图像左下角贴合光标）。松开后日志显示目标效果。",
+                TextWrapping = TextWrapping.Wrap,
+            };
+            var fallbackCheck = new System.Windows.Controls.CheckBox
+            {
+                Content = "Shell 分层拖放窗口不可用时，用图像窗口 + 系统光标兜底",
+                IsChecked = true,
+                Margin = new Thickness(0, 8, 0, 0),
+                ToolTip = "提权进程被 UIPI 拦截、旧系统或 helper 组件缺失时，"
+                          + "Shell 不显示拖放图像——勾选后改用独立的 layered 图像窗口"
+                          + "跟随光标（指针仍是系统原生光标；否则拖动全程没有任何图像反馈）。",
+            };
+
+            var w = new SystemWindow
+            {
+                Owner = this,
+                Title = "Shell 拖放图像示例",
+                Width = 540,
+                Height = 520,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new System.Windows.Controls.ScrollViewer
+                {
+                    Content = new System.Windows.Controls.StackPanel
+                    {
+                        Margin = new Thickness(16),
+                        Children =
+                        {
+                            hint,
+                            fallbackCheck,
+                            CreateShellDragCard(
+                                "同目录两文件（SHCreateDataObject）",
+                                "完整 Shell 语义：FileDrop / FileNameW / Shell IDList Array"
+                                + " 齐全，Outlook 与资源管理器按原生来源处理",
+                                true, log, image, fallbackCheck),
+                            CreateShellDragCard(
+                                "跨目录两文件（桌面 PIDL + 绝对 PIDL）",
+                                "SHCreateDataObject 的跨目录模式：同样带完整 Shell 语义，路径保持原样",
+                                false, log, image, fallbackCheck),
+                            log,
+                        },
+                    },
+                },
+            };
+            BindSampleFromMain(w);
+            ApplyHideDemoState(w);
+            w.Show();
+        }
+
+        private System.Windows.Controls.Border CreateShellDragCard(string title,
+            string description, bool sameFolder,
+            System.Windows.Controls.ListBox log, ImageSource image,
+            System.Windows.Controls.CheckBox fallbackCheck)
+        {
+            var card = new System.Windows.Controls.Border
+            {
+                Background = new LinearGradientBrush(
+                    Color.FromArgb(255, 34, 118, 210), Color.FromArgb(255, 16, 64, 138), 45),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14, 10, 14, 10),
+                Margin = new Thickness(0, 10, 0, 0),
+                Child = new System.Windows.Controls.StackPanel
+                {
+                    Children =
+                    {
+                        new System.Windows.Controls.TextBlock
+                        {
+                            Text = title,
+                            FontWeight = FontWeights.Bold,
+                            Foreground = Brushes.White,
+                        },
+                        new System.Windows.Controls.TextBlock
+                        {
+                            Text = description,
+                            FontSize = 11,
+                            TextWrapping = TextWrapping.Wrap,
+                            Foreground = new SolidColorBrush(Color.FromArgb(230, 255, 255, 255)),
+                            Margin = new Thickness(0, 3, 0, 0),
+                        },
+                    },
+                },
+            };
+
+            Point pressPoint = new Point();
+            bool armed = false;
+            card.MouseLeftButtonDown += (s, e) =>
+            {
+                pressPoint = e.GetPosition(card);
+                armed = true;
+                card.CaptureMouse();
+            };
+            card.MouseLeftButtonUp += (s, e) =>
+            {
+                armed = false;
+                card.ReleaseMouseCapture();
+            };
+            card.MouseMove += (s, e) =>
+            {
+                if (!armed || e.LeftButton != MouseButtonState.Pressed) return;
+                Point current = e.GetPosition(card);
+                if (Math.Abs(current.X - pressPoint.X) < SystemParameters.MinimumHorizontalDragDistance
+                    && Math.Abs(current.Y - pressPoint.Y) < SystemParameters.MinimumVerticalDragDistance)
+                    return;
+
+                armed = false;
+                card.ReleaseMouseCapture();
+
+                string[] files = EnsureShellDragFiles(sameFolder);
+                DragDropEffects result = ShellDragSource.DoDragDropFiles(
+                    card, files, DragDropEffects.Copy | DragDropEffects.Move,
+                    image, new Point(0, image.Height), fallbackCheck.IsChecked == true);
+                log.Items.Add((sameFolder ? "[SH 同父] " : "[SH 桌面] ")
+                    + "拖出 " + files.Length + " 个文件 → " + result);
+            };
+            return card;
+        }
+
+        // 示例文件：同目录时两文件都在 shared/，跨目录时分别在 left/ 与 right/
+        private static string[] EnsureShellDragFiles(bool sameFolder)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "WinFrameShellDragDemo");
+            string dirA = Path.Combine(root, sameFolder ? "shared" : "left");
+            string dirB = Path.Combine(root, sameFolder ? "shared" : "right");
+            Directory.CreateDirectory(dirA);
+            Directory.CreateDirectory(dirB);
+
+            string[] files =
+            {
+                Path.Combine(dirA, "alpha.txt"),
+                Path.Combine(dirB, "beta.txt"),
+            };
+            for (int i = 0; i < files.Length; i++)
+                File.WriteAllText(files[i], "WinFrame Shell 拖放示例文件 " + (i + 1));
+            return files;
+        }
+
+        // 拖动时跟随光标的位图：半透明渐变圆角卡片（带 alpha，验证
+        // Pbgra32 预乘 → 非预乘 Bgra32 的转换路径）
+        private static ImageSource CreateShellDragImageSource()
+        {
+            var group = new DrawingGroup();
+            using (DrawingContext dc = group.Open())
+            {
+                var background = new LinearGradientBrush(
+                    Color.FromArgb(238, 33, 118, 208), Color.FromArgb(238, 14, 60, 132), 45);
+                var borderPen = new Pen(
+                    new SolidColorBrush(Color.FromArgb(210, 255, 255, 255)), 2);
+                dc.DrawRoundedRectangle(background, borderPen,
+                    new Rect(0, 0, 176, 104), 14, 14);
+                dc.DrawText(
+                    CreateDragText("WinFrame", new Typeface("Segoe UI Semibold"),
+                        24, Brushes.White),
+                    new Point(18, 22));
+                dc.DrawText(
+                    CreateDragText("Shell 拖放图像", new Typeface("Microsoft YaHei"),
+                        15, new SolidColorBrush(Color.FromArgb(228, 255, 255, 255))),
+                    new Point(18, 62));
+            }
+            group.Freeze();
+            return new DrawingImage(group);
+        }
+
+        // net30 只有 6 参构造；net6/net8 用带 pixelsPerDip 的 7 参重载
+        private static FormattedText CreateDragText(string text, Typeface typeface,
+            double emSize, Brush foreground)
+        {
+#if NETFRAMEWORK
+            return new FormattedText(text, CultureInfo.CurrentUICulture,
+                FlowDirection.LeftToRight, typeface, emSize, foreground);
+#else
+            return new FormattedText(text, CultureInfo.CurrentUICulture,
+                FlowDirection.LeftToRight, typeface, emSize, foreground, 1.0);
+#endif
         }
 
         // 按滑块值改示例窗标题栏高度：默认模板内 TitleBar 按名字取

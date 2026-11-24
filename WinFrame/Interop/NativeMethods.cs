@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
 using System.Text;
 
 namespace WinFrame.Interop
@@ -149,6 +150,14 @@ namespace WinFrame.Interop
         // 模板，读文案后即毁）；hInstance 系统类传 0
         [DllImport("user32.dll", EntryPoint = "CreateWindowExW", ExactSpelling = true, CharSet = CharSet.Unicode)]
         internal static extern nint CreateWindowEx(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int x, int y, int nWidth, int nHeight, nint hWndParent, nint hMenu, nint hInstance, nint lpParam);
+
+        // layered 窗口内容更新：hdcSrc 的 32bpp 位图按 per-pixel alpha
+        // 合成到屏幕，SourceConstantAlpha 再整体乘一层；pptDst 为屏幕坐标
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool UpdateLayeredWindow(nint hWnd, nint hdcDst,
+            ref POINT pptDst, ref SIZE psize, nint hdcSrc, ref POINT pptSrc,
+            uint crKey, ref BLENDFUNCTION pblend, uint dwFlags);
 
         // 销毁窗口
         [DllImport("user32.dll", ExactSpelling = true)]
@@ -430,5 +439,100 @@ namespace WinFrame.Interop
         // 撤销不可恢复：窗口内 OLE 拖放（含控件级）全部失效
         [DllImport("ole32.dll", ExactSpelling = true)]
         internal static extern int RevokeDragDrop(nint hwnd);
+
+        // ── ole32.dll（OLE 拖放介质）──
+
+        // 释放 STGMEDIUM：按 tymed 释放载体，pUnkForRelease 非空时
+        // 交它释放（调用方拿到的 medium 一律经此释放）
+        [DllImport("ole32.dll", ExactSpelling = true)]
+        internal static extern void ReleaseStgMedium(ref STGMEDIUM pmedium);
+
+        [DllImport("ole32.dll", ExactSpelling = true)]
+        internal static extern void CoTaskMemFree(nint pv);
+
+        // ── kernel32.dll（全局内存，HGLOBAL 介质）──
+
+        // 失败返回 0（GMEM_MOVEABLE|GMEM_ZEROINIT 得到零初始化内存块）
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        internal static extern nint GlobalAlloc(uint uFlags, nint dwBytes);
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        internal static extern nint GlobalLock(nint hMem);
+
+        // 引用计数归零的返回值为 false，不是失败（锁计数语义）
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GlobalUnlock(nint hMem);
+
+        // 返回 NULL 表示成功，否则返回原句柄
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        internal static extern nint GlobalFree(nint hMem);
+
+        // 块大小（字节）；无效句柄返回 0
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        internal static extern nint GlobalSize(nint hMem);
+
+        // ── user32.dll（拖放源端）──
+
+        // 异步投递（DDWM_UPDATEWINDOW 刷新拖放窗口）；仅在消息循环
+        // 未阻塞时可靠，不要用于需要结果的场景
+        [DllImport("user32.dll", EntryPoint = "PostMessageW", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool PostMessage(nint hWnd, uint msg, nint wParam, nint lParam);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool IsWindow(nint hWnd);
+
+        // 格式名 → 剪贴板格式号（自定义格式注册；同进程内重复注册返回同值）
+        [DllImport("user32.dll", EntryPoint = "RegisterClipboardFormatW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        internal static extern uint RegisterClipboardFormat(string lpszFormat);
+
+        // 格式号 → 格式名（未注册/系统私有格式返回 0）
+        [DllImport("user32.dll", EntryPoint = "GetClipboardFormatNameW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        internal static extern int GetClipboardFormatName(
+            uint format, System.Text.StringBuilder lpszFormatName, int cchMaxCount);
+
+        // ── shell32.dll（PIDL 与 Shell 数据对象）──
+
+        // 文件路径 → 绝对 PIDL（NULL=失败，ILFree 释放）
+        [DllImport("shell32.dll", EntryPoint = "ILCreateFromPathW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        internal static extern nint ILCreateFromPath(string pszPath);
+
+        // 克隆 PIDL（含末尾终止符）
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        internal static extern nint ILClone(nint pidl);
+
+        // 原地移除末项（空 PIDL 返回 FALSE）
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool ILRemoveLastID(nint pidl);
+
+        // 指向末项 ITEMID 的指针（父 PIDL 存活期内有效；作为相对子 PIDL
+        // 传入 SHCreateDataObject 的 apidl）
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        internal static extern nint ILFindLastID(nint pidl);
+
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool ILIsEqual(nint pidl1, nint pidl2);
+
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        internal static extern void ILFree(nint pidl);
+
+        // 已知文件夹 PIDL（CSIDL_DESKTOP=0；调用方 ILFree 释放）
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        internal static extern int SHGetSpecialFolderLocation(
+            nint hwndOwner, int nFolder, out nint ppidl);
+
+        // Vista+：创建完整 Shell 语义的 IDataObject（FileDrop/FileNameW/
+        // Shell ID List Array）。pidlFolder 为共同父目录 + 相对子 PIDL 时
+        // 支持同父文件集；跨目录时传桌面 PIDL + 绝对子 PIDL（桌面 shell
+        // folder 是唯一接受绝对 child PIDL 的 folder）。pdtInner 可 NULL，
+        // riid=IID_IDataObject。XP 无此导出
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        internal static extern int SHCreateDataObject(
+            nint pidlFolder, uint cidl, nint[] apidl, IDataObject pdtInner,
+            ref Guid riid, out nint ppv);
     }
 }

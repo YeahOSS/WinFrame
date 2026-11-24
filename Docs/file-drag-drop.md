@@ -5,6 +5,9 @@
 `WM_DROPFILES`，触发 `FileDrop` 事件）。提权进程可在 Win32 路径上按开关
 放行 UIPI 拖放消息，使标准完整性的 Explorer 能把文件拖进管理员窗口。
 
+本篇只覆盖**接收**。把文件/数据拖出去（Shell 拖放图像与完整 Shell 语义）
+见 [shell-drag-image.md](shell-drag-image.md)。
+
 | 成员 | 类型 | 说明 |
 | --- | --- | --- |
 | `FileDropMode` | DP，默认 `Ole` | 接收路径：`Ole` / `Win32` |
