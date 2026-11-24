@@ -22,7 +22,7 @@ flowchart LR
 
 ## WndProc 管线
 
-基座消费二十一条消息，其余转交子类 `OnWndProc(msg, wParam, lParam, ref handled)`；
+基座消费二十三条消息，其余转交子类 `OnWndProc(msg, wParam, lParam, ref handled)`；
 `handled = true` 时返回值即消息结果。
 
 | 消息 | 基座行为 |
@@ -30,6 +30,7 @@ flowchart LR
 | `WM_ENTERSIZEMOVE` | `SizeMoveState` → Moving/Resizing（类型由 WM_SYSCOMMAND 的 SC_MOVE/SC_SIZE 或 WM_NCLBUTTONDOWN 的 HT 码预记）；终止启动定位修正（拖拽矩形优先于居中） |
 | `WM_EXITSIZEMOVE` | `SizeMoveState` → None |
 | `WM_ERASEBKGND` | `EraseBackgroundBrush` 背景擦除（启动白屏闪防护） |
+| `WM_DROPFILES` | Win32 文件拖放接收（`FileDropMode.Win32`）：释放 HDROP 后触发 `FileDrop`（见 [file-drag-drop.md](file-drag-drop.md)）；`Ole` 模式不注册 `DragAcceptFiles`，收不到本消息 |
 | `WM_ENABLE` | `IsWin32Enabled` 翻转（模态对话框持有/释放） |
 | `WM_SYSCOMMAND` | SC_MOVE/SC_SIZE 预记移动/调整类型；SC_KEYMENU 分派（Alt+Space lParam=' ' 进弹出引擎分派；Alt 单独松开 lParam=0 HMENU 呈现放行落 DefWindowProc 置菜单键盘激活态+进菜单循环（下划线 cues 粘滞载体）、WPF 呈现吞掉防菜单循环劫持图标单击，键盘入口仅 Alt+Space；其余 lParam：坐标形态进弹出引擎分派、scan code 放行）/SC_MOUSEMENU（图标单击，真实输入下由 DefWindowProc 处理 HTSYSMENU 时自发带坐标）接管态进弹出引擎分派（放行=落回 DefWindowProc 弹句柄，定位/cues/命令回传原生同款；拦截=自建弹出，锚点修正/全屏定位所在屏左上角；未接管放行，全屏补位自建弹出=同定位+锁几何灰显；菜单弹出非状态切换、不进 StateChanging；WPF 呈现=ContextMenu 弹出可主题化，助记恒转 `_` 显隐不归库自管，见 system-menu-presentation.md）；扩展项命令 id（0x8000+）分发执行；SC_CONTEXTHELP 进帮助模式（原生"?"按钮，WPF 吞该命令、基座手搓帮助循环代替）；三键能力闸（SC_MIN/MAX/CLOSE 按显隐属性吞，SC_RESTORE 分态——最大化态无最大化按钮时吞、最小化态放行）；全屏闸（SC_MOVE/SIZE/MAXIMIZE 吞，Chromium 同款锁几何）；SC_MAXIMIZE/MINIMIZE/RESTORE 触发 `StateChanging`（可取消，取消即吞命令） |
 | `WM_HELP` | 帮助请求按 `HELPINFO.MousePos` 坐标派发（F1 未处理的后置翻译/菜单帮助项；F1 命令绑定派发后的重复 WM_HELP 以吞标志消噪） |

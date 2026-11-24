@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace WinFrame.Interop
 {
@@ -237,6 +238,11 @@ namespace WinFrame.Interop
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool ClientToScreen(nint hWnd, ref POINT lpPoint);
 
+        // 屏幕→客户区（WM_DROPFILES 非客户区落点的 DragQueryPoint 给屏幕坐标）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool ScreenToClient(nint hWnd, ref POINT lpPoint);
+
         [DllImport("user32.dll", ExactSpelling = true)]
         internal static extern int GetSystemMetrics(int nIndex);
 
@@ -394,5 +400,35 @@ namespace WinFrame.Interop
         // 菜单重取主题（切换后刷新，系统菜单立即换深浅）
         [DllImport("uxtheme.dll", EntryPoint = "#136", ExactSpelling = true)]
         internal static extern void FlushMenuThemes();
+
+        // ── shell32.dll（文件拖放）──
+
+        // 注册/注销 WM_DROPFILES 接收（自动置/摘 WS_EX_ACCEPTFILES）
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        internal static extern void DragAcceptFiles(
+            nint hwnd, [MarshalAs(UnmanagedType.Bool)] bool fAccept);
+
+        // iFile=0xFFFFFFFF 查文件数；lpszFile=null 查所需字符数（含结尾 NUL）。
+        // CharSet.Unicode 不可省：缺省 Ansi 会让 StringBuilder 按单字节
+        // 分配/解码，W 函数写入的 UTF-16 被截成首字节
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "DragQueryFileW", ExactSpelling = true)]
+        internal static extern uint DragQueryFile(
+            nint hDrop, uint iFile, StringBuilder lpszFile, uint cch);
+
+        // 落点：返回非零=客户区坐标；零=非客户区（坐标为屏幕坐标）
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool DragQueryPoint(nint hDrop, out POINT pt);
+
+        // 释放 HDROP：每次 WM_DROPFILES 无论是否处理都必须调用一次
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        internal static extern void DragFinish(nint hDrop);
+
+        // ── ole32.dll（OLE 拖放目标）──
+
+        // 撤销窗口的 OLE 拖放目标（WPF 创建 HwndSource 时无条件注册）；
+        // 撤销不可恢复：窗口内 OLE 拖放（含控件级）全部失效
+        [DllImport("ole32.dll", ExactSpelling = true)]
+        internal static extern int RevokeDragDrop(nint hwnd);
     }
 }

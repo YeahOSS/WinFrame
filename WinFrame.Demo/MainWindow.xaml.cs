@@ -53,6 +53,19 @@ namespace WinFrame.Demo
             CaptureProtectionBox.SelectedItem = CaptureProtectionMode.None;
             HideCloakCheck.Click += (s, e) => ApplyHideDemoToSamples();
             CaptureProtectionBox.SelectionChanged += (s, e) => ApplyHideDemoToSamples();
+            // 文件拖放演示：主窗两项只作为新建示例窗的初始值（不随
+            // BindSampleFromMain 绑定）；示例窗内可对已打开窗口实时切换
+            // 模式（含切回 Ole 恢复原生目标）与提权放行
+            foreach (var mode in Enum.GetValues(typeof(FileDropMode)))
+                FileDropModeBox.Items.Add(mode);
+            FileDropModeBox.SelectedItem = FileDropMode.Ole;
+            // 提权放行只对 Win32 路径生效（Ole 下库不放行），Ole 时禁用开关
+            FileDropModeBox.SelectionChanged += (s, e) =>
+                AllowElevatedFileDropCheck.IsEnabled =
+                    FileDropModeBox.SelectedItem is FileDropMode selected
+                    && selected == FileDropMode.Win32;
+            AllowElevatedFileDropCheck.IsEnabled = false;
+            OpenFileDropSampleButton.Click += (s, e) => OpenFileDropSample();
             ShowMinimizeButtonCheck.Click += (s, e) => ShowMinimizeButton = ShowMinimizeButtonCheck.IsChecked == true;
             ShowMaximizeButtonCheck.Click += (s, e) => ShowMaximizeButton = ShowMaximizeButtonCheck.IsChecked == true;
             ShowCloseButtonCheck.Click += (s, e) => ShowCloseButton = ShowCloseButtonCheck.IsChecked == true;
@@ -310,6 +323,145 @@ namespace WinFrame.Demo
             OpenWhiteFlashLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.WhiteFlash.exe");
             OpenWindowAnimationLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.WindowAnimation.exe");
             OpenCloakCaptureLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.CloakCapture.exe");
+        }
+
+        // 文件拖放示例窗：Ole 走 WPF AllowDrop/Drop，Win32 走 FileDrop 事件；
+        // 两条事件路径都挂上，示例窗内下拉可对已打开窗口实时切换
+        // （切回 Ole 时库恢复原生 OLE 目标），日志按来源标注
+        private void OpenFileDropSample()
+        {
+            var initialMode = FileDropModeBox.SelectedItem is FileDropMode m
+                ? m
+                : FileDropMode.Ole;
+            bool elevatedFilter = AllowElevatedFileDropCheck.IsChecked == true;
+
+            var modeBox = new System.Windows.Controls.ComboBox
+            {
+                Width = 110,
+                Margin = new Thickness(4, 0, 0, 0),
+            };
+            foreach (var mode in Enum.GetValues(typeof(FileDropMode)))
+                modeBox.Items.Add(mode);
+            modeBox.SelectedItem = initialMode;
+
+            var modeRow = new System.Windows.Controls.StackPanel
+            {
+                Orientation = System.Windows.Controls.Orientation.Horizontal,
+                Children =
+                {
+                    new System.Windows.Controls.TextBlock
+                    {
+                        Text = "当前拖放模式（实时切换）：",
+                        VerticalAlignment = VerticalAlignment.Center,
+                    },
+                    modeBox,
+                },
+            };
+
+            var elevatedCheck = new System.Windows.Controls.CheckBox
+            {
+                Content = "提权放行拖放消息（AllowElevatedFileDrop，仅 Win32 生效）",
+                IsChecked = elevatedFilter,
+                Margin = new Thickness(0, 6, 0, 0),
+            };
+
+            var hint = new System.Windows.Controls.TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 8, 0, 0),
+            };
+            UpdateFileDropSampleHint(hint, initialMode, elevatedFilter);
+
+            var log = new System.Windows.Controls.ListBox
+            {
+                Height = 190,
+                Margin = new Thickness(0, 8, 0, 0),
+            };
+            var w = new SystemWindow
+            {
+                Owner = this,
+                Title = "文件拖放示例（实时切换）",
+                Width = 480,
+                Height = 402,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                FileDropMode = initialMode,
+                AllowElevatedFileDrop = elevatedFilter,
+                Content = new System.Windows.Controls.StackPanel
+                {
+                    Margin = new Thickness(16),
+                    Children = { modeRow, elevatedCheck, hint, log },
+                },
+            };
+
+            // 两条事件路径都挂：切换后由当前生效的路径触发——OLE 目标存在
+            // 才有 Drop/DragOver，Win32 接管后才有 FileDrop
+            w.AllowDrop = true;
+            w.DragOver += (s2, e2) =>
+            {
+                e2.Effects = e2.Data.GetDataPresent(DataFormats.FileDrop)
+                    ? DragDropEffects.Copy
+                    : DragDropEffects.None;
+                e2.Handled = true;
+            };
+            w.Drop += (s2, e2) =>
+            {
+                var files = e2.Data.GetData(DataFormats.FileDrop) as string[];
+                if (files == null) return;
+                Point point = e2.GetPosition(w);
+                for (int i = 0; i < files.Length; i++)
+                    log.Items.Add($"[Ole] {files[i]}  @ ({point.X:0},{point.Y:0})");
+            };
+            w.FileDrop += (s2, e2) =>
+            {
+                for (int i = 0; i < e2.Files.Length; i++)
+                {
+                    log.Items.Add(
+                        $"[Win32] {e2.Files[i]}  @ ({e2.Position.X:0},{e2.Position.Y:0})  client={e2.IsClientArea}");
+                }
+            };
+
+            modeBox.SelectionChanged += (s2, e2) =>
+            {
+                if (!(modeBox.SelectedItem is FileDropMode selected)) return;
+                w.FileDropMode = selected;
+                UpdateFileDropSampleHint(hint, selected, elevatedCheck.IsChecked == true);
+                log.Items.Add(selected == FileDropMode.Win32
+                    ? "—— 切换为 Win32（OLE 目标已撤销）——"
+                    : "—— 切换为 Ole（原生 OLE 目标已恢复）——");
+            };
+
+            // 放行开关实时生效（库按窗口状态逐条放行/撤销三消息）；
+            // 只有「已接管 Win32 + 进程提权」时才有可见差别
+            elevatedCheck.Checked += (s2, e2) =>
+            {
+                w.AllowElevatedFileDrop = true;
+                UpdateFileDropSampleHint(hint, (FileDropMode)modeBox.SelectedItem, true);
+                log.Items.Add("—— 提权放行 = true ——");
+            };
+            elevatedCheck.Unchecked += (s2, e2) =>
+            {
+                w.AllowElevatedFileDrop = false;
+                UpdateFileDropSampleHint(hint, (FileDropMode)modeBox.SelectedItem, false);
+                log.Items.Add("—— 提权放行 = false ——");
+            };
+
+            BindSampleFromMain(w);
+            ApplyHideDemoState(w);
+            w.Show();
+        }
+
+        private static void UpdateFileDropSampleHint(
+            System.Windows.Controls.TextBlock hint, FileDropMode mode, bool allowElevated)
+        {
+            hint.Text = mode == FileDropMode.Win32
+                ? "FileDropMode=Win32（WM_DROPFILES）：拖入文件触发 FileDrop（日志前缀 [Win32]）。"
+                  + "切回 Ole 会恢复原生 OLE 目标（依赖 WPF internal 注册方法）。"
+                  + "提权放行=" + (allowElevated ? "开" : "关")
+                  + "（仅提权进程生效；非提权无 UIPI 过滤面，切换无可见差别；"
+                  + "提权且关时 Explorer 拖入光标仍为可接受，但消息被拦、无事件）。"
+                : "FileDropMode=Ole（WPF AllowDrop/Drop）：拖入文件触发 Drop（日志前缀 [Ole]）。"
+                  + "本模式不放行提权拖放消息（OLE 跨完整性被 COM 代理拦截）；"
+                  + "管理员启动的进程请切到 Win32。提权放行开关在 Ole 下不生效。";
         }
 
         // 按滑块值改示例窗标题栏高度：默认模板内 TitleBar 按名字取

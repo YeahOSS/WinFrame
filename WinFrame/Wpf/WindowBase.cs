@@ -129,6 +129,8 @@ namespace WinFrame
             // 隐藏/捕获保护独立于样式位，放在样式初始化之后即可
             ApplyDwmCloaked();
             ApplyCaptureProtection();
+            // 文件拖放：提权放行 + Win32 路径接管（见 FileDrop 分片）
+            ApplyFileDrop();
             // 启动定位首修（CenterScreen/CenterOwner）先于全屏应用：EnterFullScreen
             // 保存的还原矩形即修正后的居中位（见 Positioning 分片）
             BeginStartupPositionCorrection();
@@ -141,6 +143,7 @@ namespace WinFrame
         // 生命周期 override 集中主文件：擦除位图句柄随窗释放（见 EraseBackground 分片）
         protected override void OnClosed(EventArgs e)
         {
+            ReleaseFileDrop();
             ReleaseEraseBitmap();
             UnhookSystemMenuMouse();   // 兜底摘 WH_MOUSE 钩子（见 SystemMenuWpf 分片）
             base.OnClosed(e);
@@ -167,6 +170,10 @@ namespace WinFrame
 
                 case WM_ERASEBKGND:
                     return HandleEraseBkgnd(wParam, ref handled);
+
+                case WM_DROPFILES:
+                    // Win32 文件拖放：释放 HDROP 后触发 FileDrop（见 FileDrop 分片）
+                    return HandleDropFiles(wParam, ref handled);
 
                 case WM_ENABLE:
                     HandleEnable(wParam);

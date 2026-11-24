@@ -67,6 +67,11 @@ namespace WinFrame.Interop
         // 顶层 DPI 变化（每监视器 DPI）：wParam=新 DPI（x 低 16 位/y 高 16 位），
         // 图标按新 DPI 重解析
         public const uint WM_DPICHANGED = 0x02E0;
+        // 文件拖放：wParam=HDROP（全局内存），发送方经 DragAcceptFiles 注册；
+        // OLE 拖放跨完整性传数据另有未公开的 WM_COPYGLOBALDATA
+        public const uint WM_DROPFILES = 0x0233;
+        public const uint WM_COPYGLOBALDATA = 0x0049;
+        public const uint WM_COPYDATA = 0x004A;
 
         // ── GetClassLongPtr（窗口类图标，nIndex）──
         public const int GCLP_HICON = -14;

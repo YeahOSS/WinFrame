@@ -11,8 +11,7 @@ UIPI（用户界面特权隔离）按发送方完整性级别过滤。逐条放�
 | `Native.WindowMessageFilter.Revoke(hwnd, message)` | 按消息撤销放行（版本分档） |
 | `Native.WindowMessageFilter.RevokeAll(hwnd, messages)` | 逐条撤销，全部成功才返回 `true` |
 | `Native.WindowMessageFilter.GetPolicy(build)` | 纯函数：按 build 号给出策略 |
-| `Native.ProcessElevation.IsElevated` | 当前进程令牌是否提权（首次查询后缓存） |
-| `Native.ProcessElevation.IsElevated` | 进程提权态（内部，放行决策用） |
+| `Native.ProcessElevation.IsElevated` | 当前进程令牌是否提权（首次查询后缓存；内部，放行决策用） |
 
 ## 版本分档
 
@@ -33,8 +32,9 @@ UIPI（用户界面特权隔离）按发送方完整性级别过滤。逐条放�
   清零），只移除该消息的放行位。系统对放行位按「窗口 × 消息」共享、**无调用方
   引用计数**：同窗口同消息若还有别的放行者（应用自身、其他组件），其放行也会被
   一并移除。误伤方向是功能退化（消息重新被 UIPI 过滤），不会产生新的安全放松。
-- 窗口销毁时系统自动清理放行位，通常无需显式撤销；`AllowElevatedFileDrop`
-  运行时置 `false` 会撤销拖放三消息（见 [file-drag-drop.md](file-drag-drop.md)）。
+- 窗口销毁时系统自动清理放行位，通常无需显式撤销；Win32 文件拖放路径
+  接管后，`AllowElevatedFileDrop` 置 `false` 会撤销拖放三消息（见
+  [file-drag-drop.md](file-drag-drop.md)）。
 
 ## 提权判定：TokenElevation 而非 IsUserAnAdmin
 
@@ -62,7 +62,9 @@ _ = WindowMessageFilter.Allow(Handle, WM_GETTITLEBARINFOEX);
 
 ### 提权文件拖放
 
-拖放消息组（见 [file-drag-drop.md](file-drag-drop.md)）：
+Win32 路径（`WM_DROPFILES`）的提权接收需放行三条（见
+[file-drag-drop.md](file-drag-drop.md)）；Ole 路径不放行——OLE 跨完整性
+卡在 `IDropTarget` 远程代理，消息放行无效，实测放行后仍收不到。
 
 | 消息 | 值 | 用途 |
 | --- | --- | --- |
@@ -75,8 +77,8 @@ _ = WindowMessageFilter.Allow(Handle, WM_GETTITLEBARINFOEX);
 - 放行**只影响窗口消息投递**，不改变 COM 激活、文件系统 ACL、令牌权限。
 - `WM_COPYDATA`/`WM_COPYGLOBALDATA` 可携带任意载荷：接收方必须自行校验，
   绝不因「消息来自 shell」就信任其中路径或内容。
-- 只应对确实需要的窗口放行；`AllowElevatedFileDrop` 默认开启是为了开箱可用，
-  敏感窗口可显式关闭（见 file-drag-drop.md）。
+- 只应对确实需要的窗口放行；`AllowElevatedFileDrop` 默认开启是为了 Win32
+  路径开箱可用，敏感窗口可显式关闭（见 file-drag-drop.md）。
 - Vista 的进程级放行/撤销影响所有窗口，属系统限制。
 
 ## 验证
@@ -89,5 +91,7 @@ _ = WindowMessageFilter.Allow(Handle, WM_GETTITLEBARINFOEX);
 | `ProcessElevationTests.Cached_value_matches_direct_query` | 缓存与实时查询一致 |
 | `SnapLayoutTests.Message_filter_exemption_call_succeeds` | ChromeWindow 同路径回归 |
 
-手工：以管理员身份运行 Demo，状态栏显示 `Token=Elevated`；对比普通启动的
-`Token=Standard`。Snap 浮窗锚点在两种启动方式下均应正常。
+手工：以两种权限启动 Demo（普通 / 管理员），对比 Win32 示例窗在
+`AllowElevatedFileDrop` 勾/不勾下的接收情况（见
+[file-drag-drop.md](file-drag-drop.md)：管理员启动实测 Ole 收不到、
+Win32 可接收）。Snap 浮窗锚点在两种启动方式下均应正常。

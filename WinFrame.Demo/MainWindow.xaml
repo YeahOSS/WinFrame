@@ -92,6 +92,20 @@
                 <TextBlock Text="示例窗捕获保护：" VerticalAlignment="Center" />
                 <ComboBox x:Name="CaptureProtectionBox" Width="190" Margin="4,0,0,0" />
             </StackPanel>
+            <!-- 文件拖放演示：主窗「初始模式」+「初始放行」决定新建
+                 示例窗；示例窗内可实时切换 Ole ↔ Win32（切回 Ole 恢复
+                 原生 OLE 目标）并实时切换提权放行。放行仅 Win32 生效
+                 （放行 WM_DROPFILES/WM_COPYGLOBALDATA/WM_COPYDATA）；
+                 Ole 不放行（跨完整性 COM 代理被拦，放行也收不到），
+                 故初始模式为 Ole 时禁用放行勾选 -->
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <TextBlock Text="新建示例窗初始模式：" VerticalAlignment="Center" />
+                <ComboBox x:Name="FileDropModeBox" Width="110" Margin="4,0,0,0" />
+            </StackPanel>
+            <CheckBox x:Name="AllowElevatedFileDropCheck" Content="新建示例窗初始提权放行（AllowElevatedFileDrop）"
+                      IsChecked="True" Margin="0,4,0,0"
+                      ToolTip="仅 Win32 初始模式生效；示例窗内可再实时切换。放行 WM_DROPFILES / WM_COPYGLOBALDATA / WM_COPYDATA；Ole 不放行（跨完整性 COM 代理被拦，放行也收不到）" />
+            <Button x:Name="OpenFileDropSampleButton" Content="打开文件拖放示例窗" Padding="12,4" Margin="0,4" />
             <!-- 三键显隐演示：与 ResizeMode 正交（保留 resize 能力逐键裁剪）；
                  原生侧灰显/隐藏随系统渲染，ChromeWindow 直接隐藏 -->
             <CheckBox x:Name="ShowMinimizeButtonCheck" Content="最小化按钮（ShowMinimizeButton）" IsChecked="True" Margin="0,4,0,0" />
