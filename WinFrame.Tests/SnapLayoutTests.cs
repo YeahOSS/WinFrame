@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using WinFrame.Interop;
+using WinFrame.Native;
 using Xunit;
 
 namespace WinFrame.Tests
@@ -136,9 +137,8 @@ namespace WinFrame.Tests
                 window.Show();
                 try
                 {
-                    Assert.True(NativeMethods.ChangeWindowMessageFilterEx(
-                        window.Handle, NativeConstants.WM_GETTITLEBARINFOEX,
-                        NativeConstants.MSGFLT_ALLOW, 0));
+                    Assert.True(WindowMessageFilter.Allow(
+                        window.Handle, NativeConstants.WM_GETTITLEBARINFOEX));
                 }
                 finally
                 {

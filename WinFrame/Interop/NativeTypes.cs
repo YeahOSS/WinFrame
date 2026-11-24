@@ -157,6 +157,13 @@ namespace WinFrame.Interop
         public nint hbmpItem;
     }
 
+    // GetTokenInformation(TokenElevation) 输出：非 0 = 当前令牌已提权
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct TOKEN_ELEVATION
+    {
+        public int TokenIsElevated;
+    }
+
     // 钩子过程（SetWindowsHookEx lpfn）：调用方持有 delegate 实例防 GC
     internal delegate nint HookProc(int nCode, nint wParam, nint lParam);
 

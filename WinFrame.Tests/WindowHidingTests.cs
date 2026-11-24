@@ -49,7 +49,7 @@ namespace WinFrame.Tests
         {
             StaTestRunner.Run(() =>
             {
-                if (!DwmWindow.IsCompositionEnabled() || OsInfo.BuildNumber < 9200) return;
+                if (!DwmWindow.IsCompositionEnabled() || !OsInfo.IsWin8OrNewer) return;
 
                 var window = new TestWindow { Width = 300, Height = 200 };
                 window.Show();
@@ -86,7 +86,7 @@ namespace WinFrame.Tests
             // XAML 预设：属性变更回调在句柄就绪前早退，句柄就绪时补偿应用
             StaTestRunner.Run(() =>
             {
-                if (!DwmWindow.IsCompositionEnabled() || OsInfo.BuildNumber < 9200) return;
+                if (!DwmWindow.IsCompositionEnabled() || !OsInfo.IsWin8OrNewer) return;
 
                 var window = new TestWindow { Width = 300, Height = 200, IsDwmCloaked = true };
                 window.Show();
@@ -106,7 +106,7 @@ namespace WinFrame.Tests
         {
             StaTestRunner.Run(() =>
             {
-                if (!DwmWindow.IsCompositionEnabled() || OsInfo.BuildNumber < 6000) return;
+                if (!DwmWindow.IsCompositionEnabled() || !OsInfo.IsVistaOrNewer) return;
 
                 var window = new TestWindow { Width = 300, Height = 200 };
                 window.Show();
@@ -122,7 +122,7 @@ namespace WinFrame.Tests
                     // None 再应用），读回应为目标值
                     window.CaptureProtection = CaptureProtectionMode.ExcludeFromCapture;
                     Assert.Equal(
-                        OsInfo.BuildNumber >= 19041 ? WDA_EXCLUDEFROMCAPTURE : WDA_MONITOR,
+                        OsInfo.IsWin10_2004OrNewer ? WDA_EXCLUDEFROMCAPTURE : WDA_MONITOR,
                         Affinity(window));
 
                     window.CaptureProtection = CaptureProtectionMode.None;
@@ -140,7 +140,7 @@ namespace WinFrame.Tests
         {
             StaTestRunner.Run(() =>
             {
-                if (!DwmWindow.IsCompositionEnabled() || OsInfo.BuildNumber < 6000) return;
+                if (!DwmWindow.IsCompositionEnabled() || !OsInfo.IsVistaOrNewer) return;
 
                 var window = new TestWindow
                 {
@@ -179,7 +179,7 @@ namespace WinFrame.Tests
         {
             StaTestRunner.Run(() =>
             {
-                if (!DwmWindow.IsCompositionEnabled() || OsInfo.BuildNumber < 9200) return;
+                if (!DwmWindow.IsCompositionEnabled() || !OsInfo.IsWin8OrNewer) return;
 
                 var window = new TestWindow
                 {

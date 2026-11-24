@@ -139,8 +139,17 @@ namespace WinFrame.Interop
         public const uint WDA_MONITOR = 0x00000001;
         public const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
 
-        // ── ChangeWindowMessageFilterEx（UIPI 消息放行）──
+        // ── ChangeWindowMessageFilterEx（UIPI 消息放行/撤销）──
         public const uint MSGFLT_ALLOW = 1;
+        // 按消息移除放行（恢复默认过滤），不是 MSGFLT_RESET 的整窗清零
+        public const uint MSGFLT_DISALLOW = 2;
+        // 进程级旧 API（Vista）的等效标志，值同 ALLOW/DISALLOW
+        public const uint MSGFLT_ADD = 1;
+        public const uint MSGFLT_REMOVE = 2;
+
+        // ── 进程令牌（GetTokenInformation）──
+        public const uint TOKEN_QUERY = 0x0008;
+        public const int TokenElevation = 20;
 
         // ── TITLEBARINFOEX 的 rgstate 状态位（STATE_SYSTEM_* 子集）──
         public const int STATE_SYSTEM_INVISIBLE = 0x00008000;

@@ -31,10 +31,9 @@ namespace WinFrame.Native
         // 深浅跟随系统（浅色系统下深色无效 = 能力边界）。
         private static bool SetAppGate(bool dark)
         {
-            uint build = OsInfo.BuildNumber;
-            if (build < 17763) return false;
+            if (!OsInfo.IsWin10_1809OrNewer) return false;
 
-            if (build >= 18362)
+            if (OsInfo.IsWin10_1903OrNewer)
                 _ = NativeMethods.SetPreferredAppMode(dark ? AppModeForceDark : AppModeForceLight);
             else
                 _ = NativeMethods.AllowDarkModeForApp(dark);

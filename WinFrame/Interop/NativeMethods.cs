@@ -197,6 +197,12 @@ namespace WinFrame.Interop
         internal static extern bool ChangeWindowMessageFilterEx(
             nint hwnd, uint message, uint action, nint pChangeFilterStruct);
 
+        // 进程级旧版放行（Vista 只有此 API，无 hwnd 参数：影响本进程所有窗口；
+        // Win7+ 优先窗口级 Ex，见 Native/WindowMessageFilter）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool ChangeWindowMessageFilter(uint message, uint flags);
+
         // NC 按钮按下捕获：释放通知必达（拖出按钮/窗口外也能收口），
         // 捕获期间鼠标消息以客户区形式进来（NC 族停发）
         [DllImport("user32.dll", ExactSpelling = true)]
@@ -337,6 +343,28 @@ namespace WinFrame.Interop
         // RtlGetVersion 不受 manifest 兼容层影响，返回真实版本
         [DllImport("ntdll.dll", ExactSpelling = true)]
         internal static extern int RtlGetVersion(ref RTL_OSVERSIONINFOEXW lpVersionInformation);
+
+        // ── 进程令牌（advapi32.dll / kernel32.dll）──
+
+        // 打开当前进程令牌（TOKEN_QUERY 足够读 TokenElevation）
+        [DllImport("advapi32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool OpenProcessToken(nint processHandle, uint desiredAccess, out nint tokenHandle);
+
+        // 查询令牌信息；TokenElevation 输出 TOKEN_ELEVATION（4 字节）
+        [DllImport("advapi32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GetTokenInformation(
+            nint tokenHandle, int tokenInformationClass, out TOKEN_ELEVATION tokenInformation,
+            uint tokenInformationLength, out uint returnLength);
+
+        // 伪句柄，不需要 CloseHandle（共享进程句柄）
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        internal static extern nint GetCurrentProcess();
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool CloseHandle(nint handle);
 
         // ── uxtheme.dll ──
 

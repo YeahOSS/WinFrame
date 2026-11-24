@@ -18,7 +18,7 @@ namespace WinFrame.Native
         /// </summary>
         internal static bool SetCloaked(nint hwnd, bool cloaked)
         {
-            if (OsInfo.BuildNumber < 9200) return false;
+            if (!OsInfo.IsWin8OrNewer) return false;
             int value = cloaked ? 1 : 0;
             return NativeMethods.DwmSetWindowAttribute(
                 hwnd, NativeConstants.DWMWA_CLOAK, ref value, sizeof(int)) >= 0;
@@ -31,7 +31,7 @@ namespace WinFrame.Native
         internal static bool TryGetCloaked(nint hwnd, out int state)
         {
             state = 0;
-            if (OsInfo.BuildNumber < 9200) return false;
+            if (!OsInfo.IsWin8OrNewer) return false;
             return NativeMethods.DwmGetWindowAttribute(
                 hwnd, NativeConstants.DWMWA_CLOAKED, ref state, sizeof(int)) >= 0;
         }
@@ -45,12 +45,11 @@ namespace WinFrame.Native
         /// </summary>
         internal static bool ApplyDarkMode(nint hwnd, bool useDark)
         {
-            uint build = OsInfo.BuildNumber;
-            if (build < 17763) return false;
+            if (!OsInfo.IsWin10_1809OrNewer) return false;
 
-            int attribute = build < 19041
-                ? NativeConstants.DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY
-                : NativeConstants.DWMWA_USE_IMMERSIVE_DARK_MODE;
+            int attribute = OsInfo.IsWin10_2004OrNewer
+                ? NativeConstants.DWMWA_USE_IMMERSIVE_DARK_MODE
+                : NativeConstants.DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY;
             var value = useDark ? 1 : 0;
             _ = NativeMethods.DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
             return !OsInfo.IsWin11OrNewer;
@@ -104,7 +103,7 @@ namespace WinFrame.Native
         /// </summary>
         internal static bool ApplyBackdrop(nint hwnd, DwmBackdrop backdrop)
         {
-            if (OsInfo.BuildNumber < 22621) return false;
+            if (!OsInfo.IsWin11_22H2OrNewer) return false;
 
             int value = (int)backdrop;
             return NativeMethods.DwmSetWindowAttribute(
@@ -115,7 +114,7 @@ namespace WinFrame.Native
         internal static bool TryGetBackdrop(nint hwnd, out int value)
         {
             value = 0;
-            if (OsInfo.BuildNumber < 22621) return false;
+            if (!OsInfo.IsWin11_22H2OrNewer) return false;
             return NativeMethods.DwmGetWindowAttribute(
                 hwnd, NativeConstants.DWMWA_SYSTEMBACKDROP_TYPE, ref value, sizeof(int)) >= 0;
         }

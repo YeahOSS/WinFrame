@@ -43,9 +43,8 @@ namespace WinFrame
             // 壳层（任务栏缩略图）对本类取不到菜单，与剥除态一致
             RemoveSystemMenuStyle();
             // UIPI 放行：提权运行时 shell 的 WM_GETTITLEBARINFOEX 跨不过
-            // 完整性边界，浮窗失去锚点
-            _ = NativeMethods.ChangeWindowMessageFilterEx(
-                Handle, WM_GETTITLEBARINFOEX, MSGFLT_ALLOW, 0);
+            // 完整性边界，浮窗失去锚点（版本门槛与 XP 防护见 Native 封装）
+            _ = WindowMessageFilter.Allow(Handle, WM_GETTITLEBARINFOEX);
             // Win10：剥 WS_DLGFRAME（保留 WS_BORDER 细边框）消白头条/对话框
             // 粗边框——主题属性抑制只挡绘制不管框架合成，Win10 DWM 仍按
             // WS_CAPTION 在窗口顶部合成一条原生标题栏高度的白条；DLGFRAME
