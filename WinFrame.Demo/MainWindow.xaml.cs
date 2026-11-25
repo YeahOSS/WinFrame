@@ -23,14 +23,61 @@ namespace WinFrame.Demo
                 {
                     Owner = this,
                     Title = "模态对话框",
-                    Width = 400,
-                    Height = 240,
+                    Width = 460,
+                    Height = 300,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                };
+
+                // 正交演示：本窗 IsModal 恒 true；再从本窗开一层模态，本窗也被
+                // 禁用——IsWin32Enabled 转 false 而 IsModal 不动（WPF 模态禁用
+                // 同线程全部顶层窗口，与 owner 链无关，故外层模态同样被禁）
+                var status = new System.Windows.Controls.TextBlock { TextAlignment = TextAlignment.Center };
+                status.SetBinding(System.Windows.Controls.TextBlock.TextProperty, new MultiBinding
+                {
+                    StringFormat = "IsModal={0}  |  IsWin32Enabled={1}",
+                    Bindings =
+                    {
+                        // nameof 取本类继承自 WindowBase 的属性名
+                        new Binding(nameof(IsModal)) { Source = dialog },
+                        new Binding(nameof(IsWin32Enabled)) { Source = dialog },
+                    },
+                });
+
+                var nestedButton = new System.Windows.Controls.Button
+                {
+                    Content = "再开一层模态（本窗随之禁用）",
+                    Padding = new Thickness(12, 4, 12, 4),
+                    Margin = new Thickness(0, 16, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                };
+                nestedButton.Click += (s2, e2) => new SystemWindow
+                {
+                    Owner = dialog,
+                    Title = "内层模态",
+                    Width = 320,
+                    Height = 160,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
                     Content = new System.Windows.Controls.TextBlock
                     {
-                        Text = "持有期间主窗口禁用，遮罩淡入",
-                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Text = "外层对话框此刻 IsWin32Enabled=False",
+                        TextAlignment = TextAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
+                    },
+                }.ShowDialog();
+
+                dialog.Content = new System.Windows.Controls.StackPanel
+                {
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Children =
+                    {
+                        new System.Windows.Controls.TextBlock
+                        {
+                            Text = "持有期间主窗口禁用，遮罩淡入",
+                            Margin = new Thickness(0, 0, 0, 12),
+                        },
+                        status,
+                        nestedButton,
                     },
                 };
                 dialog.ShowDialog();

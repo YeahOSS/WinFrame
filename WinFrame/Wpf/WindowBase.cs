@@ -111,6 +111,10 @@ namespace WinFrame
 
             HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
 
+            // 模态标志先于子类初始化：OnHandleReady 里可能按模态分支
+            // （模态窗口的自定义外观/可关闭策略）
+            UpdateIsModal();
+
             // 时序契约：子类初始化（OnHandleReady）完成后基座才采集 DWM 状态。
             // 窗口刚创建时 DWM 框架状态未就绪，先采集会让子类拿到半成品状态做分支
             OnHandleReady();
@@ -140,6 +144,14 @@ namespace WinFrame
             // 回调在句柄就绪前早退）；放在样式初始化全完成之后
             if (IsFullScreen)
                 EnterFullScreen();
+        }
+
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            // HWND 复用（先 Show 后 Hide + ShowDialog）不重触发 OnSourceInitialized，
+            // 激活时补刷；值未变时 WPF 不触发 DP 变更通知，绑定侧无抖动
+            UpdateIsModal();
         }
 
         // 生命周期 override 集中主文件：擦除位图句柄随窗释放（见 EraseBackground 分片）

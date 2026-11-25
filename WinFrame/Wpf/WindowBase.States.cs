@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
 using static WinFrame.Interop.NativeConstants;
@@ -72,6 +73,52 @@ namespace WinFrame
         public static readonly DependencyProperty DisableMaskBrushProperty =
             DependencyProperty.Register(nameof(DisableMaskBrush), typeof(Brush), typeof(WindowBase),
                 new PropertyMetadata(DefaultDisableMaskBrush));
+
+        // ── IsModal ──
+
+        // WPF 的"是否以 ShowDialog 打开"标志：internal 属性优先、私有字段回退
+        // （net30/net6/net8 三档的 PresentationFramework 都有；属性属 API 面，
+        // 字段名自 WPF 初版沿用至今）。改名导致反射落空时静默为 false——
+        // 保守失败优于误报；不用「赋 DialogResult 探测」那类兜底，后者赌
+        // WPF 保留"同值赋值空转"的行为，赌输即关掉消费者窗口
+        private static readonly PropertyInfo IsShowingAsDialogProperty = typeof(Window)
+            .GetProperty("IsShowingAsDialog", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static readonly FieldInfo ShowingAsDialogField = typeof(Window)
+            .GetField("_showingAsDialog", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static readonly DependencyPropertyKey IsModalPropertyKey =
+            DependencyProperty.RegisterReadOnly(
+                nameof(IsModal), typeof(bool), typeof(WindowBase),
+                new PropertyMetadata(false));
+
+        public static readonly DependencyProperty IsModalProperty =
+            IsModalPropertyKey.DependencyProperty;
+
+        /// <summary>
+        /// 本窗口是否以 <see cref="Window.ShowDialog"/> 打开（模态）。窗口生命周期内
+        /// 固定，句柄就绪时定值。语义边界——三者正交，不可互相替代：本属性=本窗口的
+        /// 打开方式；<see cref="IsWin32Enabled"/>=本窗口是否被模态禁用（父窗口为 false）；
+        /// <see cref="System.Windows.Interop.ComponentDispatcher.IsThreadModal"/>=本线程
+        /// 是否有模态会话在跑（线程级，含文件对话框，不指明是哪个窗口）。
+        /// </summary>
+        public bool IsModal => (bool)GetValue(IsModalProperty);
+
+        // ShowDialog 的时序是 _showingAsDialog = true 后再 Show()，故
+        // OnSourceInitialized 读到的一定是终值；OnActivated 兜住 HWND 复用
+        // （先 Show 后 Hide + ShowDialog 不重触发 OnSourceInitialized）。
+        // 单向锁定：ShowDialog 收尾（DoDialogHide）会把底层标志清回 false，
+        // 继续跟随会让 IsModal 在关闭途中翻回；按"窗口生命周期内固定"语义，
+        // 一旦为 true 即停读
+        private void UpdateIsModal()
+        {
+            if (IsModal) return;
+
+            object value = IsShowingAsDialogProperty != null
+                ? IsShowingAsDialogProperty.GetValue(this, null)
+                : ShowingAsDialogField?.GetValue(this);
+            SetValue(IsModalPropertyKey, value is bool showing && showing);
+        }
 
         // ── StateChanging 事前事件 ──
         // StateChanged/SizeChanged 都是事后通知；状态命令（最大化/最小化/还原）经

@@ -109,6 +109,80 @@ namespace WinFrame.Tests
             });
         }
 
+        [Fact]
+        public void IsModal_tracks_ShowDialog_not_Show()
+        {
+            StaTestRunner.Run(() =>
+            {
+                // Show 打开的窗口：IsModal 恒 false
+                var plain = new TestWindow { Width = 300, Height = 200 };
+                plain.Show();
+                Assert.False(plain.IsModal);
+                plain.Close();
+
+                // ShowDialog 打开：会话内为 true（窗口生命周期内固定，返回后
+                // 不复位——窗口此时已关闭，复位只会让消费者读到矛盾值）。
+                // 断言点用 Loaded 而非 ContentRendered：后者依赖真实渲染帧，
+                // 无内容窗口在部分环境下不触发，会让 ShowDialog 一直泵着
+                var dialog = new TestWindow { Width = 300, Height = 200, ShowInTaskbar = false };
+                bool loaded = false;
+                bool? isModalInside = null;
+                dialog.Loaded += (s, e) =>
+                {
+                    loaded = true;
+                    isModalInside = dialog.IsModal;
+                    dialog.Close();
+                };
+                dialog.ShowDialog();
+
+                Assert.True(loaded);
+                Assert.True(isModalInside);
+                Assert.True(dialog.IsModal);
+            });
+        }
+
+        [Fact]
+        public void Modal_disables_owner_without_changing_IsModal()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var owner = new TestWindow { Width = 300, Height = 200 };
+                owner.Show();
+                try
+                {
+                    Assert.False(owner.IsModal);
+                    Assert.True(owner.IsWin32Enabled);
+
+                    var dialog = new TestWindow
+                    {
+                        Width = 300, Height = 200,
+                        Owner = owner, ShowInTaskbar = false,
+                    };
+                    bool? ownerEnabledInSession = null;
+                    bool? dialogEnabledInSession = null;
+                    dialog.Loaded += (s, e) =>
+                    {
+                        ownerEnabledInSession = owner.IsWin32Enabled;
+                        dialogEnabledInSession = dialog.IsWin32Enabled;
+                        dialog.Close();
+                    };
+                    dialog.ShowDialog();
+
+                    // 模态禁用同线程全部顶层窗口（不止 owner），模态窗口自身不受影响
+                    Assert.False(ownerEnabledInSession);
+                    Assert.True(dialogEnabledInSession);
+                    // 会话结束即恢复；被禁用期间 owner 的 IsModal 不因禁用而改变
+                    Assert.True(owner.IsWin32Enabled);
+                    Assert.False(owner.IsModal);
+                    Assert.True(dialog.IsModal);
+                }
+                finally
+                {
+                    owner.Close();
+                }
+            });
+        }
+
         // 消息泵推进渲染时钟：WPF 动画在 Dispatcher 帧上走，UI 线程 Sleep
         // 会冻住动画时钟，须泵消息等动画到点
         private static void Pump(TimeSpan duration)
