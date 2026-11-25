@@ -200,6 +200,9 @@ namespace WinFrame.Interop
         public const int SW_SHOWNORMAL = 1;
         public const int SW_SHOWMAXIMIZED = 3;
         public const uint SWP_NOSIZE = 0x0001;
+
+        // GetAncestor：取顶层窗口（判断命中窗口是否属于本窗口）
+        public const uint GA_ROOT = 2;
         public const uint SWP_NOMOVE = 0x0002;
         public const uint SWP_NOZORDER = 0x0004;
         public const uint SWP_NOACTIVATE = 0x0010;
@@ -336,6 +339,17 @@ namespace WinFrame.Interop
         public const string CFSTR_SHELLIDLIST = "Shell IDList Array";
         public const string CFSTR_PREFERREDDROPEFFECT = "Preferred DropEffect";
         public const string CFSTR_INDRAGLOOP = "InShellDragLoop";
+        // 拖放描述（目标端写源数据对象，源端 DSH_ALLOWDROPDESCRIPTIONTEXT 放行）
+        public const string CFSTR_DROPDESCRIPTION = "DropDescription";
+
+        // ── 拖放描述图标类型（DROPIMAGETYPE，值取自 Windows.Win32.winmd） ──
+        // LINK=4（3 无定义——传 3 会渲染成无图标黑字）；COPY/MOVE/LINK
+        // 与 DROPEFFECT 同名项取同值，是设计上的对齐而非巧合
+        public const int DROPIMAGE_INVALID = -1;
+        public const int DROPIMAGE_NONE = 0;
+        public const int DROPIMAGE_COPY = 1;
+        public const int DROPIMAGE_MOVE = 2;
+        public const int DROPIMAGE_LINK = 4;
 
         // ── 剪贴板标准格式（FORMATETC.cfFormat） ──
         public const short CF_TEXT = 1;

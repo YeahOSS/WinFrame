@@ -236,6 +236,15 @@ namespace WinFrame.Interop
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool GetWindowRect(nint hWnd, out RECT lpRect);
 
+        // 点所在窗口（按值传 POINT）；命中穿透窗口（WS_EX_TRANSPARENT 的
+        // 拖放图像窗口）会被跳过，得到其下的真实窗口
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern nint WindowFromPoint(POINT point);
+
+        // 祖先窗口（GA_ROOT 取顶层窗口）：判断命中窗口是否属于本窗口
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern nint GetAncestor(nint hWnd, uint gaFlags);
+
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool GetClientRect(nint hWnd, out RECT lpRect);

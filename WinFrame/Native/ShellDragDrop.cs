@@ -148,5 +148,38 @@ namespace WinFrame.Native
             if (!TryGetDragWindow(dataObject, out hwnd)) return false;
             return NativeMethods.PostMessage(hwnd, NativeConstants.DDWM_UPDATEWINDOW, 0, 0);
         }
+
+        // ── 目标端效果/描述映射 ──
+
+        /// <summary>
+        /// 把 DragDropEffects 数值（组合位；Scroll 位由调用方剔除）归并为
+        /// 单个 OLE DROPEFFECT（helper 只接受单值：COPY=1/MOVE=2/LINK=4），
+        /// 优先级 Copy &gt; Move &gt; Link，None = 0。
+        /// </summary>
+        internal static int NormalizeDropEffect(int dropEffects)
+        {
+            const int DropEffectCopy = 1;
+            const int DropEffectMove = 2;
+            const int DropEffectLink = 4;
+            if ((dropEffects & DropEffectCopy) != 0) return DropEffectCopy;
+            if ((dropEffects & DropEffectMove) != 0) return DropEffectMove;
+            if ((dropEffects & DropEffectLink) != 0) return DropEffectLink;
+            return 0;
+        }
+
+        /// <summary>
+        /// 单个 DROPEFFECT → DropDescription 的 DROPIMAGE_* 图标类型
+        /// （None 对应 DROPIMAGE_INVALID，即清除描述）。
+        /// </summary>
+        internal static int ResolveDropImageType(int dropEffect)
+        {
+            switch (dropEffect)
+            {
+                case 1: return NativeConstants.DROPIMAGE_COPY;
+                case 2: return NativeConstants.DROPIMAGE_MOVE;
+                case 4: return NativeConstants.DROPIMAGE_LINK;
+                default: return NativeConstants.DROPIMAGE_INVALID;
+            }
+        }
     }
 }

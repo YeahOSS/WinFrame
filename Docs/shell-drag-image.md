@@ -1,4 +1,4 @@
-# Shell 拖放图像（源端）
+# Shell 拖放图像
 
 > **定位 · 库的 Shell 集成面**：接收侧（目标端）天然是窗口行为——OLE
 > 目标绑定在 HWND 上。本篇的源端不是：发起拖放仍由调用方调用 WPF 的
@@ -12,9 +12,9 @@ WPF 的拖放是 OLE 的薄封装，**不支持 Shell 的拖放图像**（拖动
 拖动时由 Shell 渲染自定义图像；拖放数据对象同时具备完整 Shell 语义
 （`FileDrop` / `FileNameW` / `Shell IDList Array`）。
 
-本篇只覆盖**源端**（把文件/数据拖出去）。接收侧见
-[file-drag-drop.md](file-drag-drop.md)；目标端 helper（`IDropTargetHelper`
-显示图像与描述）在后续提交补齐。
+本篇覆盖两层：**源端**（把文件/数据拖出去，Shell 渲染自定义图像）与
+**目标端**（接收拖放时显示 Shell 图像与「复制/移动」描述）。文件接收
+本身（OLE/Win32 数据与事件）见 [file-drag-drop.md](file-drag-drop.md)。
 
 | 成员 | 说明 |
 | --- | --- |
@@ -22,6 +22,9 @@ WPF 的拖放是 OLE 的薄封装，**不支持 Shell 的拖放图像**（拖动
 | `ShellDragSource.DoDragDropFiles` | 文件路径便捷重载：优先 `SHCreateDataObject`，失败回退自实现 `CF_HDROP` |
 | `showCursorFallback` 参数 | 默认 `true`：Shell 分层拖放窗口不可用时用图像窗口兜底（光标仍是系统光标，见「兜底图像」） |
 | `ShellDataObject` | 自实现 COM 数据对象（可精细控制格式与介质） |
+| `WindowBase.ShowShellDragImage` / `DropDescriptionRequested` | 目标端**内置**落点：接收拖放时显示 Shell 图像与描述（不耦合 `AllowDrop`） |
+| `ShellDropTarget` | 落点实现与静态工具（`SetDropDescription` / `GetKeyStateEffect`）；非 `WindowBase` 宿主手动挂接 |
+| `ShellDropDescriptionEventArgs` | 描述请求参数（Message / Insert 自定义文案 + Target 命中元素） |
 | `DragImage`（internal） | `ImageSource` → 非预乘 Bgra32 物理像素快照 |
 
 ```csharp
@@ -102,8 +105,9 @@ ShellDataObject（托管 COM 对象，CCW 暴露）
   的「箭头 + 虚线方框」（资源 2/3，实测导出确认），与 Explorer 的
   纯指针观感不同；本库在 `GiveFeedback` 中自己接管：可放置 → 系统
   纯箭头，`effect = None` → 禁止符号（WPF 内置 `Cursors.Arrow` /
-  `Cursors.No`，随系统光标方案与 DPI）。Copy 的「+」角标不叠加——
-  效果差异由拖放图像与目标端提示体现。
+  `Cursors.No`，随系统光标方案与 DPI）。光标本身不区分效果——系统
+  没有 Copy「+」角标之类的叠加；效果差异只体现在 `DropDescription`
+  的图标（复制/移动/链接，见「目标端」）与拖放图像上。
 - 标 `Handled` 但不设 `Mouse.OverrideCursor` 会让 OLE 收到 `S_OK`
   且光标不刷新，表现为「只有图像、没有指针」——两种接管分支必须
   成对设置。
@@ -198,9 +202,10 @@ ImageSource
 
 ## 兜底图像
 
-Shell 分层拖放窗口不是必然存在：**提权进程里 UIPI 会拦截 Shell 消息**，
-旧系统或 `CLSID_DragDropHelper` 注册缺失时 helper 也建不起窗口——此时
-拖动全程没有任何图像反馈。`showCursorFallback`（默认 `true`）启动兜底：
+Shell 分层拖放窗口不是必然存在：该窗口由**目标端**的 helper 创建
+（源端只提供 `DragImageBits` 数据），**提权进程里 UIPI 会拦截 Shell
+消息**，旧系统或 `CLSID_DragDropHelper` 注册缺失时目标端 helper 也建
+不起窗口——此时拖动全程没有任何图像反馈（源端本身不画图像）。`showCursorFallback`（默认 `true`）启动兜底：
 **只补图像，不碰光标**——图像由独立的 layered 窗口绘制，指针直接用
 WPF 内置的系统光标（`Cursors.Arrow` / `Cursors.No`），与「Shell 在显示
 图像」分支完全同一套光标逻辑：
@@ -232,6 +237,88 @@ GiveFeedback
 | 代价 | 兜底期间目标端自定义光标（来自 `IDropTarget::GiveFeedback`）被覆盖；需要完整目标端反馈时设 `showCursorFallback: false`，接受无图像 |
 | 失败降级 | 图像窗口创建失败 → 不接管（无图像，光标与拖放照常） |
 
+## 目标端
+
+目标端 helper（`IDropTargetHelper`）让**接收方**窗口显示源端注入的
+Shell 拖放图像，并在拖放窗口下方显示「复制/移动到 …」描述。WPF 的
+`AllowDrop`/`Drop` 只处理数据、不显示图像——这一层由本库补齐，且
+**`WindowBase` 已内置、零配置**（被动能力，与 `FileDrop` 同族）：
+
+```csharp
+// 接收拖放仍由窗口自己开（库不耦合 AllowDrop）
+window.AllowDrop = true;
+window.DropDescriptionRequested += (s, e) =>   // 可选：自定义描述文案
+{
+    e.Message = "复制到 %1";
+    e.Insert = "WinFrame";
+};
+window.ShowShellDragImage = false;             // 可选：关掉图像与描述
+```
+
+```
+WindowBase 句柄就绪（ShowShellDragImage 默认 true）
+  └─ 内置落点订阅预览事件 DragEnter / DragOver / DragLeave / Drop
+       ├─ DragEnter：GetCursorPos（屏幕物理像素）→ helper.DragEnter(hwnd, 数据对象, effect)
+       ├─ DragOver ：描述变化才写 DropDescription → helper.DragOver(pt, effect)
+       ├─ Drop     ：写描述 → helper.Drop(pt, effect)
+       └─ DragLeave：光标确已离开窗口才 helper.DragLeave()
+```
+
+| 项 | 处理 |
+| --- | --- |
+| 内置位置 | `WindowBase.ShowShellDragImage`（DP，默认 `true`）+ `DropDescriptionRequested` 事件；落点在句柄就绪时挂接、窗口关闭时释放 |
+| 不耦合 `AllowDrop` | 库恒不改 `AllowDrop`——接收与否归用户（WPF 习惯）；未接收拖放时预览事件不来，内置部分零 helper 调用 |
+| 接收路径 | **只在 `Ole` 接收路径生效**（即 WPF `AllowDrop`）：`FileDropMode.Win32` 撤销了 OLE 目标，既无 hover 事件也无数据对象，图像与描述都不显示（拖放图像的显示者本就是目标端 helper，源端只提供 `DragImageBits` 数据，见 [file-drag-drop.md](file-drag-drop.md)） |
+| 非 `WindowBase` 宿主 | 手动 `new ShellDropTarget(window)`（同一实现）；静态工具 `SetDropDescription` / `ClearDropDescription` / `GetKeyStateEffect` 也在该类上 |
+| 观察者式 | 挂 `Preview*` 事件但不标 `Handled`、不改 `Effects`——应用自己的 `AllowDrop`/`Drop` 逻辑照常 |
+| 坐标 | 一律 `GetCursorPos` 屏幕**物理像素**（拖放点就是光标位置），不经过 DIP 换算 |
+| effect | WPF `DragDropEffects` 与 OLE `DROPEFFECT` 数值一致（Copy=1/Move=2/Link=4）；helper 只接受单值，按 Copy > Move > Link 归并，`Scroll` 位剔除 |
+| 描述 | `DROPDESCRIPTION`（图标类型 + 主文案 + 插入文案，定长 260 宽字符、截断 259）写进源数据对象的 `DropDescription` 格式；**图标是效果差异的唯一体现**（光标本身没有 Copy「+」角标），仅当源端设置 `DSH_ALLOWDROPDESCRIPTIONTEXT` 才允许写 |
+| 描述格式化 | `Message` 是**格式串**（不是成品文案）且以**高亮**渲染；`%1` 处由 `Insert` 替换，**替换进去的那段为普通字体**（字面 `%` 写 `%%`）。系统同款文案：`复制到 %1` / `移动到 %1` / `在 %1 创建链接`——例：`Message = "复制到 %1"`、`Insert = "WinFrame"` → 「<高亮>复制到</高亮> WinFrame」；`Message` 里没有 `%1` 时 `Insert` 不会显示 |
+| 修饰键 | `ShellDropTarget.GetKeyStateEffect(keyStates, allowedEffects)` 按系统惯例推导：Ctrl = 复制、Shift = 移动、Ctrl+Shift / Alt = 链接（系统文案「在 %1 创建链接」）；与源端允许效果求交，不被允许 → `None`（禁止放下）；无修饰键取默认（Copy > Move > Link）。调用方在 `PreviewDragEnter/Over` 设置 `e.Effects`，并在窗口显示前订阅（内置落点在句柄就绪时挂接），描述图标才能读到同一份效果 |
+| 描述时机 | `DropDescriptionRequested` 每次 `DragOver` 触发，文案/图标**变化时才写**（跨进程 `SetData` 有开销）；未订阅不写，沿用系统默认 |
+| 数据对象 | 取 `e.Data` 的 COM 视图（`ComTypes.IDataObject`）；不是 COM 数据对象时不调用 helper |
+| `ShowShellDragImage` | 默认 `true`；`false` 时完全不调用 helper——无图像、无描述，拖放本身照常（手动挂接时是 `ShellDropTarget.ShowDragImage`） |
+| 生命周期 | 窗口 `Closed` 自动解绑；`Dispose` 幂等；helper 缺失（`IsSupported = false`）时静默降级 |
+| 异常防护 | 事件处理与 helper 调用全程兜底捕获异常——本类运行在 OLE 拖放的 **COM 边界内**，异常穿出去会直接终止进程；拖放能力失败绝不能影响拖放本身 |
+
+### 局部拖放（窗口内只有部分区域接收）
+
+落点内置在窗口、挂的是 `Preview*`（隧道）事件，路由从根开始——**窗口
+内任一 `AllowDrop` 元素接收拖放都能看到**，Panel/控件局部接收无需额外
+挂接。
+
+窗口内多个 `AllowDrop` 元素之间切换时，WPF 会在旧元素上引发
+`DragLeave`——本库按「光标是否仍在本窗口之上」（`WindowFromPoint` +
+顶层窗口比较，被其它窗口覆盖同样判为已离开）区分：
+
+| 光标位置 | 处理 |
+| --- | --- |
+| 窗口外 | 结束会话（`helper.DragLeave()`） |
+| 窗口内、仍落在接收区（点命中 `AllowDrop` 元素） | 保持会话：`DragEnter` 不重建 helper、描述不重写 |
+| 窗口内、不接收的区域 | 结束会话（图像消失）——那里没有拖放事件再驱动拖放窗口，保持会话会让图像停在原地不跟随光标；光标禁止由系统按 `effect = None` 显示。移回接收区会重新 `DragEnter` |
+
+（Demo「局部拖放示例窗」即此场景：窗口 `AllowDrop = false`，两个
+`Border` 接收区各自定制文案，区域外图像消失。）
+
+需要**按区域**给不同文案时，用 `DropDescriptionRequested` 的 `Target`
+——它是**本地声明 `AllowDrop` 的接收元素**（`AllowDrop` 是继承属性，
+落在接收区内子元素上时事件源是那个子元素，`Target` 会归到接收区本身；
+窗口级接收时为窗口）：
+
+```csharp
+window.DropDescriptionRequested += (s, e) =>
+{
+    e.Message = e.Target is Border ? "复制到 %1" : "移动到 %1";
+    e.Insert = "WinFrame";
+};
+```
+
+静态方法 `ShellDropTarget.SetDropDescription(data, effect, message, insert)`
+/ `ClearDropDescription(data)` 供手动控制（`Clear` 写 `DROPIMAGE_INVALID`，
+恢复系统默认）。`ShellDropTarget` 与源端 `ShellDragSource` 同属「库的
+Shell 集成面」（见开篇定位）：源端不挂钩窗口，目标端天然是窗口行为。
+
 ## 版本与降级
 
 | 能力 | 门槛 | 缺失时 |
@@ -240,6 +327,7 @@ GiveFeedback
 | `SHCreateDataObject` | Vista+ | 回退自实现 `CF_HDROP`（无 Shell 扩展格式） |
 | `DDWM_UPDATEWINDOW` | Vista+ | 投递无效，图像位置不刷新 |
 | 兜底图像窗口（`UpdateLayeredWindow`） | Win2000+ | 创建失败 → 无图像，光标与拖放照常 |
+| `IDropTargetHelper` | Win2000+（`DropDescription` 描述需 Vista+） | 组件创建失败 → `IsSupported = false`，无图像/描述，拖放照常 |
 | 反射 internal `DataObject(ComTypes.IDataObject)` | 现存所有 .NET WPF 版本 | 反射失败 → 抛 `InvalidOperationException`（仅当数据对象不是 `ShellDataObject`） |
 
 失败原则：**拖放本身永不因图像能力缺失而失败**——所有图像路径静默降级。
@@ -250,6 +338,10 @@ GiveFeedback
   跨目录 → SH 桌面 PIDL 模式），拖动时显示自定义渐变卡片图像。
   勾选框「Shell 分层拖放窗口不可用时，用图像窗口 + 系统光标兜底」对应
   `showCursorFallback`（默认勾选）。
+- Demo「打开 Shell 拖放落点示例窗」：从资源管理器/桌面拖文件进来，
+  显示 Shell 拖放图像与描述（Message 普通字体 + Insert 蓝色高亮）；
+  按 Ctrl / Shift / Ctrl+Shift 切换 复制 / 移动 / 链接，描述图标
+  与文案跟随；勾选框对应 `ShowShellDragImage`（取消后 helper 完全不参与）。
 
 | 测试 | 覆盖 |
 | --- | --- |
@@ -258,11 +350,18 @@ GiveFeedback
 | `DragImageTests`（3 条） | 1:1 渲染、预乘反算、PresentationSource DPI 缩放 |
 | `DragImageWindowTests`（2 条） | 图像窗口创建/移动/隐藏/释放、退化输入返回空（光标由 WPF 系统光标提供，不在此测） |
 | `ShellDragSourceTests`（2 条） | `InitializeFromBitmap` 写回 `DragImageBits`、WPF DataObject 桥接同一实例 |
+| `ShellDropDescriptionTests`（4 条） | `DROPDESCRIPTION` 往返、效果→图标映射、清除语义、超长截断 259 |
+| `ShellDropTargetTests`（3 条） | 构造不碰 `AllowDrop`、`IsSupported`、释放幂等、null 校验、修饰键效果推导（含不允许 → None） |
+| `WindowShellDropImageTests`（1 条） | 内置落点默认开关、不改 `AllowDrop`、开关往返 |
 
 手工：拖动示例卡片到资源管理器/桌面（图像与文件落位），到 Outlook
 （`SHCreateDataObject` 来源的附件行为差异），混合 DPI 屏下图像尺寸，
 以及**以管理员身份运行 Demo**：确认受 UIPI 影响时兜底图像窗口接管、
 光标保持系统默认样式，取消勾选后无图像。
+目标端：从资源管理器拖文件到落点示例窗（Shell 图像 + 中文描述，
+插入文案蓝色高亮）；按住 Ctrl / Shift / Ctrl+Shift 应看到描述图标
+（复制/移动/链接）与文案跟随；取消 `ShowDragImage` 后无图像
+无描述，`Drop` 事件照常收到文件。
 
 ## 安全边界
 

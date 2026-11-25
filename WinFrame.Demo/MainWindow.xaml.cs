@@ -69,6 +69,8 @@ namespace WinFrame.Demo
             AllowElevatedFileDropCheck.IsEnabled = false;
             OpenFileDropSampleButton.Click += (s, e) => OpenFileDropSample();
             OpenShellDragImageSampleButton.Click += (s, e) => OpenShellDragImageSample();
+            OpenShellDropTargetSampleButton.Click += (s, e) => OpenShellDropTargetSample();
+            OpenShellDropZoneSampleButton.Click += (s, e) => OpenShellDropZoneSample();
             ShowMinimizeButtonCheck.Click += (s, e) => ShowMinimizeButton = ShowMinimizeButtonCheck.IsChecked == true;
             ShowMaximizeButtonCheck.Click += (s, e) => ShowMaximizeButton = ShowMaximizeButtonCheck.IsChecked == true;
             ShowCloseButtonCheck.Click += (s, e) => ShowCloseButton = ShowCloseButtonCheck.IsChecked == true;
@@ -529,6 +531,183 @@ namespace WinFrame.Demo
             BindSampleFromMain(w);
             ApplyHideDemoState(w);
             w.Show();
+        }
+
+        // Shell 拖放落点示例窗：从资源管理器 / 桌面拖文件进来，观察
+        // 目标端 helper 显示的 Shell 拖放图像与描述（DropDescription）；
+        // 取消勾选完全不调用 helper，拖放本身照常
+        private void OpenShellDropTargetSample()
+        {
+            var log = new System.Windows.Controls.ListBox
+            {
+                Height = 180,
+                Margin = new Thickness(0, 10, 0, 0),
+            };
+            var hint = new System.Windows.Controls.TextBlock
+            {
+                Text = "从资源管理器 / 桌面把文件拖进本窗口：WindowBase 内置的"
+                       + "落点显示 Shell 拖放图像与描述（IDropTargetHelper；"
+                       + "AllowDrop 由窗口自己开）；按 Ctrl / Shift / Ctrl+Shift "
+                       + "切换复制 / 移动 / 链接；松开后下方列出收到的文件。",
+                TextWrapping = TextWrapping.Wrap,
+            };
+            var imageCheck = new System.Windows.Controls.CheckBox
+            {
+                Content = "显示 Shell 拖放图像与描述（ShowShellDragImage）",
+                IsChecked = true,
+                Margin = new Thickness(0, 8, 0, 0),
+                ToolTip = "取消勾选后完全不调用目标端 helper：拖放照常，"
+                          + "但没有跟随光标的 Shell 图像与描述。",
+            };
+
+            var w = new SystemWindow
+            {
+                Owner = this,
+                Title = "Shell 拖放落点示例",
+                Width = 540,
+                Height = 420,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new System.Windows.Controls.ScrollViewer
+                {
+                    Content = new System.Windows.Controls.StackPanel
+                    {
+                        Margin = new Thickness(16),
+                        Children = { hint, imageCheck, log },
+                    },
+                },
+            };
+
+            // 修饰键 → 目标效果（Ctrl=复制、Shift=移动、Ctrl+Shift/Alt=
+            // 快捷方式）：在 Preview 阶段设置，且先于窗口显示（内置落点
+            // 在句柄就绪时挂接），描述图标才能读到同一份 e.Effects
+            w.PreviewDragEnter += (s, e) =>
+                e.Effects = ShellDropTarget.GetKeyStateEffect(
+                    e.KeyStates, e.AllowedEffects);
+            w.PreviewDragOver += (s, e) =>
+                e.Effects = ShellDropTarget.GetKeyStateEffect(
+                    e.KeyStates, e.AllowedEffects);
+
+            // 接收拖放仍由窗口自己开（库不耦合 AllowDrop）；图像与描述由
+            // WindowBase 内置的落点提供，无需 new ShellDropTarget
+            w.AllowDrop = true;
+            imageCheck.Click += (s, e) =>
+                w.ShowShellDragImage = imageCheck.IsChecked == true;
+            w.DropDescriptionRequested += (s, e) =>
+            {
+                // Message 是格式串且高亮渲染：%1 处由 Insert 替换，
+                // 替换进去的那段为普通字体（文案与系统 Explorer 一致）
+                if ((e.Effects & DragDropEffects.Copy) != 0)
+                    e.Message = "复制到 %1";
+                else if ((e.Effects & DragDropEffects.Move) != 0)
+                    e.Message = "移动到 %1";
+                else if ((e.Effects & DragDropEffects.Link) != 0)
+                    e.Message = "在 %1 创建链接";
+                e.Insert = "WinFrame";
+            };
+            w.Drop += (s, e) =>
+            {
+                string[] files = e.Data.GetData(DataFormats.FileDrop) as string[];
+                if (files == null || files.Length == 0) return;
+                var text = new System.Text.StringBuilder(
+                    "收到 " + files.Length + " 个文件：");
+                foreach (string file in files) text.Append("  ").Append(file);
+                log.Items.Add(text.ToString());
+            };
+
+            BindSampleFromMain(w);
+            ApplyHideDemoState(w);
+            w.Show();
+        }
+
+        // 局部拖放示例窗：窗口本身不接收拖放（AllowDrop 保持 false），
+        // 只有下面两个区域接收——内置落点挂的是 Preview 隧道事件，窗口内
+        // 任一 AllowDrop 元素都能看到；描述文案按命中区域（Target）定制
+        private void OpenShellDropZoneSample()
+        {
+            var log = new System.Windows.Controls.ListBox
+            {
+                Height = 120,
+                Margin = new Thickness(0, 10, 0, 0),
+            };
+            var hint = new System.Windows.Controls.TextBlock
+            {
+                Text = "本窗口不接收拖放（AllowDrop 保持 false），只有下面两个接收区"
+                       + "接收：拖过接收区显示 Shell 图像与描述（文案按命中区域定制）；"
+                       + "拖到不接收的区域图像消失、光标显示禁止；松开后下方列出收到的文件。",
+                TextWrapping = TextWrapping.Wrap,
+            };
+
+            var w = new SystemWindow
+            {
+                Owner = this,
+                Title = "局部拖放示例",
+                Width = 540,
+                Height = 470,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new System.Windows.Controls.ScrollViewer
+                {
+                    Content = new System.Windows.Controls.StackPanel
+                    {
+                        Margin = new Thickness(16),
+                        Children =
+                        {
+                            hint,
+                            CreateShellDropZone("接收区 A（AllowDrop = true）",
+                                Color.FromArgb(255, 34, 118, 210),
+                                "复制到 %1", "A 区", log),
+                            CreateShellDropZone("接收区 B（AllowDrop = true）",
+                                Color.FromArgb(255, 24, 138, 86),
+                                "移动到 %1", "B 区", log),
+                            log,
+                        },
+                    },
+                },
+            };
+
+            // 窗口保持 AllowDrop = false；文案按命中区域定制（Target）
+            w.DropDescriptionRequested += (s, e) =>
+            {
+                if (e.Target is System.Windows.FrameworkElement zone
+                    && zone.Tag is string[] texts)
+                {
+                    e.Message = texts[0];
+                    e.Insert = texts[1];
+                }
+            };
+
+            BindSampleFromMain(w);
+            ApplyHideDemoState(w);
+            w.Show();
+        }
+
+        private static System.Windows.Controls.Border CreateShellDropZone(string title,
+            Color color, string message, string insert,
+            System.Windows.Controls.ListBox log)
+        {
+            var zone = new System.Windows.Controls.Border
+            {
+                Height = 110,
+                Margin = new Thickness(0, 12, 0, 0),
+                CornerRadius = new CornerRadius(10),
+                Background = new LinearGradientBrush(color,
+                    Color.FromArgb(255, 16, 40, 70), 45),
+                AllowDrop = true,
+                Tag = new[] { message, insert },
+                Child = new System.Windows.Controls.TextBlock
+                {
+                    Text = title,
+                    Foreground = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+            };
+            zone.Drop += (s, e) =>
+            {
+                string[] files = e.Data.GetData(DataFormats.FileDrop) as string[];
+                if (files == null || files.Length == 0) return;
+                log.Items.Add(title + " 收到 " + files.Length + " 个文件");
+            };
+            return zone;
         }
 
         private System.Windows.Controls.Border CreateShellDragCard(string title,

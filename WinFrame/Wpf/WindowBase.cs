@@ -131,6 +131,8 @@ namespace WinFrame
             ApplyCaptureProtection();
             // 文件拖放：提权放行 + Win32 路径接管（见 FileDrop 分片）
             ApplyFileDrop();
+            // Shell 拖放图像落点：内置挂接（不动 AllowDrop，见 ShellDrop 分片）
+            ApplyShellDropImage();
             // 启动定位首修（CenterScreen/CenterOwner）先于全屏应用：EnterFullScreen
             // 保存的还原矩形即修正后的居中位（见 Positioning 分片）
             BeginStartupPositionCorrection();
@@ -144,6 +146,7 @@ namespace WinFrame
         protected override void OnClosed(EventArgs e)
         {
             ReleaseFileDrop();
+            ReleaseShellDropImage();
             ReleaseEraseBitmap();
             UnhookSystemMenuMouse();   // 兜底摘 WH_MOUSE 钩子（见 SystemMenuWpf 分片）
             base.OnClosed(e);

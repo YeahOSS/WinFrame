@@ -5,8 +5,9 @@
 `WM_DROPFILES`，触发 `FileDrop` 事件）。提权进程可在 Win32 路径上按开关
 放行 UIPI 拖放消息，使标准完整性的 Explorer 能把文件拖进管理员窗口。
 
-本篇只覆盖**接收**。把文件/数据拖出去（Shell 拖放图像与完整 Shell 语义）
-见 [shell-drag-image.md](shell-drag-image.md)。
+本篇只覆盖**接收**的数据与事件。接收时显示 Shell 拖放图像与「复制/移动」
+描述（目标端 `ShellDropTarget`）见 [shell-drag-image.md](shell-drag-image.md)；
+把文件/数据拖出去（Shell 拖放图像与完整 Shell 语义）同样见该篇。
 
 | 成员 | 类型 | 说明 |
 | --- | --- | --- |
@@ -80,6 +81,30 @@ WinForms 用 `DragAcceptFiles` 时无需撤销，不是它少一步，而是它�
 
 结论：`FileDrop` 是 Win32 路径唯一诚实的出口，两条路径事件不同由机制决定，
 不是 API 取舍。
+
+同理，**Shell 拖放图像与描述（`ShowShellDragImage` / `ShellDropTarget`）
+只在 `Ole` 路径生效**：它靠 WPF 预览拖放事件驱动 `IDropTargetHelper`、
+并往 OLE 数据对象写 `DropDescription`——Win32 模式既没有 OLE 会话
+（无 hover 事件）、也没有数据对象（`WM_DROPFILES` 只有 HDROP 句柄），
+两者都无从谈起。见 [shell-drag-image.md](shell-drag-image.md)。
+
+拖放图像与描述的**显示者都是目标端**：源端 `IDragSourceHelper` 只是把
+图像数据（`DragImageBits`）写进数据对象，真正创建并驱动拖放窗口的是
+目标端的 `IDropTargetHelper`（`DragEnter` 建窗口、`DragOver` 跟随光标
+并刷新描述）。因此 Win32 模式（没有 OLE 目标 → 没人调 helper）的实际
+观感是：
+
+| 部件 | 由谁显示 | Win32 模式 |
+| --- | --- | --- |
+| 跟随光标的拖放图像 | **目标端** helper（读源端写的 `DragImageBits`） | **无图像**——只剩源端 OLE 的默认拖放光标（ole32「指针 + 虚线方框」）。Explorer 这类源端没有自绘能力，图像彻底不显示 |
+| 「复制到 X」描述 | **目标端** helper（写 `DropDescription`） | 无 |
+| 放下 | — | `WM_DROPFILES` 照常投递 → `FileDrop` |
+
+例外只有一种：**源端自带兜底绘制**（本库 `ShellDragSource` 的
+`showCursorFallback`，源端另开 layered 图像窗口自画）——那是源端行为、
+与目标端模式无关；外部源端不这么做。若在 Win32 路径下也要图像与描述，
+只能不撤销 OLE、自实现 native `IDropTarget` 再调 helper——等于把 OLE
+路径重做一遍，且其 COM 代理在提权下恰好失效（Win32 模式存在的理由）。
 
 ### 控件级拖放（panel → panel）
 

@@ -221,4 +221,18 @@ namespace WinFrame.Interop
         public uint wHitTestCode;
         public nint dwExtraInfo;
     }
+
+    // 拖放描述（目标端写进源数据对象的 "DropDescription" 格式）：
+    // type=DROPIMAGE_*；szMessage 是格式串（**高亮**渲染，%1 处由
+    // szInsert 替换，替换进去的那段为普通字体），szInsert 是插入文案；
+    // 两者定长 MAX_PATH 宽字符
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    internal struct DROPDESCRIPTION
+    {
+        public int type;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szMessage;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szInsert;
+    }
 }

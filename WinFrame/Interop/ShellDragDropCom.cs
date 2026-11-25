@@ -52,4 +52,26 @@ namespace WinFrame.Interop
         int SetFlags(uint dwFlags);
     }
 
+    // 目标端 helper（vtable：DragEnter → DragLeave → DragOver → Drop → Show），
+    // 由 DragDropHelper 同一组件的另一接口提供
+    [ComImport]
+    [Guid("4657278B-411B-11D2-839A-00C04FD918D0")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IDropTargetHelper
+    {
+        [PreserveSig]
+        int DragEnter(nint hwndTarget, IDataObject pdo, ref POINT ppt, int dwEffect);
+
+        [PreserveSig]
+        int DragLeave();
+
+        [PreserveSig]
+        int DragOver(ref POINT ppt, int dwEffect);
+
+        [PreserveSig]
+        int Drop(IDataObject pdo, ref POINT ppt, int dwEffect);
+
+        [PreserveSig]
+        int Show(bool fShow);
+    }
 }
