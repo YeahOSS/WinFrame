@@ -258,9 +258,12 @@ namespace WinFrame.Interop
         public const int HBMMENU_POPUP_MINIMIZE = 11;
 
         // ── TrackPopupMenu（uFlags）──
-        // 右键语义（右键点击项同左键选中）；RETURNCMD=返回命令 ID 不发 WM_COMMAND
+        // 右键语义（右键点击项同左键选中）；RETURNCMD=返回命令 ID 不发 WM_COMMAND；
+        // LAYOUTRTL=菜单内容按从右到左排版（文本右对齐、快捷键右置、子菜单箭头在左），
+        // 窗口是 RTL 时需显式给（TrackPopupMenu 不看窗口 FlowDirection，只按本标志）
         public const uint TPM_RIGHTBUTTON = 0x00000002;
         public const uint TPM_RETURNCMD = 0x00000100;
+        public const uint TPM_LAYOUTRTL = 0x00008000;
 
         // ── DWMWINDOWATTRIBUTE ──
         // DWM 隐藏（Cloak）：13 写（BOOL，Win8+）；14 只读实际状态

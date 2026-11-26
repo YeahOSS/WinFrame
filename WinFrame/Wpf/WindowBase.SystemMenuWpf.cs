@@ -214,6 +214,10 @@ namespace WinFrame
         internal ContextMenu BuildWpfSystemMenu()
         {
             var menu = new ContextMenu();
+            // RTL：ContextMenu 挂在自己的 Popup 上、不在窗口视觉树内，
+            // FlowDirection 无从继承，须显式传递（与 HMENU 路径的
+            // TPM_LAYOUTRTL 对应）
+            menu.FlowDirection = FlowDirection;
             if (SystemMenuStyle != null)
                 menu.Style = SystemMenuStyle;
             AppendContextMenuItems(menu.Items, EffectiveMenuEntries, WindowState);

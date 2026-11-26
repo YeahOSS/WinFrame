@@ -79,6 +79,15 @@ namespace WinFrame
 
         private protected bool IsResizable => ResizeMode >= ResizeMode.CanResize;
 
+        /// <summary>
+        /// 从右到左布局（RTL）。WPF 据此给 HWND 置 WS_EX_LAYOUTRTL——客户区
+        /// 坐标原点随之跑到**右上角**（ClientToScreen(0,0) 给的是右缘）：
+        /// 凡直接经 ClientToScreen/GetClientRect 换算客户区几何的地方都要
+        /// 按本属性分支或做两极归一（见 ChromeWindow.HitTest / SystemMenu）。
+        /// </summary>
+        private protected bool IsRightToLeft =>
+            FlowDirection == FlowDirection.RightToLeft;
+
         /// <summary>原生窗口是否最大化（hwnd 就绪前按 WindowState 回落）。</summary>
         private protected bool IsZoomed =>
             _hwnd != 0 ? NativeMethods.IsZoomed(_hwnd) : WindowState == WindowState.Maximized;

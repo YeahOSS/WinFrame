@@ -282,6 +282,13 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
   模板后默认手柄随之丢失）；WPF Window 的 grip 特判（ResizeGrip
   自注册，NCHITTEST 在手柄区返回 HTBOTTOMRIGHT/RTL 左下角）随基类
   自动生效，无需库内命中标注。
+- **RTL**（`FlowDirection=RightToLeft`）：WPF 会给 HWND 置
+  `WS_EX_LAYOUTRTL`，客户区坐标原点跑到**右上角**——凡直接经
+  `ClientToScreen` 换算客户区几何处都会拿到倒装矩形，命中整条退化成
+  `HTLEFT`（三键点不动）。元素屏幕矩形与 resize 热区按两极归一还原；
+  标注里的方向码随视觉左右互换（模板 `HorizontalAlignment="Right"` 的
+  手柄在 RTL 下视觉在左下，命中码同步为 `BottomLeft`）；详见
+  [rtl.md](rtl.md)。
 - **全屏命中**（`IsFullScreen`）：resize 全禁（矩形带与手柄标注同禁），
   caption/最大化钮降级 `Client`、min/close/help 保持可用（自定义模板保留
   标题栏时的兜底，默认模板已折叠）——详见 [full-screen.md](full-screen.md)。

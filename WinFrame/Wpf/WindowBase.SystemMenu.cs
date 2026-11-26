@@ -728,8 +728,11 @@ namespace WinFrame
 
         /// <summary>
         /// 标题栏锚点弹出：图标单击/Alt+Space 共用。全屏→所在显示器
-        /// 左上角（全屏菜单定位）；否则锚标题栏矩形左下、x 不越过可视
-        /// 左缘（GetWindowRect 含不可见 resize 边距，左溢出修正）。
+        /// 左上角（全屏菜单定位）；否则锚标题栏矩形**读向起点侧**下角，
+        /// x 不越过客户区可视缘（GetWindowRect 含不可见 resize 边距，
+        /// 溢出修正）——LTR 取左下（x 夹到客户区左缘），RTL 取右下
+        /// （x 夹到客户区右缘）。注意 RTL 下 WPF 给 HWND 置了
+        /// WS_EX_LAYOUTRTL，ClientToScreen(0,0) 给的是客户区**右**缘。
         /// </summary>
         private void ShowSystemMenuAtAnchor()
         {
@@ -748,7 +751,11 @@ namespace WinFrame
             {
                 var origin = new POINT { X = 0, Y = 0 };
                 NativeMethods.ClientToScreen(_hwnd, ref origin);
-                ShowSystemMenuAt(Math.Max(bounds.left, origin.X), bounds.bottom);
+                ShowSystemMenuAt(
+                    IsRightToLeft
+                        ? Math.Min(bounds.right, origin.X)
+                        : Math.Max(bounds.left, origin.X),
+                    bounds.bottom);
             }
             else if (NativeMethods.GetCursorPos(out POINT cursor))
             {
@@ -780,12 +787,18 @@ namespace WinFrame
                     return;
                 // MSDN 经典坑：弹前置前台，否则点击外部菜单不自动收起
                 NativeMethods.SetForegroundWindow(_hwnd);
+                // TrackPopupMenu 不看窗口 FlowDirection：RTL 需显式给
+                // TPM_LAYOUTRTL 才按从右到左排版（项文本右对齐、快捷键
+                // 右置、子菜单箭头在左）
+                uint flags = TPM_RIGHTBUTTON | TPM_RETURNCMD;
+                if (IsRightToLeft)
+                    flags |= TPM_LAYOUTRTL;
                 int command;
                 _sysMenuPopupActive = true;   // 盖嵌套派发时序的穿透点击
                 try
                 {
                     command = NativeMethods.TrackPopupMenu(
-                        menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, screenX, screenY, 0, _hwnd, 0);
+                        menu, flags, screenX, screenY, 0, _hwnd, 0);
                 }
                 finally
                 {

@@ -180,8 +180,13 @@ namespace WinFrame
             // pt 恒为客户区物理像素：非客户区落点为负值或越界（实测
             // Win11 26100；MSDN 所述「非客户区返回屏幕坐标」不成立），
             // 直接按客户区坐标转 DIP，不做 ScreenToClient
+            int dropX = point.X;
+            // RTL 下 WPF 给 HWND 置 WS_EX_LAYOUTRTL：客户区 x 自右缘起算，
+            // 而 FileDropEventArgs 的落点是 WPF 客户区坐标（自左缘），翻转
+            if (IsRightToLeft && NativeMethods.GetClientRect(_hwnd, out RECT client))
+                dropX = client.right - point.X;
             FileDrop?.Invoke(this, new FileDropEventArgs(
-                files, DeviceToDip(point.X, point.Y), isClientArea));
+                files, DeviceToDip(dropX, point.Y), isClientArea));
             return IntPtr.Zero;
         }
 

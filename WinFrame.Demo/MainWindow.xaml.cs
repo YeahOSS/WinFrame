@@ -95,6 +95,10 @@ namespace WinFrame.Demo
             ShowIconCheck.Click += (s, e) => ShowIcon = ShowIconCheck.IsChecked == true;
             ShowTitleCheck.Click += (s, e) => ShowTitle = ShowTitleCheck.IsChecked == true;
             ShowInAltTabCheck.Click += (s, e) => ShowInAltTab = ShowInAltTabCheck.IsChecked == true;
+            // RTL 布局：主窗即演示体；示例窗经 BindSampleFromMain 绑定跟随
+            RtlCheck.Click += (s, e) => FlowDirection = RtlCheck.IsChecked == true
+                ? System.Windows.FlowDirection.RightToLeft
+                : System.Windows.FlowDirection.LeftToRight;
             // 隐藏/捕获保护演示：作用于示例窗（主窗自身不隐藏，否则无法再
             // 操作开关）；之后打开的示例窗按当前开关值初始化
             foreach (var mode in Enum.GetValues(typeof(CaptureProtectionMode)))
@@ -1057,7 +1061,7 @@ namespace WinFrame.Demo
             DependencyProperty[] dps =
             {
                 WindowStyleProperty, ResizeModeProperty, ShowIconProperty,
-                ShowTitleProperty, ShowInAltTabProperty,
+                ShowTitleProperty, ShowInAltTabProperty, FlowDirectionProperty,
                 IsSystemMenuEnabledProperty,
                 ShowMinimizeButtonProperty, ShowMaximizeButtonProperty,
                 ShowCloseButtonProperty, ShowHelpButtonProperty,

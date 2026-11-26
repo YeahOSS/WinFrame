@@ -174,9 +174,15 @@
                                  图标标 SystemMenu（HTSYSMENU）：增强菜单启用时
                                  单击弹菜单/双击关窗/拖动移动（语义由
                                  WindowBase.SystemMenu 接管代发），禁用降级
-                                 Caption（图标区保持可拖） -->
+                                 Caption（图标区保持可拖）。
+                                 FlowDirection 局部复位 LTR：RTL 下自绘标题栏
+                                 整体镜像，位图内容会跟着左右翻转（带方向
+                                 语义的图标会反），复位即抵消该次翻转；元素
+                                 位置由父级排布决定，不受自身 FlowDirection
+                                 影响（实测复位前后屏幕矩形一致） -->
                             <Image Grid.Column="0"
                                    wf:ChromeWindow.HitTest="SystemMenu"
+                                   FlowDirection="LeftToRight"
                                    Width="16" Height="16"
                                    Margin="0,0,8,0"
                                    VerticalAlignment="Center"

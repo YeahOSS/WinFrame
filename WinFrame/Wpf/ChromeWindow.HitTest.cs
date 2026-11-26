@@ -118,7 +118,7 @@ namespace WinFrame
                 {
                     resolved = HitTestCode.Client;
                 }
-                return (IntPtr)(int)resolved;
+                return (IntPtr)(int)MirrorDirectionForRtl(resolved);
             }
 
             // 客户区内显式标注（默认模板的 resize 手柄标 BottomRight）：非
@@ -131,7 +131,7 @@ namespace WinFrame
             {
                 ClearNcHover();
                 handled = true;
-                return (IntPtr)(int)annotation;
+                return (IntPtr)(int)MirrorDirectionForRtl(annotation);
             }
 
             ClearNcHover();
@@ -179,7 +179,15 @@ namespace WinFrame
             return HitTestCode.Top;
         }
 
-        /// <summary>矩形比较 resize 命中：窗口矩形与客户区矩形之间的带。</summary>
+        /// <summary>
+        /// 矩形比较 resize 命中：窗口矩形与客户区矩形之间的带。
+        /// FlowDirection=RightToLeft 时 WPF 给 HWND 置了 WS_EX_LAYOUTRTL，
+        /// 客户区坐标原点随之跑到**右上角**：ClientToScreen 把 (0,0) 映射到
+        /// 屏幕右上、(W,H) 到左下，直接当成 left/top 与 right/bottom 会得到
+        /// 倒装矩形（实测 RTL 下 inner=[651,160 169,476]、outer=[160,660]），
+        /// 于是窗口左侧整条被判成 resize 带——三键与标题栏的命中全被
+        /// HTLEFT 抢走。故两极取小/取大还原。
+        /// </summary>
         private HitTestCode GetResizeHitTest(int x, int y)
         {
             if (!IsResizable || WindowState != WindowState.Normal)
@@ -187,14 +195,17 @@ namespace WinFrame
 
             NativeMethods.GetWindowRect(Handle, out RECT outer);
             NativeMethods.GetClientRect(Handle, out RECT inner);
-            var topLeft = new POINT { X = inner.left, Y = inner.top };
-            var bottomRight = new POINT { X = inner.right, Y = inner.bottom };
-            NativeMethods.ClientToScreen(Handle, ref topLeft);
-            NativeMethods.ClientToScreen(Handle, ref bottomRight);
-            inner.left = topLeft.X;
-            inner.top = topLeft.Y;
-            inner.right = bottomRight.X;
-            inner.bottom = bottomRight.Y;
+            var corner0 = new POINT { X = inner.left, Y = inner.top };
+            var corner1 = new POINT { X = inner.right, Y = inner.bottom };
+            NativeMethods.ClientToScreen(Handle, ref corner0);
+            NativeMethods.ClientToScreen(Handle, ref corner1);
+            inner = new RECT
+            {
+                left = Math.Min(corner0.X, corner1.X),
+                top = Math.Min(corner0.Y, corner1.Y),
+                right = Math.Max(corner0.X, corner1.X),
+                bottom = Math.Max(corner0.Y, corner1.Y),
+            };
 
             return GetResizeHitTest(x, y, outer, inner);
         }
@@ -487,6 +498,30 @@ namespace WinFrame
         private static bool IsResizeHitTest(HitTestCode hitTest)
             => hitTest >= HitTestCode.Left && hitTest <= HitTestCode.BottomRight;
 
+        /// <summary>
+        /// RTL 下标注方向码的左右互换。FlowDirection=RightToLeft 会镜像客户区
+        /// 布局（WPF 对 HorizontalAlignment 亦左右互换：模板里
+        /// HorizontalAlignment="Right" 的 resize 手柄实测跑到窗口左下角），
+        /// 而标注值是写死的语义码——不互换则视觉在左、命中码报 Right，
+        /// 拖拽改的是屏幕右边那侧。使用方按 LTR 直觉标注即可，库适配 RTL。
+        /// 上下方向与左右对称的角无关；Caption/三键等非方向码不受影响。
+        /// </summary>
+        private HitTestCode MirrorDirectionForRtl(HitTestCode hitTest)
+        {
+            if (!IsRightToLeft)
+                return hitTest;
+            switch (hitTest)
+            {
+                case HitTestCode.Left: return HitTestCode.Right;
+                case HitTestCode.Right: return HitTestCode.Left;
+                case HitTestCode.TopLeft: return HitTestCode.TopRight;
+                case HitTestCode.TopRight: return HitTestCode.TopLeft;
+                case HitTestCode.BottomLeft: return HitTestCode.BottomRight;
+                case HitTestCode.BottomRight: return HitTestCode.BottomLeft;
+                default: return hitTest;
+            }
+        }
+
         // 视觉树里首个可见的命中标注元素
         private FrameworkElement FindHitTestElement(HitTestCode hitTest)
             => WalkVisualForHitTest(this, hitTest);
@@ -551,17 +586,24 @@ namespace WinFrame
             return false;
         }
 
+        /// <summary>
+        /// 元素的屏幕矩形。FlowDirection=RightToLeft 时局部 X 轴被镜像：
+        /// 局部 (0,0) 映射到屏幕**右**边缘、(Width,Height) 到左边缘，直接
+        /// 当成 left/top 与 right/bottom 会得到 left&gt;right 的倒矩形，
+        /// 随之所有「点在矩形内」的判断全部落空（实测 RTL 下标题栏整条
+        /// 命中退化成 HTCLIENT，三键点不动）。故按两极取小/取大。
+        /// </summary>
         private static RECT GetElementScreenRect(FrameworkElement element)
         {
-            Point topLeft = element.PointToScreen(new Point(0, 0));
-            Point bottomRight = element.PointToScreen(
+            Point corner0 = element.PointToScreen(new Point(0, 0));
+            Point corner1 = element.PointToScreen(
                 new Point(element.ActualWidth, element.ActualHeight));
             return new RECT
             {
-                left = (int)Math.Floor(topLeft.X),
-                top = (int)Math.Floor(topLeft.Y),
-                right = (int)Math.Ceiling(bottomRight.X),
-                bottom = (int)Math.Ceiling(bottomRight.Y),
+                left = (int)Math.Floor(Math.Min(corner0.X, corner1.X)),
+                top = (int)Math.Floor(Math.Min(corner0.Y, corner1.Y)),
+                right = (int)Math.Ceiling(Math.Max(corner0.X, corner1.X)),
+                bottom = (int)Math.Ceiling(Math.Max(corner0.Y, corner1.Y)),
             };
         }
     }

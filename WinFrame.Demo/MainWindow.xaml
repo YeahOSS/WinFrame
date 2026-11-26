@@ -24,6 +24,10 @@
             </wf:SystemMenuItem>
         </wf:SystemMenu>
     </wf:SystemWindow.SystemMenu>
+    <!-- 面板刻意不做 LTR 隔离：RTL 段落里中文标签的括号等中性字符会被
+         镜像重排（「显示图标（ShowIcon）」渲染成「（显示图标（ShowIcon」），
+         这正是窗口开 RTL 后真实该看到的排版结果，遮盖掉反而失真。机制与
+         规避手法见 Docs/rtl.md「文本排版」节 -->
     <Grid>
         <!-- 叠层卡片：材质从卡片边缘与留白透出；深浅两套叠层色在 code 切换
              （「跟随系统主题」联动，见 ApplyAppTheme） -->
@@ -90,6 +94,14 @@
                  Shell 两份列表共用样式位且 APPWINDOW 优先，任务栏按钮连带
                  消失（ShowInTaskbar 被压制），原生标题栏变工具窗样式 -->
             <CheckBox x:Name="ShowInAltTabCheck" Content="Alt+Tab 显示（ShowInAltTab）" IsChecked="True" Margin="0,4,0,0" />
+            <!-- RTL 布局演示：FlowDirection=RightToLeft。窗口整体镜像（WPF 顺带
+                 给 HWND 置 WS_EX_LAYOUTRTL）：主窗原生标题栏按钮由系统排到左侧，
+                 自绘标题栏（ChromeWindow 示例窗）图标到最右、三键到最左且自左向
+                 右为 关闭→最大化→最小化，系统菜单排版同步（HMENU 走
+                 TPM_LAYOUTRTL / ContextMenu 走 FlowDirection 传递），resize 手柄
+                 到左下角。示例窗经 BindSampleFromMain 绑定跟随 -->
+            <CheckBox x:Name="RtlCheck" Content="RTL 布局（FlowDirection=RightToLeft）" Margin="0,4,0,0"
+                      ToolTip="勾选后整个窗口从右到左：&#x0a;&#x2022; 原生标题栏三键移到左侧&#x0a;&#x2022; 自绘标题栏图标在右、三键在左（顺序 关闭→最大化→最小化）&#x0a;&#x2022; 系统菜单项右对齐&#x0a;&#x2022; resize 手柄移到左下角&#x0a;&#x0a;注意：本面板的中文标签会跟着错位——RTL 段落里行首尾的括号等中性字符会被镜像重排（「显示图标（ShowIcon）」显示成「（显示图标（ShowIcon」）。&#x0a;这是 WPF 文本栈在 RTL 段落下的行为、与本库无关（系统菜单走 GDI 渲染故正常）；真做 RTL 界面时标签本就是 RTL 语言，不会遇到。&#x0a;规避手法见 Docs/rtl.md" />
             <!-- 隐藏与捕获保护（作用于示例窗，主窗自身不隐藏——否则开关无法
                  再操作）：IsDwmCloaked 停 DWM 桌面合成，窗口从屏幕消失但
                  任务栏/Alt+Tab 条目与缩略图预览照常（预览仍是实时内容）；
