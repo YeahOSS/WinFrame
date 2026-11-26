@@ -102,7 +102,7 @@ window.InputBindings.Add(new KeyBinding(WindowBase.ExitFullScreenCommand, new Ke
 
 | | SystemWindow | ChromeWindow |
 | --- | --- | --- |
-| chrome 收起机制 | 剥 `WS_CAPTION` 后原生标题栏/边框/三键自然消失 | 默认模板 DataTrigger 折叠 `TitleBar`/`ResizeGrip`（Generic.xaml） |
+| chrome 收起机制 | 剥 `WS_CAPTION` 后原生标题栏/边框/三键自然消失；模板折叠 `ResizeGrip`（Generic.xaml） | 默认模板 DataTrigger 折叠 `TitleBar`/`ResizeGrip`（Generic.xaml） |
 | NCCALCSIZE | 不接管（默认计算随样式剥除零非客户区） | 全屏分支零内缩（客户区=整窗矩形，不留顶锚） |
 | NCPAINT | 不接管 | 全屏吞掉（失活默认路径会画经典蓝框） |
 | 命中测试 | 无 NC 命中可降级 | resize 全禁；caption/最大化钮降级 HTCLIENT |

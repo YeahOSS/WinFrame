@@ -330,7 +330,7 @@
     </Style>
 
     <!-- SystemWindow 默认模板：原生 chrome 不经 WPF 模板，这里只管客户区
-         （WPF 默认模板等价物：背景 + AdornerDecorator + 内容）加禁用遮罩。
+         （WPF 默认模板等价物：背景 + AdornerDecorator + 内容）+ resize 手柄。
          遮罩只覆盖客户区——原生标题栏是系统渲染层，遮罩无法覆盖 -->
     <Style TargetType="{x:Type wf:SystemWindow}">
         <Setter Property="Template">
@@ -340,18 +340,44 @@
                         <AdornerDecorator>
                             <Grid>
                                 <ContentPresenter />
+                                <!-- resize 手柄（CanResizeWithGrip）：原生 ResizeGrip
+                                     （观感随系统主题）。SystemWindow：补回 WPF 默认
+                                     Window 模板丢失的右下角手柄；WPF Window 的 grip
+                                     NCHITTEST 特判随 ResizeGrip 自注册自动生效，
+                                     无需命中标注 -->
+                                <ResizeGrip x:Name="ResizeGrip"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                            Visibility="Collapsed" />
+                                <!-- 禁用遮罩：只覆盖客户区（原生标题栏遮不到），
+                                     后声明画上层 -->
                                 <Border x:Name="DisableMask"
                                         Style="{StaticResource WindowBase.DisabledMask}"
                                         Background="{TemplateBinding DisableMaskBrush}" />
                             </Grid>
                         </AdornerDecorator>
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- resize 手柄：CanResizeWithGrip 显示；最大化不可 resize
+                             隐藏（后声明覆盖前声明） -->
+                        <Trigger Property="ResizeMode" Value="CanResizeWithGrip">
+                            <Setter TargetName="ResizeGrip" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="WindowState" Value="Maximized">
+                            <Setter TargetName="ResizeGrip" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <!-- 全屏：chrome 随样式剥离，模板内 ResizeGrip 折叠
+                             （见 full-screen.md） -->
+                        <Trigger Property="IsFullScreen" Value="True">
+                            <Setter TargetName="ResizeGrip" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
 
-    <!-- ChromeWindow 默认模板：自绘标题栏 + 内容 -->
+    <!-- ChromeWindow 默认模板：自绘标题栏 + 内容 + resize 手柄。
+         遮罩覆盖全窗（含自绘标题栏） -->
     <Style TargetType="{x:Type wf:ChromeWindow}">
         <Setter Property="Template">
             <Setter.Value>
@@ -366,8 +392,8 @@
                                 <wf:TitleBar x:Name="TitleBar" Grid.Row="0" />
                                 <ContentPresenter Grid.Row="1" />
                                 <!-- resize 手柄（CanResizeWithGrip）：原生 ResizeGrip
-                                     控件（观感随系统主题），标注方向码走 NC 命中，
-                                     拖拽=右下角 resize -->
+                                     （观感随系统主题）。ChromeWindow：标注 BottomRight
+                                     走 NC 命中，拖拽=右下角 resize -->
                                 <ResizeGrip x:Name="ResizeGrip" Grid.Row="1"
                                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                             wf:ChromeWindow.HitTest="BottomRight"
@@ -393,8 +419,8 @@
                         <Trigger Property="WindowState" Value="Maximized">
                             <Setter TargetName="ResizeGrip" Property="Visibility" Value="Collapsed" />
                         </Trigger>
-                        <!-- 全屏：chrome 收起语义，标题栏/resize 手柄折叠
-                             （SystemWindow 随样式剥离自然收起，两型对称）；
+                        <!-- 全屏：chrome 收起语义，折叠 TitleBar/ResizeGrip
+                             （两型对称：SystemWindow 仅折叠 ResizeGrip）；
                              自定义模板保留标题栏时命中测试降级兜底（拖拽/
                              最大化失效、min/close 可用，见 full-screen.md） -->
                         <Trigger Property="IsFullScreen" Value="True">

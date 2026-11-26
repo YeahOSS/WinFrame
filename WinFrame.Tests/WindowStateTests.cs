@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WinFrame.Interop;
@@ -69,6 +70,55 @@ namespace WinFrame.Tests
                     // 而非回退的 Window 主题模板——DefaultStyleKey 经 metadata
                     // 默认值沿子类继承
                     Assert.NotNull(FindVisual<Border>(window, b => !b.IsHitTestVisible));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void SystemWindow_resize_grip_follows_ResizeMode()
+        {
+            // 模板替换掉 WPF 默认 Window 模板后补回 ResizeGrip：
+            // CanResizeWithGrip 显示且命中 HTBOTTOMRIGHT（WPF Window 的
+            // grip NCHITTEST 特判随 ResizeGrip 自注册自动生效），
+            // 最大化/全屏折叠、不抢命中
+            StaTestRunner.Run(() =>
+            {
+                var window = new TestWindow { Width = 300, Height = 200 };
+                window.Show();
+                try
+                {
+                    var grip = FindVisual<ResizeGrip>(window, null);
+                    Assert.NotNull(grip);
+                    Assert.Equal(Visibility.Collapsed, grip.Visibility);
+
+                    window.ResizeMode = ResizeMode.CanResizeWithGrip;
+                    window.UpdateLayout();
+                    Assert.Equal(Visibility.Visible, grip.Visibility);
+
+                    // 手柄中心=右下角 resize；邻近客户区不受影响
+                    Point gripCenter = grip.PointToScreen(
+                        new Point(grip.ActualWidth / 2, grip.ActualHeight / 2));
+                    Assert.Equal((int)HitTestCode.BottomRight, HitTest(window, gripCenter));
+                    Assert.Equal((int)HitTestCode.Client,
+                        HitTest(window, window.PointToScreen(new Point(20, 20))));
+
+                    window.WindowState = WindowState.Maximized;
+                    window.UpdateLayout();
+                    Assert.Equal(Visibility.Collapsed, grip.Visibility);
+                    Assert.Equal((int)HitTestCode.Client,
+                        HitTest(window, window.PointToScreen(new Point(20, 20))));
+
+                    window.WindowState = WindowState.Normal;
+                    window.UpdateLayout();
+                    Assert.Equal(Visibility.Visible, grip.Visibility);
+
+                    window.IsFullScreen = true;
+                    window.UpdateLayout();
+                    Assert.Equal(Visibility.Collapsed, grip.Visibility);
                 }
                 finally
                 {
@@ -197,6 +247,15 @@ namespace WinFrame.Tests
             timer.Start();
             Dispatcher.PushFrame(frame);
         }
+
+        // 屏幕坐标 → WM_NCHITTEST（NC 消息 lParam=屏幕物理像素打包）
+        private static int HitTest(SystemWindow window, Point screenPoint)
+            => (int)NativeMethods.SendMessage(
+                window.Handle, WM_NCHITTEST, 0,
+                MakeLParam((int)screenPoint.X, (int)screenPoint.Y));
+
+        private static nint MakeLParam(int x, int y)
+            => (nint)((y << 16) | (x & 0xFFFF));
 
         // 视觉树查找（TitleBarTests 同款姿势）：遮罩 Border 唯一特征
         // IsHitTestVisible=False（WS_DISABLED 窗口无输入，遮罩不拦命中）

@@ -271,9 +271,13 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
   延伸一个系统边框厚度（Windows Terminal 同款），角区给斜向命中，三键
   按钮上方让位不抢（这补上顶边不可 resize 的缺口）。
 - **resize 手柄**：默认模板右下角原生 `ResizeGrip` 控件（观感随系统
-  主题），`ResizeMode=CanResizeWithGrip` 显示、最大化隐藏，标注
+  主题），`ResizeMode=CanResizeWithGrip` 显示、最大化/全屏隐藏，标注
   `BottomRight`——拖拽即右下角 resize。客户区内显式标注由此生效：
   非 `Client`/`Nowhere` 标注透传，方向码在 NoResize/最大化下忽略。
+  SystemWindow 默认模板同样补回该控件（模板替换掉 WPF 默认 Window
+  模板后默认手柄随之丢失）；WPF Window 的 grip 特判（ResizeGrip
+  自注册，NCHITTEST 在手柄区返回 HTBOTTOMRIGHT/RTL 左下角）随基类
+  自动生效，无需库内命中标注。
 - **全屏命中**（`IsFullScreen`）：resize 全禁（矩形带与手柄标注同禁），
   caption/最大化钮降级 `Client`、min/close/help 保持可用（自定义模板保留
   标题栏时的兜底，默认模板已折叠）——详见 [full-screen.md](full-screen.md)。
