@@ -4,6 +4,7 @@
   <Project Path="WinFrame.Tests\WinFrame.Tests.csproj" />
   <Folder Name="/Labs/">
     <Project Path="Labs\WinFrame.Labs.CloakCapture\WinFrame.Labs.CloakCapture.csproj" />
+    <Project Path="Labs\WinFrame.Labs.DwmProbe\WinFrame.Labs.DwmProbe.csproj" />
     <Project Path="Labs\WinFrame.Labs.GdiCorner\WinFrame.Labs.GdiCorner.csproj" />
     <Project Path="Labs\WinFrame.Labs.LayeredBackdrop\WinFrame.Labs.LayeredBackdrop.csproj" />
     <Project Path="Labs\WinFrame.Labs.NativeChrome\WinFrame.Labs.NativeChrome.csproj" />

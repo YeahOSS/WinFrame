@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using WinFrame.Interop;
 using WinFrame.Native;
 using static WinFrame.Interop.NativeConstants;
@@ -98,7 +99,10 @@ namespace WinFrame
         protected internal nint Handle => _hwnd;
 
         /// <summary>
-        /// DWM 合成是否启用。<see cref="OnHandleReady"/> 执行期间尚未赋值（恒 false），
+        /// DWM 合成是否启用。Win8+ 合成在设计上不可被应用禁用，但 DWM
+        /// 重启等窗口期会短暂为 false（见 <see cref="DwmWindow.IsCompositionEnabled"/>）；
+        /// 收到 WM_DWMCOMPOSITIONCHANGED 后异步重采并重放外观。
+        /// <see cref="OnHandleReady"/> 执行期间尚未赋值（恒 false），
         /// 其中的分支不得依赖本属性。
         /// </summary>
         protected internal bool IsDwmEnabled => _isDwmEnabled;
@@ -358,6 +362,15 @@ namespace WinFrame
                     // 每监视器 DPI 变化：生效图标按新 DPI 重解析
                     //（不吞，WPF/默认处理照常）
                     UpdateEffectiveIcon();
+                    break;
+
+                case WM_DWMCOMPOSITIONCHANGED:
+                    // 合成状态变化：Win8+ 官方称不再发（合成恒开），但 DWM
+                    // 重启/会话切换等异常态实测仍会到达（WPF WindowChrome
+                    // 0x80263001 崩溃即由此触发）。消息到达时 DWM 往往尚不可用，
+                    // 同步重放同样失败，异步排一次（见 WindowBase.Dwm 分片）
+                    Dispatcher.BeginInvoke(DispatcherPriority.Background,
+                        new DwmReapplyCallback(ReapplyDwmAppearance));
                     break;
 
                 case WM_NCACTIVATE:

@@ -375,6 +375,8 @@ namespace WinFrame.Demo
             OpenWhiteFlashLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.WhiteFlash.exe");
             OpenWindowAnimationLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.WindowAnimation.exe");
             OpenCloakCaptureLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.CloakCapture.exe");
+            // 探针：40 秒窗口，第 5 秒自行结束 DWM（屏幕会闪一下）
+            OpenDwmProbeLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.DwmProbe.exe", "40 5 wait");
         }
 
         // 文件拖放示例窗：Ole 走 WPF AllowDrop/Drop，Win32 走 FileDrop 事件；
@@ -924,9 +926,10 @@ namespace WinFrame.Demo
         }
 
         // 按文件名启动 Labs 实验（与 Demo 同目录同 TFM 输出）。
+        // arguments 供控制台型实验传参（如 DwmProbe 的时长/重启秒数）。
         // 部分实验仅 net6/net8 档：net30 Demo 同目录没有实验 exe 时向 net6 档探测。
         // Path.Combine 多参重载是 .NET 4 起，net30 须两参嵌套
-        private void StartLabs(string exe)
+        private void StartLabs(string exe, string arguments = null)
         {
             try
             {
@@ -938,7 +941,11 @@ namespace WinFrame.Demo
                     string fallback = Path.GetFullPath(Path.Combine(net6Dir, exe));
                     if (File.Exists(fallback)) path = fallback;
                 }
-                var psi = new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true };
+                var psi = new System.Diagnostics.ProcessStartInfo(path)
+                {
+                    UseShellExecute = true,
+                    Arguments = arguments ?? string.Empty,
+                };
                 System.Diagnostics.Process.Start(psi);
             }
             catch (Win32Exception)

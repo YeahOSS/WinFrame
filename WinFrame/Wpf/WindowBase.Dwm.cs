@@ -161,6 +161,20 @@ namespace WinFrame
             ApplyBackdrop();
         }
 
+        // WM_DWMCOMPOSITIONCHANGED 的异步重放：消息到达瞬间 DWM 往往尚不可用，
+        // 同步重放同样失败，排到 Background 给合成器恢复留出时间。排队期间
+        // 窗口可能已销毁——HwndSource 已摘即跳过，避免把属性写到可能被复用的
+        // 句柄上。
+        private void ReapplyDwmAppearance()
+        {
+            if (HwndSource.FromHwnd(_hwnd) == null) return;
+            _isDwmEnabled = DwmWindow.IsCompositionEnabled();
+            ApplyDwmAppearance();
+        }
+
+        // net30 无无参 Action：Dispatcher 回调委托用库内定义
+        private delegate void DwmReapplyCallback();
+
         // 材质只画在玻璃帧覆盖范围（默认仅原生标题栏）背后：客户区要透出材质
         // 须扩帧至全窗。扩帧 + 清屏色由库管理（材质档透明、非扩展/纯色档还原
         // 白——无材质时透明像素合成出来是黑窗），WPF 层 Background 是否透明
@@ -172,9 +186,11 @@ namespace WinFrame
             bool applied = DwmWindow.ApplyBackdrop(_hwnd, DwmBackdropType);
             if (applied)
             {
-                _ = DwmWindow.ExtendFrameIntoClientArea(_hwnd, extend);
+                bool extended = DwmWindow.ExtendFrameIntoClientArea(_hwnd, extend);
                 var target = HwndSource.FromHwnd(_hwnd)?.CompositionTarget;
-                target?.BackgroundColor = extend ? Colors.Transparent : SystemColors.WindowColor;
+                // 扩帧失败（DWM 瞬时不稳）保持白底：透明清屏色配不上材质
+                // 会合成出黑窗；下一轮合成状态变化重放再试
+                target?.BackgroundColor = extend && extended ? Colors.Transparent : SystemColors.WindowColor;
             }
 
             if (DwmWindow.TryGetBackdrop(_hwnd, out int actual))

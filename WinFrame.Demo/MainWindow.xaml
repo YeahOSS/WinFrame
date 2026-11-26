@@ -191,6 +191,7 @@
             <Button x:Name="OpenWhiteFlashLabsButton" Content="Labs：暗色窗口白闪对比" Padding="12,4" Margin="0,4" />
             <Button x:Name="OpenWindowAnimationLabsButton" Content="Labs：窗口过渡动画" Padding="12,4" Margin="0,4" />
             <Button x:Name="OpenCloakCaptureLabsButton" Content="Labs：Cloak × 防截屏捕获矩阵" Padding="12,4" Margin="0,4" />
+            <Button x:Name="OpenDwmProbeLabsButton" Content="Labs：DWM 可用性探针（5s 后重启 DWM，会闪屏）" Padding="12,4" Margin="0,4" />
             <!-- DwmBorderColor/DwmCaptionColor/DwmTextColor 演示：Win11 三色属性，预设档切换；
                  Caption/Text 作用于原生标题栏（SystemWindow 示例窗可见），ChromeWindow 不联动 -->
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

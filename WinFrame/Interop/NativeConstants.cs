@@ -67,6 +67,10 @@ namespace WinFrame.Interop
         // 顶层 DPI 变化（每监视器 DPI）：wParam=新 DPI（x 低 16 位/y 高 16 位），
         // 图标按新 DPI 重解析
         public const uint WM_DPICHANGED = 0x02E0;
+        // DWM 合成状态变化：Win8+ 合成恒开、官方称不再发送，但 DWM 重启/
+        // 会话切换等异常态实测仍会到达（WPF WindowChrome 0x80263001 崩溃
+        // 即由此触发）；库收到后异步重放 DWM 外观
+        public const uint WM_DWMCOMPOSITIONCHANGED = 0x031E;
         // 文件拖放：wParam=HDROP（全局内存），发送方经 DragAcceptFiles 注册；
         // OLE 拖放跨完整性传数据另有未公开的 WM_COPYGLOBALDATA
         public const uint WM_DROPFILES = 0x0233;

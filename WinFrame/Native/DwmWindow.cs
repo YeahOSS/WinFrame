@@ -5,7 +5,14 @@ namespace WinFrame.Native
     /// <summary>DWM 窗口能力封装。</summary>
     internal static class DwmWindow
     {
-        /// <summary>DWM 合成是否可用（Win8+ 恒开，远程会话/服务进程例外）。</summary>
+        /// <summary>
+        /// DWM 合成是否可用。Win8+ 合成在设计上不可被应用禁用
+        /// （DwmEnableComposition 被系统忽略），但 DWM 进程重启等异常
+        /// 窗口期本 API 会真实翻 FALSE（实测 Win11 26100：翻 FALSE 期间
+        /// DwmExtendFrameIntoClientArea 返回 0x80263001，DWM 恢复后回
+        /// TRUE），故按真实状态查询——初始化恰落在窗口期的误判由
+        /// WM_DWMCOMPOSITIONCHANGED 重放兜住（恢复时系统会再发该消息）。
+        /// </summary>
         internal static bool IsCompositionEnabled()
         {
             return NativeMethods.DwmIsCompositionEnabled(out var enabled) >= 0 && enabled;

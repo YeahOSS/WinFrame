@@ -1,6 +1,7 @@
 # DWM 外观
 
-句柄就绪时统一经 `ApplyDwmAppearance` 应用一次，属性运行时变更即时重设。
+句柄就绪时统一经 `ApplyDwmAppearance` 应用一次，属性运行时变更即时重设；
+DWM 合成状态异常变化后异步重放一次（见末节）。
 
 ## 深色标题栏
 
@@ -182,3 +183,48 @@ Win11 能力。
 - Demo：背景材质下拉切换 + 「材质扩展至客户区」勾选对比全窗/仅标题栏
   （窗口 `Background="Transparent"` 已配），建议同时勾选深色标题栏观察
   Mica 深/浅两种渲染；勾「失活保持激活观感」后点其他窗口对比失活观感。
+
+## 合成状态变化与 DWM 不可用
+
+Win8 起 DWM 合成恒开，官方文档称 `WM_DWMCOMPOSITIONCHANGED` 不再发送；
+但 DWM 重启、会话切换、驱动 TDR 等异常态下消息仍会到达——WPF
+`WindowChromeWorker._HandleDwmCompositionChanged → _ExtendGlassFrame`
+的 0x80263001 崩溃即由此路径触发（Win10/Win11 用户报告常见）。
+
+### 容错契约
+
+| 环节 | 行为 |
+| --- | --- |
+| DWM API 失败 | 按 HRESULT 静默忽略，不升级为异常（对照 WindowChrome 的 COMException） |
+| 消息到达 | 异步（Dispatcher Background）重放一次 `ApplyDwmAppearance`，给合成器恢复留时间；排队期间窗口销毁则跳过 |
+| 扩帧失败 | 清屏色保持白（透明清屏色配不上材质会合成出黑窗），下轮消息再试 |
+| `IsDwmEnabled` | 按 `DwmIsCompositionEnabled` 的真实状态查询；Win8+ 合成在设计上不可被应用禁用，但 DWM 重启等窗口期会翻 FALSE（实测见下），恢复时随消息重采 |
+
+> `DwmIsCompositionEnabled` 的返回值与调用方清单无关（Win11 26100 实测：
+> 无清单 / 仅声明 Vista+Win7 / 声明 Win8+ 三种变体结果一致）；流传的
+> 「清单未声明 Win8 兼容会返回 FALSE」说法未能复现，不据其设计。
+
+### 实测：DWM 重启窗口期（Win11 26100）
+
+可见顶层探针窗口 + 200ms 轮询，中途结束 dwm.exe（系统会自动重启）：
+
+| 相对时刻 | 观测 |
+| --- | --- |
+| 0 | 稳态：`DwmIsCompositionEnabled`=TRUE、扩帧 hr=0 |
+| +5.2s | 结束 dwm.exe |
+| +6.02s | 收到 `WM_DWMCOMPOSITIONCHANGED`——Win8+ 并非「不再发送」，DWM 异常态会到达 |
+| +6.03s | `DwmIsCompositionEnabled` 翻 FALSE（与消息几乎同时，非「消息到了 API 不变」） |
+| +6.15s | `DwmExtendFrameIntoClientArea` 失败：0xD0000701 → 0x80263001（即 WindowChrome 崩溃码） |
+| +6.37s | DWM 重启完成后**再发一次** `WM_DWMCOMPOSITIONCHANGED`，API 回 TRUE |
+| +7.39s | 扩帧恢复 hr=0，并收到 `WM_DWMCOLORIZATIONCOLORCHANGED` / `WM_DISPLAYCHANGE` |
+
+读法：「设计上不可禁用」（`DwmEnableComposition` 无效）与「运行时瞬时不可用」
+（API 真翻 FALSE）并存；恢复时系统必发第二次消息，这是异步重放能收尾的依据。
+
+### 验证
+
+- `DwmAppearanceTests`：向窗口发 `WM_DWMCOMPOSITIONCHANGED`，排空 Dispatcher
+  后断言窗口存活、材质属性维持；先发消息再关窗，断言排队回调跳过不崩。
+- Labs：`WinFrame.Labs.DwmProbe.exe 40 5` 复跑 DWM 重启窗口期（第 5 秒
+  结束当前会话 dwm.exe，桌面会闪），观察消息/API/扩帧三项，输出样例见
+  该 Lab 的 README。

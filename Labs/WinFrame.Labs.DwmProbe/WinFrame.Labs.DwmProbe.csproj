@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+
+  <PropertyGroup>
+    <!-- 纯 Win32 诊断探针：无 WPF、不依赖 WinFrame 库，只观察 DWM 运行时行为 -->
+    <OutputType>Exe</OutputType>
+    <!-- 三档全参与：net30 Demo 的 Labs 入口同样可启动 -->
+    <TargetFrameworks>net30;net6.0-windows;net8.0-windows</TargetFrameworks>
+    <!-- 输出到 Demo 的 bin（SDK 自动追加 TFM 子目录）：与其它 Lab 同一落点 -->
+    <OutputPath>..\..\WinFrame.Demo\bin\$(Configuration)\</OutputPath>
+    <!-- 配套文件 link Demo 的（app.config 令 net30 在 .NET 4.x 运行时上跑） -->
+    <AppConfig>..\..\WinFrame.Demo\app.config</AppConfig>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\WinFrame.Demo\app.config" Link="app.config" />
+  </ItemGroup>
+
+</Project>

@@ -16,13 +16,13 @@ flowchart LR
 | 时点 | 保证 | 不保证 |
 | --- | --- | --- |
 | `OnHandleReady` 内 | `Handle` 有效 | `IsDwmEnabled`（恒 false，**分支不得依赖**） |
-| `OnHandleReady` 之后 | `IsDwmEnabled` 已采集 | — |
+| `OnHandleReady` 之后 | `IsDwmEnabled` 已采集；`WM_DWMCOMPOSITIONCHANGED` 到达后异步重采 | 采集瞬间恰逢 DWM 重启窗口期时短暂为 false（恢复消息会重采） |
 
 > 窗口刚创建时 DWM 框架状态未就绪，先采集会让子类拿半成品状态做分支，故采集在 `OnHandleReady` 之后。
 
 ## WndProc 管线
 
-基座消费二十三条消息，其余转交子类 `OnWndProc(msg, wParam, lParam, ref handled)`；
+基座消费二十四条消息，其余转交子类 `OnWndProc(msg, wParam, lParam, ref handled)`；
 `handled = true` 时返回值即消息结果。
 
 | 消息 | 基座行为 |
@@ -49,6 +49,7 @@ flowchart LR
 | `WM_EXITMENULOOP` | 菜单循环退出=放行弹出收起：收起于图标点击打吞击闩（重发点击只收起不重弹）+双击阈值内执行菜单默认项；自建弹出的收起侧归 TrackPopupMenu 返回/WPF Closed（本消息在其模态内发出，不重复处理） |
 | `WM_STYLECHANGING` | GWL_STYLE 提议样式按三键显隐属性覆写 min/max 能力位（防 ResizeMode 重算冲掉；不吞） |
 | `WM_DPICHANGED` | 生效图标按新 DPI 重解析（不吞） |
+| `WM_DWMCOMPOSITIONCHANGED` | DWM 合成可用性变化（DWM 重启/会话切换等异常态；Win8+ 官方称不再发送，实测仍会到达）：Dispatcher Background 异步重采 `IsDwmEnabled` 并重放 DWM 外观（见 [dwm-appearance.md](dwm-appearance.md)）；排队期间窗口销毁则跳过 |
 | `WM_NCACTIVATE` | `KeepActiveVisuals`：wParam 固定 1 转 DefWindowProc（失活保持激活观感） |
 
 > 系统菜单总阀 `IsSystemMenuEnabled=false` 时弹出类入口（SC_KEYMENU/
@@ -61,7 +62,7 @@ flowchart LR
 | 成员 | 可见性 | 说明 |
 | --- | --- | --- |
 | `Handle` | `protected internal` | HWND；`OnHandleReady` 前为 0 |
-| `IsDwmEnabled` | `protected internal` | DWM 合成状态 |
+| `IsDwmEnabled` | `protected internal` | DWM 合成状态（按真实查询；DWM 重启窗口期会短暂 false，消息到达后异步重采） |
 | `OnHandleReady()` | `protected virtual` | HWND 就绪通知，子类做样式/DWM 初始化 |
 | `OnWndProc(...)` | `protected virtual` | 子类消息钩子 |
 
