@@ -237,6 +237,24 @@ GiveFeedback
 | 代价 | 兜底期间目标端自定义光标（来自 `IDropTarget::GiveFeedback`）被覆盖；需要完整目标端反馈时设 `showCursorFallback: false`，接受无图像 |
 | 失败降级 | 图像窗口创建失败 → 不接管（无图像，光标与拖放照常） |
 
+## 组件实例的创建：绕开 ComImport 类激活
+
+源端（`IDragSourceHelper2`）与目标端（`IDropTargetHelper`）的 helper 一律
+经 `DragDropHelperFactory.Create<T>()` 创建，**不用 `new DragDropHelper()`**：
+
+| | `new [ComImport] 类` | `CoCreateInstance` + `GetUniqueObjectForIUnknown` |
+| --- | --- | --- |
+| 包装来源 | CLR 的 RCW 缓存（按 IUnknown 指针复用） | 每次新建，绕开缓存 |
+| 本组件是进程内单例 | 每次激活返回**同一 IUnknown 指针** → 复用旧包装 | — |
+| 跨公寓（每个 STA 线程一个公寓） | 拿到属于别的公寓的包装，调用即失败 | 正常 |
+| net30 | 唯一可用（无 `GetUniqueObjectForIUnknown`，.NET 4.0 才引入） | 不可用 |
+
+症状是 `ShellDropTarget.IsSupported = false`、源端拖放图像静默消失（都被
+兜底捕获成了「无 helper」降级）。测试宿主**每个用例新建一个 STA 线程**，
+故该失败在测试里必现；应用通常单公寓，不易察觉但同样脆。
+
+net30 走条件编译回落类激活——测试不覆盖该 TFM，行为由该 TFM 的消费侧验证。
+
 ## 目标端
 
 目标端 helper（`IDropTargetHelper`）让**接收方**窗口显示源端注入的

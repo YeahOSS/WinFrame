@@ -454,6 +454,17 @@ namespace WinFrame.Interop
         [DllImport("ole32.dll", ExactSpelling = true)]
         internal static extern int RevokeDragDrop(nint hwnd);
 
+        // ── ole32.dll（COM 类激活）──
+
+        // 按 CLSID 建实例并直接取指定接口。对比 [ComImport] 类的
+        // new 激活：后者经 CLR 的 RCW 缓存，而单例组件（如 DragDropHelper）
+        // 每次激活返回同一 IUnknown 指针，跨公寓（每个测试线程一个新 STA）
+        // 会复用属于别的公寓的包装而调用失败。这里直取指针，再由调用方
+        // 用 Marshal.GetUniqueObjectForIUnknown 包装，绕过缓存
+        [DllImport("ole32.dll", ExactSpelling = true)]
+        internal static extern int CoCreateInstance(
+            ref Guid rclsid, nint pUnkOuter, uint dwClsContext, ref Guid riid, out nint ppv);
+
         // ── ole32.dll（OLE 拖放介质）──
 
         // 释放 STGMEDIUM：按 tymed 释放载体，pUnkForRelease 非空时

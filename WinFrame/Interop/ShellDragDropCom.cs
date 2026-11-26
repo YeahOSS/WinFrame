@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 
@@ -73,5 +74,48 @@ namespace WinFrame.Interop
 
         [PreserveSig]
         int Show(bool fShow);
+    }
+
+    /// <summary>
+    /// DragDropHelper 组件的实例工厂（源端/目标端 helper 共用）。
+    /// </summary>
+    internal static class DragDropHelperFactory
+    {
+        private static readonly Guid Clsid = new Guid("4657278A-411B-11D2-839A-00C04FD918D0");
+
+        /// <summary>
+        /// 取组件的指定接口；创建失败抛异常（调用方按「无 helper」降级）。
+        ///
+        /// **不走 `new DragDropHelper()`**：ComImport 类的 new 激活经 CLR 的
+        /// RCW 缓存，而本组件是进程内单例——每次激活返回同一 IUnknown
+        /// 指针，跨公寓（每个测试线程一个新 STA）会复用属于别的公寓的
+        /// 包装，调用即失败（InvalidComObjectException / QI 的
+        /// InvalidCastException，测试里必现）。CoCreateInstance 直取指针，
+        /// 再用 GetUniqueObjectForIUnknown 绕过缓存包装。
+        /// </summary>
+        internal static T Create<T>() where T : class
+        {
+#if NETFRAMEWORK
+            // net30 无 Marshal.GetUniqueObjectForIUnknown（.NET 4.0 引入），
+            // 只能沿用类激活；测试不覆盖 net30，行为由该 TFM 的消费侧验证
+            return (T)(object)new DragDropHelper();
+#else
+            Guid clsid = Clsid; // ref 参数不能直接传静态只读字段
+            Guid iid = typeof(T).GUID;
+            int hr = NativeMethods.CoCreateInstance(
+                ref clsid, 0, NativeConstants.CLSCTX_INPROC_SERVER, ref iid, out nint unknown);
+            if (hr < 0 || unknown == 0)
+                throw new InvalidOperationException(
+                    "CoCreateInstance(DragDropHelper) 失败，hr=0x" + hr.ToString("X8"));
+            try
+            {
+                return (T)Marshal.GetUniqueObjectForIUnknown(unknown);
+            }
+            finally
+            {
+                Marshal.Release(unknown);
+            }
+#endif
+        }
     }
 }

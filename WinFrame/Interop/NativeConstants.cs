@@ -333,6 +333,10 @@ namespace WinFrame.Interop
         // 允许拖放目标写 DropDescription 文本（否则只允许系统默认文案）
         public const uint DSH_ALLOWDROPDESCRIPTIONTEXT = 0x00000001;
 
+        // ── COM 类激活（CoCreateInstance 的 dwClsContext） ──
+        // 进程内组件：不走代理/跨进程编组
+        public const uint CLSCTX_INPROC_SERVER = 0x00000001;
+
         // ── 已知文件夹（SHGetSpecialFolderLocation） ──
         public const int CSIDL_DESKTOP = 0x0000;
 

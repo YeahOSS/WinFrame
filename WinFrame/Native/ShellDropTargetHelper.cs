@@ -27,7 +27,7 @@ namespace WinFrame.Native
             try
             {
                 return new ShellDropTargetHelper(
-                    (IDropTargetHelper)new DragDropHelper());
+                    DragDropHelperFactory.Create<IDropTargetHelper>());
             }
             catch (Exception)
             {

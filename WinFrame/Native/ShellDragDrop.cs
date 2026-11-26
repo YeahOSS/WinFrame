@@ -17,13 +17,12 @@ namespace WinFrame.Native
         /// </summary>
         internal static IDragSourceHelper2 TryCreateDragSourceHelper()
         {
-            // helper 是拖放图像的增强项：任何创建失败都降级为「无图像」，不让
-            // 异常穿出库。CLR 对 [ComImport] 类的激活在临时 STA 线程上偶发
-            // 失败（InvalidComObjectException / QI 的 InvalidCastException，
-            // 进程级 RCW 缓存命中已销毁对象），故捕获范围取 Exception
+            // helper 是拖放图像的增强项：任何创建失败都降级为「无图像」，
+            // 不让异常穿出库（组件缺失/极旧系统）。实例经
+            // DragDropHelperFactory 创建，绕开 ComImport 类激活的 RCW 缓存
             try
             {
-                return (IDragSourceHelper2)new DragDropHelper();
+                return DragDropHelperFactory.Create<IDragSourceHelper2>();
             }
             catch (Exception)
             {
