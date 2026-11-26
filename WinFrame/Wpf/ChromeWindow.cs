@@ -108,6 +108,11 @@ namespace WinFrame
         {
             switch ((uint)msg)
             {
+                case WM_GETMINMAXINFO:
+                    // 最大化矩形统一（不吞：WPF 的 Min/MaxWidth 约束照常）
+                    ApplyMaximizedBounds(lParam);
+                    break;
+
                 case WM_NCCALCSIZE:
                     HandleNcCalcSize(lParam);
                     handled = true;
@@ -165,81 +170,5 @@ namespace WinFrame
             }
             return base.OnWndProc(msg, wParam, lParam, ref handled);
         }
-
-        /// <summary>
-        /// NC 几何接管：客户区四边内缩出隐形 resize 边框，标题栏空间（顶带）
-        /// 随之移除。不调 DefWindowProc——默认按 WS_CAPTION 留出标题栏空间。
-        /// wParam=TRUE 时 lParam 为 NCCALCSIZE_PARAMS*，其 rgrc0 是首字段
-        /// （同地址），统一按 RECT 读写。返回 0 不用 WVR_HREDRAW|WVR_VREDRAW：
-        /// 主题/accent/解锁切换会重查本消息，WVR 强制的整窗重绘让内容瞬移
-        /// 一帧（消费侧实测）；最大化/还原的重绘由 WPF WM_SIZE 全量渲染兜底。
-        /// </summary>
-        private void HandleNcCalcSize(nint lParam)
-        {
-            var clientRect = (RECT)Marshal.PtrToStructure(lParam, typeof(RECT));
-            // 全屏：客户区直接覆盖整个窗口矩形——不内缩 resize 边框，也不留
-            // 顶锚（frame 样式已剥，非客户区不存在）
-            if (!IsFullScreen || IsZoomed)
-                ApplyNonClientInsets(ref clientRect);
-            Marshal.StructureToPtr(clientRect, lParam, false);
-        }
-
-        /// <summary>
-        /// system 模式内缩：边框在客户区外（Width/Height 含不可见边框），
-        /// 四边内缩量=系统 resize 边框厚度。
-        /// </summary>
-        private void ApplyNonClientInsets(ref RECT clientRect)
-        {
-            if (IsResizable)
-            {
-                // Win10 最大化零内缩：Win10 最大化矩形不外悬（即工作区），
-                // NC 带会露在屏幕边缘成白条；最大化也无需 resize 带。
-                // Win11 不能零内缩：最大化矩形外悬出屏幕一圈边框厚度，
-                // 内缩恰使客户区对齐工作区、外悬带保持透明（带的裁剪在
-                // 区域接管时收掉）
-                if (!OsInfo.IsWin11OrNewer && IsZoomed)
-                    return;
-
-                GetResizeBorderThickness(Handle, out int frameX, out int frameY);
-                clientRect.left += frameX;
-                clientRect.top += GetClientTopInset(IsZoomed, frameY);
-                clientRect.right -= frameX;
-                clientRect.bottom -= frameY;
-            }
-            else
-            {
-                // NoResize：顶 1px 锚（Win10 四边 1px）——DWM 阴影/圆角的
-                // 锚定带，带内绘制由 NC 绘制吞掉兜底
-                clientRect.top += 1;
-                if (!OsInfo.IsWin11OrNewer)
-                {
-                    clientRect.left += 1;
-                    clientRect.right -= 1;
-                    clientRect.bottom -= 1;
-                }
-            }
-        }
-
-        /// <summary>
-        /// 顶带内缩：最大化=系统边框高；normal 顶锚 Win11 0px（DWM 边框画
-        /// 在框架外缘不依赖内缩）、Win10 1px（DWM 画的激活黑边/阴影需要顶带）。
-        /// </summary>
-        private static int GetClientTopInset(bool isMaximized, int frameY)
-            => isMaximized ? frameY : (OsInfo.IsWin11OrNewer ? 0 : 1);
-
-        /// <summary>隐形 resize 边框厚度（DPI 感知）：系统边框+padding 边框。</summary>
-        private static void GetResizeBorderThickness(nint hwnd, out int horizontal, out int vertical)
-        {
-            uint dpi = NativeMethods.GetDpiForWindow(hwnd);
-            horizontal = GetSystemMetric(SM_CXSIZEFRAME, dpi) + GetSystemMetric(SM_CXPADDEDBORDER, dpi);
-            vertical = GetSystemMetric(SM_CYSIZEFRAME, dpi) + GetSystemMetric(SM_CXPADDEDBORDER, dpi);
-            horizontal = Math.Max(1, horizontal);
-            vertical = Math.Max(1, vertical);
-        }
-
-        private static int GetSystemMetric(int metric, uint dpi)
-            => dpi != 0
-                ? NativeMethods.GetSystemMetricsForDpi(metric, dpi)
-                : NativeMethods.GetSystemMetrics(metric);
     }
 }

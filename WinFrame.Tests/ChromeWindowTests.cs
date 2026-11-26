@@ -163,8 +163,8 @@ namespace WinFrame.Tests
         [Fact]
         public void Nc_calc_size_zoomed_aligns_work_area()
         {
-            // 最大化：Win11 内缩恰使客户区=工作区（矩形外悬一圈边框厚）；
-            // Win10 零内缩（矩形即工作区）——对齐同一契约
+            // 最大化：客户区=所在显示器工作区（不分 OS/ResizeMode）——
+            // 不按窗口矩形内缩（外悬量=系统边框度量，按矩形内缩等于赌外悬量）
             StaTestRunner.Run(() =>
             {
                 var window = new ChromeWindow { Width = 300, Height = 200 };
@@ -174,24 +174,122 @@ namespace WinFrame.Tests
                     window.WindowState = System.Windows.WindowState.Maximized;
                     GetClientScreenRect(window.Handle, out RECT client, out _);
 
-                    nint monitor = NativeMethods.MonitorFromWindow(
-                        window.Handle, NativeConstants.MONITOR_DEFAULTTONEAREST);
-                    Assert.NotEqual(0, monitor);
-                    var mi = new MONITORINFO
-                    {
-                        cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(MONITORINFO)),
-                    };
-                    Assert.True(NativeMethods.GetMonitorInfo(monitor, ref mi));
-                    Assert.Equal(mi.rcWork.left, client.left);
-                    Assert.Equal(mi.rcWork.top, client.top);
-                    Assert.Equal(mi.rcWork.right, client.right);
-                    Assert.Equal(mi.rcWork.bottom, client.bottom);
+                    Assert.True(MonitorArea.TryGetWorkArea(window.Handle, out RECT work));
+                    Assert.Equal(work.left, client.left);
+                    Assert.Equal(work.top, client.top);
+                    Assert.Equal(work.right, client.right);
+                    Assert.Equal(work.bottom, client.bottom);
                 }
                 finally
                 {
                     window.Close();
                 }
             });
+        }
+
+        [Fact]
+        public void Maximized_bounds_unified_across_styles()
+        {
+            // 最大化矩形恒为「工作区外扩一圈系统边框」，与默认样式窗口
+            // （系统基准）逐值一致：系统按窗口样式推导，Win10 剥
+            // WS_DLGFRAME（失 WS_CAPTION 语义）/NoResize（无 WS_THICKFRAME）
+            // 时推成「显示器矩形外扩」——盖住任务栏区域且客户区外溢出屏、
+            // 内容四周被裁（本机对照实测）。剥样式一例即 Win10 分支等效回归
+            StaTestRunner.Run(() =>
+            {
+                RECT baseline;
+                var reference = new ChromeWindow { Width = 300, Height = 200 };
+                reference.Show();
+                try
+                {
+                    baseline = MaximizeAndGetBounds(reference);
+                }
+                finally
+                {
+                    reference.Close();
+                }
+
+                var noResize = new ChromeWindow
+                {
+                    Width = 300,
+                    Height = 200,
+                    ResizeMode = System.Windows.ResizeMode.NoResize,
+                };
+                noResize.Show();
+                try
+                {
+                    Assert.Equal(baseline, MaximizeAndGetBounds(noResize));
+                }
+                finally
+                {
+                    noResize.Close();
+                }
+
+                var stripped = new ChromeWindow { Width = 300, Height = 200 };
+                stripped.Show();
+                try
+                {
+                    long style = (long)NativeMethods.GetWindowLongPtr(
+                        stripped.Handle, NativeConstants.GWL_STYLE);
+                    NativeMethods.SetWindowLongPtr(
+                        stripped.Handle, NativeConstants.GWL_STYLE,
+                        (nint)(int)(style & ~(long)NativeConstants.WS_DLGFRAME));
+                    Assert.Equal(baseline, MaximizeAndGetBounds(stripped));
+                }
+                finally
+                {
+                    stripped.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Maximized_bounds_position_is_monitor_relative()
+        {
+            // ptMaxPosition 按相对显示器原点的偏移给：副屏原点为负时若给
+            // 虚拟屏幕绝对坐标，系统换算时再叠一次原点，窗口甩出屏外
+            //（实测副屏在左、显示器 (-2400,148,0,1498) 时窗口左移到 -4809）
+            var monitor = new RECT { left = -2400, top = 148, right = 0, bottom = 1498 };
+            var work = new RECT { left = -2400, top = 148, right = 0, bottom = 1448 };
+            ChromeWindow.ComputeMaximizedBounds(
+                monitor, work, 9, 9, out POINT position, out POINT size);
+            Assert.Equal(-9, position.X);
+            Assert.Equal(-9, position.Y);
+            Assert.Equal(2418, size.X);   // 2400 + 外扩 9×2
+            Assert.Equal(1318, size.Y);   // 1300 + 外扩 9×2
+
+            // 任务栏在左：位置偏移随工作区取正（显示器原点 + 偏移 = 工作区外扩）
+            var leftBarMonitor = new RECT { left = 0, top = 0, right = 1920, bottom = 1200 };
+            var leftBarWork = new RECT { left = 50, top = 0, right = 1920, bottom = 1200 };
+            ChromeWindow.ComputeMaximizedBounds(
+                leftBarMonitor, leftBarWork, 9, 9, out position, out size);
+            Assert.Equal(41, position.X);   // 50 - 9
+            Assert.Equal(-9, position.Y);
+            Assert.Equal(1888, size.X);     // 1870 + 外扩 9×2
+            Assert.Equal(1218, size.Y);     // 1200 + 外扩 9×2
+        }
+
+        // 最大化并核对矩形契约：= 工作区外扩一圈系统边框厚（外扩量=系统
+        // 边框度量，不含任务栏区域的外扩余量之外的部分）
+        private static RECT MaximizeAndGetBounds(ChromeWindow window)
+        {
+            window.WindowState = System.Windows.WindowState.Maximized;
+            NativeMethods.GetWindowRect(window.Handle, out RECT win);
+            Assert.True(MonitorArea.TryGetWorkArea(window.Handle, out RECT work));
+
+            uint dpi = NativeMethods.GetDpiForWindow(window.Handle);
+            int frameX = Math.Max(1,
+                NativeMethods.GetSystemMetricsForDpi(NativeConstants.SM_CXSIZEFRAME, dpi)
+                + NativeMethods.GetSystemMetricsForDpi(NativeConstants.SM_CXPADDEDBORDER, dpi));
+            int frameY = Math.Max(1,
+                NativeMethods.GetSystemMetricsForDpi(NativeConstants.SM_CYSIZEFRAME, dpi)
+                + NativeMethods.GetSystemMetricsForDpi(NativeConstants.SM_CXPADDEDBORDER, dpi));
+
+            Assert.Equal(work.left - frameX, win.left);
+            Assert.Equal(work.top - frameY, win.top);
+            Assert.Equal(work.right + frameX, win.right);
+            Assert.Equal(work.bottom + frameY, win.bottom);
+            return win;
         }
 
         // 客户区矩形转到屏幕坐标（GetClientRect 自 0,0 起，需 ClientToScreen）

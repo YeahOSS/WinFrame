@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using WinFrame.Interop;
+using WinFrame.Native;
 
 namespace WinFrame
 {
@@ -75,12 +76,8 @@ namespace WinFrame
                 if (owner == IntPtr.Zero)
                     return false;
 
-                if (!TryGetMonitorWorkArea(
-                        NativeMethods.MonitorFromWindow(owner, NativeConstants.MONITOR_DEFAULTTONEAREST),
-                        out workArea))
-                {
+                if (!MonitorArea.TryGetWorkArea(owner, out workArea))
                     return false;
-                }
 
                 if (Owner != null && Owner.WindowState == WindowState.Normal)
                     return NativeMethods.GetWindowRect(owner, out container);
@@ -89,24 +86,20 @@ namespace WinFrame
                 return true;
             }
 
-            nint screenMonitor;
             if (owner != IntPtr.Zero)
             {
-                screenMonitor = NativeMethods.MonitorFromWindow(
-                    owner, NativeConstants.MONITOR_DEFAULTTONEAREST);
+                if (!MonitorArea.TryGetWorkArea(owner, out workArea))
+                    return false;
             }
             else if (NativeMethods.GetCursorPos(out POINT cursor))
             {
-                screenMonitor = NativeMethods.MonitorFromPoint(
-                    cursor, NativeConstants.MONITOR_DEFAULTTONEAREST);
+                if (!MonitorArea.TryGetWorkAreaAtPoint(cursor, out workArea))
+                    return false;
             }
             else
             {
                 return false;
             }
-
-            if (!TryGetMonitorWorkArea(screenMonitor, out workArea))
-                return false;
 
             container = workArea;
             return true;
@@ -132,23 +125,6 @@ namespace WinFrame
             // 第二记才写精确矩形（dotnet/wpf#4127 绕行）
             NativeMethods.SetWindowPos(_hwnd, 0, x + 1, y, Math.Max(1, width - 1), height, flags);
             NativeMethods.SetWindowPos(_hwnd, 0, x, y, width, height, flags);
-        }
-
-        private static bool TryGetMonitorWorkArea(nint monitor, out RECT workArea)
-        {
-            workArea = default;
-            if (monitor == 0)
-                return false;
-
-            var monitorInfo = new MONITORINFO
-            {
-                cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO)),
-            };
-            if (!NativeMethods.GetMonitorInfo(monitor, ref monitorInfo))
-                return false;
-
-            workArea = monitorInfo.rcWork;
-            return true;
         }
 
         private static int CenterCoordinate(int start, int end, int length)

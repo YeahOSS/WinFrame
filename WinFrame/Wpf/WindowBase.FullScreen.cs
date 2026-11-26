@@ -67,15 +67,12 @@ namespace WinFrame
             // rcNormalPosition 的单位随工具窗位而变（普通窗=工作区坐标、
             // 工具窗=屏幕坐标），与其余几何 API 的屏幕坐标换算；偏移按
             // 窗口所在显示器取（任务栏在左/顶时 = 任务栏厚度，右/底为 0）
-            var monitor = NativeMethods.MonitorFromWindow(_hwnd, MONITOR_DEFAULTTONEAREST);
-            var mi = new MONITORINFO();
-            mi.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO));
-            if (monitor == 0 || !NativeMethods.GetMonitorInfo(monitor, ref mi))
+            if (!MonitorArea.TryGetBounds(_hwnd, out RECT monitorBounds, out RECT workArea))
                 return;
 
             bool toolWindow = WindowPlacementCoordinates.IsToolWindow(_hwnd);
-            int workDx = mi.rcWork.left - mi.rcMonitor.left;
-            int workDy = mi.rcWork.top - mi.rcMonitor.top;
+            int workDx = workArea.left - monitorBounds.left;
+            int workDy = workArea.top - monitorBounds.top;
 
             if (!_isFullScreenApplied)
             {
@@ -134,7 +131,7 @@ namespace WinFrame
             placement.ptMinPosition = new POINT { X = -1, Y = -1 };
             placement.ptMaxPosition = new POINT { X = -1, Y = -1 };
             placement.rcNormalPosition = WindowPlacementCoordinates.ScreenToWorkspace(
-                mi.rcMonitor, toolWindow, workDx, workDy);
+                monitorBounds, toolWindow, workDx, workDy);
             NativeMethods.SetWindowPlacement(_hwnd, ref placement);
             DwmWindow.SetTransitionsDisabled(_hwnd, false);
             // 显式向 Shell 登记全屏（Chromium 同款：样式启发式探测不可靠）
@@ -170,13 +167,10 @@ namespace WinFrame
                 // 之后从最大化还原时回到原大小。写回值按 placement 单位
                 // （屏幕坐标的还原矩形转回工作区坐标；工具窗原样）
                 int workDx = 0, workDy = 0;
-                var monitor = NativeMethods.MonitorFromWindow(_hwnd, MONITOR_DEFAULTTONEAREST);
-                var mi = new MONITORINFO();
-                mi.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO));
-                if (monitor != 0 && NativeMethods.GetMonitorInfo(monitor, ref mi))
+                if (MonitorArea.TryGetBounds(_hwnd, out RECT monitorBounds, out RECT workArea))
                 {
-                    workDx = mi.rcWork.left - mi.rcMonitor.left;
-                    workDy = mi.rcWork.top - mi.rcMonitor.top;
+                    workDx = workArea.left - monitorBounds.left;
+                    workDy = workArea.top - monitorBounds.top;
                 }
                 var placement = new WINDOWPLACEMENT();
                 placement.length = (uint)Marshal.SizeOf(typeof(WINDOWPLACEMENT));

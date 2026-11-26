@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using WinFrame.Interop;
+using WinFrame.Native;
 using static WinFrame.Interop.NativeConstants;
 
 namespace WinFrame
@@ -734,15 +735,12 @@ namespace WinFrame
         {
             if (IsFullScreen)
             {
-                // 全屏菜单定位=窗口所在显示器左上角（rcMonitor 原点）——
+                // 全屏菜单定位=窗口所在显示器左上角（显示器矩形原点）——
                 // 多屏下主屏 (0,0) 会弹到别的屏幕上
-                var mi = new MONITORINFO();
-                mi.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO));
-                var monitor = NativeMethods.MonitorFromWindow(
-                    _hwnd, MONITOR_DEFAULTTONEAREST);
-                if (monitor != 0 && NativeMethods.GetMonitorInfo(monitor, ref mi))
+                RECT monitorBounds;
+                if (MonitorArea.TryGetBounds(_hwnd, out monitorBounds, out _))
                 {
-                    ShowSystemMenuAt(mi.rcMonitor.left, mi.rcMonitor.top);
+                    ShowSystemMenuAt(monitorBounds.left, monitorBounds.top);
                     return;
                 }
             }

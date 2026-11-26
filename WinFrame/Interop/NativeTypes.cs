@@ -21,6 +21,19 @@ namespace WinFrame.Interop
         public int Y;
     }
 
+    // 窗口尺寸/位置约束（WM_GETMINMAXINFO）：ptMaxSize/ptMaxPosition 为
+    // 最大化矩形（系统按窗口样式推导，可改写），ptMin/MaxTrackSize 为拖拽
+    // 调整的上下限
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MINMAXINFO
+    {
+        public POINT ptReserved;
+        public POINT ptMaxSize;
+        public POINT ptMaxPosition;
+        public POINT ptMinTrackSize;
+        public POINT ptMaxTrackSize;
+    }
+
     // 显示器度量：rcMonitor=显示器矩形，rcWork=工作区（不含任务栏）
     [StructLayout(LayoutKind.Sequential)]
     internal struct MONITORINFO

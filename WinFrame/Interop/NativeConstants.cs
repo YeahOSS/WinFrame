@@ -11,6 +11,9 @@ namespace WinFrame.Interop
         // 背景擦除：默认按窗口类背景刷白客户区（WPF 吞掉自己画），拦截
         // 改用窗口背景擦除即消启动白闪（WindowBase.EraseBackground）
         public const uint WM_ERASEBKGND = 0x0014;
+        // 窗口尺寸/位置约束查询：lParam=MINMAXINFO*，最大化矩形统一入口
+        //（见 ChromeWindow.CalcSize 分片）
+        public const uint WM_GETMINMAXINFO = 0x0024;
         public const uint WM_NCCALCSIZE = 0x0083;
         public const uint WM_NCHITTEST = 0x0084;
         public const uint WM_NCPAINT = 0x0085;

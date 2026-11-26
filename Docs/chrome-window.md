@@ -204,15 +204,18 @@ ESC 取消），求助经帮助请求管线派发：
 | Win10：剥 WS_DLGFRAME | 消白头条/对话框粗边框（保留 WS_BORDER）；Win11 DWM 不看这套样式，不动 |
 | Win10：NoResize 补 WS_THICKFRAME | DWM 阴影依据（Win10 只为带 thickframe 的窗口画阴影） |
 | WM_NCCALCSIZE 四边内缩（恒接管，不走 DefWindowProc） | 标题栏**空间**移除：默认处理按 WS_CAPTION 留顶带，接管后客户区顶到窗口顶（Win11）/顶 1px（Win10）；左右底内缩出隐形 resize 边框（系统边框+padding 厚度，DPI 感知）。返回 0 不用 WVR_\*（防主题/解锁切换整窗重绘致内容瞬移一帧，消费侧实测） |
+| WM_GETMINMAXINFO 改写 ptMaxSize/ptMaxPosition（恒接管，**不吞**） | 最大化矩形统一为「工作区外扩一圈系统边框」。系统按窗口样式推导最大化矩形：带头样式（WS_CAPTION+WS_THICKFRAME）的可调整大小窗口=工作区外扩；Win10 剥 WS_DLGFRAME（失 WS_CAPTION 语义）或 NoResize（无 WS_THICKFRAME）时=**显示器矩形外扩**——窗口盖住任务栏区域（shell 视作全屏收起任务栏）、客户区外溢出屏、内容四周被裁（本机对照实测：同一窗口剥/不剥 WS_DLGFRAME，最大化矩形底边 1159 ↔ 1209）。改写后矩形只跟工作区走，normal 态与 Snap 半屏不受影响；不吞消息（WPF 的 Min/MaxWidth 约束照常）。ptMaxPosition 按**相对显示器原点**的偏移给——系统换算时内部再叠显示器原点，给虚拟屏幕绝对坐标会叠两次，副屏原点为负时窗口甩出屏外（实测副屏在左时左移到 -4809、屏上只剩窄条） |
 
 主题属性抑制只挡绘制、不动框架合成，Win10 残留的框架白条由样式修正处理；
 标题栏空间由 NCCALCSIZE 收掉（绘制+空间合起来才是完整的 chrome 移除）。
 
 NC 几何细节（system 模式恒定，双策略延后）：
 
-- Resize：四边内缩隐形边框；顶带=最大化 ? 系统边框高 :（Win11 ? 0 : 1px）。
-  最大化矩形保持系统默认（外悬出屏幕一圈边框厚），内缩恰使客户区对齐
-  工作区；Win10 最大化零内缩（矩形即工作区，内缩反而露白条）。外悬带的
+- Resize：四边内缩隐形边框；顶带=normal 态 Win11 0px / Win10 1px。
+  **最大化例外**：客户区直接取所在显示器工作区，不按窗口矩形内缩——
+  外悬量=系统边框度量，按矩形内缩等于赌外悬量（Win10 曾按「矩形即工作区」
+  零内缩，实测矩形是显示器外扩，客户区因此外溢）。最大化矩形本身由
+  WM_GETMINMAXINFO 统一为「工作区外扩一圈边框」（见手段表），外悬带的
   视觉收口在「DWM 框架与区域」包（zoomed 区域裁剪）处理。
 - NoResize：顶 1px 锚（Win10 四边 1px）——DWM 阴影/圆角锚定带，带内
   绘制由 NC 绘制吞掉兜底。
@@ -250,8 +253,9 @@ NC 几何细节（system 模式恒定，双策略延后）：
 
 验证：ChromeWindowTests——WTNCA 设置成功（属性只写，uxtheme 无
 GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
-分 OS 样式断言、NCCALCSIZE 三条几何契约（标题栏空间移除/NoResize 顶锚/
-最大化客户区=工作区；Win10 分支待 Win10 环境实测），32 条全绿。
+分 OS 样式断言、NCCALCSIZE 几何契约（标题栏空间移除/NoResize 顶锚/
+最大化客户区=工作区）、最大化矩形契约（Resizable/NoResize/剥 WS_DLGFRAME
+模拟 Win10 样式三例逐值一致），8 条全绿。
 
 ## 标题栏按钮支持
 

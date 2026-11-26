@@ -57,6 +57,22 @@ flowchart LR
 > WM_GETSYSMENU）一律吞掉禁弹；图标区命中降级 Caption（可拖，双击
 > 关窗不吞）。详见 `system-menu.md` 总阀段。
 
+## 子类消费的消息
+
+基座不消费（或按条件放行）后由窗口类型 `OnWndProc` 接管的系统消息。
+当前只有 ChromeWindow 接管一组 NC 消息（细节见 [chrome-window.md](chrome-window.md)）：
+
+| 消息 | 用途 |
+| --- | --- |
+| `WM_GETMINMAXINFO` | 最大化矩形统一为「工作区外扩一圈系统边框」：系统默认按窗口样式推导，Win10 剥 `WS_DLGFRAME`（失 `WS_CAPTION` 语义）/NoResize 无 `WS_THICKFRAME` 时推成「显示器矩形外扩」——窗口盖住任务栏区域且客户区外溢出屏、内容四周被裁。改写 `ptMaxSize`/`ptMaxPosition`，**不吞**（WPF 的 Min/MaxWidth 约束照常）。`ptMaxPosition` 给相对显示器原点的偏移（系统内部再叠原点，给屏幕绝对坐标会叠两次——副屏在左时窗口甩出屏外） |
+| `WM_NCCALCSIZE` | 客户区矩形接管：标题栏空间移除、四边内缩隐形 resize 边框、最大化对齐所在显示器工作区；不调 DefWindowProc（吞，返回 0） |
+| `WM_NCHITTEST` | resize 热区 + HitTest 标注分发（三键/Caption 的 NC 语义） |
+| `WM_NCLBUTTONDOWN`/`WM_NCLBUTTONUP`/`WM_NCLBUTTONDBLCLK`/`WM_NCMOUSELEAVE` | NC 三键捕获-释放判定与 hover/pressed 状态机（HTSYSMENU 图标路径由基座先拦） |
+| `WM_MOUSEMOVE`/`WM_LBUTTONUP` | `SetCapture` 后 NC 族停发、鼠标消息以客户区形式进来：捕获期接管按钮释放与 hover 重查（图标捕获期由基座先拦） |
+| `WM_NCPAINT`、`WM_NCUAHDRAWCAPTION`、`WM_NCUAHDRAWFRAME` | 吞掉主题/DWM 在 NC 带的残余绘制（Win10 恒吞 NCPAINT；全屏非最大化时亦吞） |
+| `WM_NCACTIVATE` | `lParam=-1` 转 DefWindowProc（防激活切换画经典蓝框；`KeepActiveVisuals` 时基座已拦） |
+| `WM_GETTITLEBARINFOEX` | 汇报自绘标题栏元素矩形（Win11 Snap Layout 浮窗锚点） |
+
 ## API 面
 
 | 成员 | 可见性 | 说明 |
