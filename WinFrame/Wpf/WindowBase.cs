@@ -346,6 +346,15 @@ namespace WinFrame
                     HandleExitMenuLoop();
                     break;
 
+                case WM_WINDOWPOSCHANGING:
+                    // 先让子类改写目标矩形（最大化窗口跨屏移动时 Shell 给的
+                    // 尺寸是原屏的），再记录供后续 WM_GETMINMAXINFO /
+                    // WM_NCCALCSIZE 取显示器——那时候窗口矩形尚未更新，
+                    // MonitorFromWindow 仍指向旧屏
+                    OnWindowPosChanging(lParam);
+                    RecordPendingWindowPos(lParam);
+                    break;
+
                 case WM_STYLECHANGING:
                     // 样式写入修正（官方钦定入口：可检查并修改提议样式）：
                     // WPF 的 ResizeMode 变更重算样式位会冲掉按钮属性的写入，

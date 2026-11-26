@@ -22,7 +22,7 @@ flowchart LR
 
 ## WndProc 管线
 
-基座消费二十四条消息，其余转交子类 `OnWndProc(msg, wParam, lParam, ref handled)`；
+基座消费二十五条消息，其余转交子类 `OnWndProc(msg, wParam, lParam, ref handled)`；
 `handled = true` 时返回值即消息结果。
 
 | 消息 | 基座行为 |
@@ -47,6 +47,7 @@ flowchart LR
 | `WM_INITMENUPOPUP` | 弹出菜单即将显示：wParam=本窗口系统菜单句柄即重建刷新（灰显/勾选/默认项加粗/按钮锚点随状态）——`TrackPopupMenu` 家族（标题栏右键/Alt+Space/图标单击/任务栏缩略图，含放行 DefWindowProc 的委托弹出）的实际通知 |
 | `WM_INITMENU` | 同款重建刷新，但只随菜单栏激活送达（无菜单栏的 WPF 窗口恒不触发） |
 | `WM_EXITMENULOOP` | 菜单循环退出=放行弹出收起：收起于图标点击打吞击闩（重发点击只收起不重弹）+双击阈值内执行菜单默认项；自建弹出的收起侧归 TrackPopupMenu 返回/WPF Closed（本消息在其模态内发出，不重复处理） |
+| `WM_WINDOWPOSCHANGING` | 记录目标矩形（`WINDOWPOS`）：`WM_GETMINMAXINFO`/`WM_NCCALCSIZE` 先于窗口移动到达，取显示器须用「即将生效的位置」，按窗口句柄取会拿到旧屏——跨屏最大化时按旧屏工作区算，窗口落不回目标屏（实测 Win+Shift 跨屏后客户区仍是原屏尺寸）。`SWP_NOMOVE`/`SWP_NOSIZE` 置位的分量无意义，按窗口当前矩形补（见 [WindowBase.TargetMonitor.cs](../WinFrame/Wpf/WindowBase.TargetMonitor.cs)） |
 | `WM_STYLECHANGING` | GWL_STYLE 提议样式按三键显隐属性覆写 min/max 能力位（防 ResizeMode 重算冲掉；不吞） |
 | `WM_DPICHANGED` | 生效图标按新 DPI 重解析（不吞） |
 | `WM_DWMCOMPOSITIONCHANGED` | DWM 合成可用性变化（DWM 重启/会话切换等异常态；Win8+ 官方称不再发送，实测仍会到达）：Dispatcher Background 异步重采 `IsDwmEnabled` 并重放 DWM 外观（见 [dwm-appearance.md](dwm-appearance.md)）；排队期间窗口销毁则跳过 |
@@ -64,8 +65,8 @@ flowchart LR
 
 | 消息 | 用途 |
 | --- | --- |
-| `WM_GETMINMAXINFO` | 最大化矩形统一为「工作区外扩一圈系统边框」：系统默认按窗口样式推导，Win10 剥 `WS_DLGFRAME`（失 `WS_CAPTION` 语义）/NoResize 无 `WS_THICKFRAME` 时推成「显示器矩形外扩」——窗口盖住任务栏区域且客户区外溢出屏、内容四周被裁。改写 `ptMaxSize`/`ptMaxPosition`，**不吞**（WPF 的 Min/MaxWidth 约束照常）。`ptMaxPosition` 给相对显示器原点的偏移（系统内部再叠原点，给屏幕绝对坐标会叠两次——副屏在左时窗口甩出屏外） |
-| `WM_NCCALCSIZE` | 客户区矩形接管：标题栏空间移除、四边内缩隐形 resize 边框、最大化对齐所在显示器工作区；不调 DefWindowProc（吞，返回 0） |
+| `WM_GETMINMAXINFO` | 最大化矩形统一为「工作区外扩一圈系统边框」：系统默认按窗口样式推导，Win10 剥 `WS_DLGFRAME`（失 `WS_CAPTION` 语义）/NoResize 无 `WS_THICKFRAME` 时推成「显示器矩形外扩」——窗口盖住任务栏区域且客户区外溢出屏、内容四周被裁。改写 `ptMaxSize`/`ptMaxPosition`，**不吞**（WPF 的 Min/MaxWidth 约束照常）。`ptMaxPosition` 给相对显示器原点的偏移（系统内部再叠原点，给屏幕绝对坐标会叠两次——副屏在左时窗口甩出屏外）。所在显示器按**目标位置**取（`TryGetTargetMonitorBounds`），理由见基座表的 `WM_WINDOWPOSCHANGING` |
+| `WM_NCCALCSIZE` | 客户区矩形接管：标题栏空间移除、四边内缩隐形 resize 边框、最大化对齐**目标位置**所在显示器工作区；不调 DefWindowProc（吞，返回 0） |
 | `WM_NCHITTEST` | resize 热区 + HitTest 标注分发（三键/Caption 的 NC 语义） |
 | `WM_NCLBUTTONDOWN`/`WM_NCLBUTTONUP`/`WM_NCLBUTTONDBLCLK`/`WM_NCMOUSELEAVE` | NC 三键捕获-释放判定与 hover/pressed 状态机（HTSYSMENU 图标路径由基座先拦） |
 | `WM_MOUSEMOVE`/`WM_LBUTTONUP` | `SetCapture` 后 NC 族停发、鼠标消息以客户区形式进来：捕获期接管按钮释放与 hover 重查（图标捕获期由基座先拦） |
@@ -78,6 +79,7 @@ flowchart LR
 | 成员 | 可见性 | 说明 |
 | --- | --- | --- |
 | `Handle` | `protected internal` | HWND；`OnHandleReady` 前为 0 |
+| `TryGetTargetMonitorBounds(out, out)` | `private protected` | 窗口「即将生效」位置所在显示器的显示器矩形与工作区：供 `WM_GETMINMAXINFO`/`WM_NCCALCSIZE` 这类**先于移动**到达的消息取显示器（见 [WindowBase.TargetMonitor.cs](../WinFrame/Wpf/WindowBase.TargetMonitor.cs)） |
 | `IsDwmEnabled` | `protected internal` | DWM 合成状态（按真实查询；DWM 重启窗口期会短暂 false，消息到达后异步重采） |
 | `OnHandleReady()` | `protected virtual` | HWND 就绪通知，子类做样式/DWM 初始化 |
 | `OnWndProc(...)` | `protected virtual` | 子类消息钩子 |

@@ -51,6 +51,9 @@ namespace WinFrame.Interop
         // wParam 类型码 ICON_SMALL2=应用提供的小图标（缺省回落系统生成
         // 图标，XP+ 语义），标题栏显示首选
         public const int ICON_SMALL2 = 2;
+        // 窗口位置尺寸写入提议：lParam=WINDOWPOS*（目标矩形；此时窗口矩形
+        // 尚未更新，是取「即将生效位置」所在显示器的唯一时机）
+        public const uint WM_WINDOWPOSCHANGING = 0x0046;
         // 样式写入提议：wParam=GWL_STYLE/GWL_EXSTYLE 区分，lParam=
         // STYLESTRUCT*（proposed new styles，官方钦定可检查并修改）
         public const uint WM_STYLECHANGING = 0x007C;

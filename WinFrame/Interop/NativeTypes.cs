@@ -57,6 +57,21 @@ namespace WinFrame.Interop
         public RECT rcNormalPosition;
     }
 
+    // 窗口位置尺寸提议（WM_WINDOWPOSCHANGING）：x/y/cx/cy 是**目标**矩形，
+    // 受 flags 的 SWP_NOMOVE/SWP_NOSIZE 约束（置位时对应分量无意义，
+    // 须以窗口当前值为准）
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WINDOWPOS
+    {
+        public nint hwnd;
+        public nint hwndInsertAfter;
+        public int x;
+        public int y;
+        public int cx;
+        public int cy;
+        public uint flags;
+    }
+
     // TrackMouseEvent：dwFlags=TME_* 掩码，dwHoverTime 对 LEAVE 无意义
     [StructLayout(LayoutKind.Sequential)]
     internal struct TRACKMOUSEEVENT

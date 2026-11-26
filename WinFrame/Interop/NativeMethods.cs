@@ -278,6 +278,11 @@ namespace WinFrame.Interop
         [DllImport("user32.dll", ExactSpelling = true)]
         internal static extern nint MonitorFromPoint(POINT ptScreenCoords, uint dwFlags);
 
+        // 矩形所在显示器：传「即将生效的目标矩形」取显示器，绕开窗口矩形
+        // 尚未更新时 MonitorFromWindow 仍指向旧屏的问题
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern nint MonitorFromRect(ref RECT lprc, uint dwFlags);
+
         [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool GetMonitorInfo(nint hMonitor, ref MONITORINFO lpmi);

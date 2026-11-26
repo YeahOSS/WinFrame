@@ -23,13 +23,60 @@ namespace WinFrame
         /// </summary>
         private void ApplyMaximizedBounds(nint lParam)
         {
-            if (!MonitorArea.TryGetBounds(Handle, out RECT monitorBounds, out RECT workArea))
+            // 取「即将生效位置」所在显示器：本消息先于窗口移动到达，按句柄
+            // 取仍是旧屏——跨屏最大化时会按旧屏工作区算最大化矩形，窗口因此
+            // 落不回目标屏（实测 Win+Shift 跨屏后客户区仍是原屏尺寸）
+            if (!TryGetTargetMonitorBounds(out RECT monitorBounds, out RECT workArea))
                 return;
             GetResizeBorderThickness(Handle, out int frameX, out int frameY);
             var info = (MINMAXINFO)Marshal.PtrToStructure(lParam, typeof(MINMAXINFO));
             ComputeMaximizedBounds(monitorBounds, workArea, frameX, frameY,
                 out info.ptMaxPosition, out info.ptMaxSize);
             Marshal.StructureToPtr(info, lParam, false);
+        }
+
+        /// <summary>
+        /// 最大化窗口跨显示器移动（Win+Shift+方向键）时修正目标矩形。
+        ///
+        /// Shell 给的目标矩形是「**目标显示器**位置 + **原显示器**尺寸」——
+        /// 它只搬位置、不重算尺寸（实测日志：副屏位置上带着主屏的
+        /// cx=1938 cy=1168）。不修正则窗口矩形小于目标工作区，而
+        /// WM_NCCALCSIZE 按目标工作区给出的客户区反而**大于**窗口
+        /// （实测 window 1938×1168 / client 2400×1300），客户区被裁，
+        /// 看起来就是「没铺满」。这里按目标显示器的工作区外扩重算，
+        /// 与 WM_GETMINMAXINFO 同一算法。
+        /// </summary>
+        private protected override void OnWindowPosChanging(nint lParam)
+        {
+            // 只在最大化态介入；位置与尺寸都是调用方给的才谈得上跨屏移动
+            if (!IsZoomed)
+                return;
+
+            var pos = (WINDOWPOS)Marshal.PtrToStructure(lParam, typeof(WINDOWPOS));
+            if ((pos.flags & (SWP_NOMOVE | SWP_NOSIZE)) != 0)
+                return;
+
+            var target = new RECT
+            {
+                left = pos.x,
+                top = pos.y,
+                right = pos.x + pos.cx,
+                bottom = pos.y + pos.cy,
+            };
+            if (!MonitorArea.TryGetBoundsAtRect(target, out RECT monitorBounds, out RECT workArea))
+                return;
+
+            GetResizeBorderThickness(Handle, out int frameX, out int frameY);
+            ComputeMaximizedBounds(monitorBounds, workArea, frameX, frameY,
+                out POINT position, out POINT size);
+
+            // ComputeMaximizedBounds 给的是相对显示器原点的偏移（ptMaxPosition
+            // 语义），窗口矩形要的是屏幕绝对坐标
+            pos.x = monitorBounds.left + position.X;
+            pos.y = monitorBounds.top + position.Y;
+            pos.cx = size.X;
+            pos.cy = size.Y;
+            Marshal.StructureToPtr(pos, lParam, false);
         }
 
         /// <summary>
@@ -86,7 +133,8 @@ namespace WinFrame
             // 度量；若按矩形内缩就等于赌外悬量，赌错则客户区外溢——覆盖
             // 任务栏且四周内容出屏被裁（Win10 分支零内缩即此坑，实测）。
             // 取工作区则任何外悬量下客户区都停在任务栏之上
-            if (IsZoomed && MonitorArea.TryGetWorkArea(Handle, out RECT workArea))
+            // 显示器同样取「即将生效位置」所在屏（理由见 ApplyMaximizedBounds）
+            if (IsZoomed && TryGetTargetMonitorBounds(out RECT _, out RECT workArea))
             {
                 clientRect = workArea;
                 return;
