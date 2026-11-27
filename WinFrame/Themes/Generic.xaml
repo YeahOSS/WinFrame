@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:wf="clr-namespace:WinFrame">
+                    xmlns:wf="clr-namespace:WinFrame"
+                    xmlns:wfnative="clr-namespace:WinFrame.Native">
 
     <!-- 标题栏图标字体：Fluent System Icons 五字形子集（MIT，
          microsoft/fluentui-system-icons，开源字体子集工具裁剪）。
@@ -25,7 +26,10 @@
 
     <!-- TitleBarButton / TitleBarToggleButton：纯壳，只承担标题栏
          背景/前景交互（悬停灰/按下深/关闭红/失活灰；默认浅色假设，
-         主题化由使用方换 Style）。图标字形由使用方经 Content 提供 -->
+         主题化由使用方换 Style）。图标字形由使用方经 Content 提供。
+         默认模板四键全用 TitleBarButton（最大化也是普通按钮：原生标题栏
+         按钮无 Toggle 语义）；TitleBarToggleButton 保留给使用方做自定义
+         双态按钮 -->
     <Style TargetType="{x:Type wf:TitleBarButton}">
         <!-- 触摸场景使用方换 Style 拉宽（库高度规范 32/触摸 48） -->
         <Setter Property="Width" Value="48" />
@@ -179,16 +183,25 @@
                                  整体镜像，位图内容会跟着左右翻转（带方向
                                  语义的图标会反），复位即抵消该次翻转；元素
                                  位置由父级排布决定，不受自身 FlowDirection
-                                 影响（实测复位前后屏幕矩形一致） -->
-                            <Image Grid.Column="0"
-                                   wf:ChromeWindow.HitTest="SystemMenu"
-                                   FlowDirection="LeftToRight"
-                                   Width="16" Height="16"
-                                   Margin="0,0,8,0"
-                                   VerticalAlignment="Center"
-                                   Source="{Binding EffectiveIcon, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}">
-                                <Image.Style>
-                                    <Style TargetType="{x:Type Image}">
+                                 影响（实测复位前后屏幕矩形一致）。
+                                 图标载体用 Rectangle+ImageBrush 而非 Image：
+                                 Image 自带 ImageAutomationPeer，会在 UIA 树里
+                                 留一个无名节点（localizedType 未本地化，屏幕
+                                 阅读器读作英文 "image"）——原生标题栏图标不进
+                                 UIA 树；Shape 系列不创建 peer，故选它（Stretch
+                                 显式补 Uniform，对齐 Image 默认缩放） -->
+                            <Rectangle Grid.Column="0"
+                                       wf:ChromeWindow.HitTest="SystemMenu"
+                                       FlowDirection="LeftToRight"
+                                       Width="16" Height="16"
+                                       Margin="0,0,8,0"
+                                       VerticalAlignment="Center">
+                                <Rectangle.Fill>
+                                    <ImageBrush ImageSource="{Binding EffectiveIcon, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}"
+                                                Stretch="Uniform" />
+                                </Rectangle.Fill>
+                                <Rectangle.Style>
+                                    <Style TargetType="{x:Type Rectangle}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding ShowIcon, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
                                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -198,8 +211,8 @@
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </Image.Style>
-                            </Image>
+                                </Rectangle.Style>
+                            </Rectangle>
                             <!-- 中区内容槽：Content 默认经样式绑定窗口 Title，
                                  可设任意自定义标题栏内容；前景经 TextElement
                                  继承（失活触发器统一变灰）；显隐由 ShowTitle
@@ -209,30 +222,45 @@
                                               VerticalAlignment="Center" />
                             <!-- 按钮组字形=Content 字符串（标题栏图标字体），
                                  字体在样式实现层局部定义，控件不感知图标。
-                                 帮助键无 Command：点击经 NC 命中进帮助模式
-                                 （与原生"?"同语义），默认隐藏（ShowHelpButton
-                                 驱动）；不复刻原生与 min/max 的互斥 -->
+                                 帮助键：NC 命中进帮助模式（与原生"?"同语义）；
+                                 命令通道（EnterHelpModeCommand）接 UIA Invoke
+                                 与客户区路由点击；默认隐藏（ShowHelpButton
+                                 驱动）；不复刻原生与 min/max 的互斥。
+                                 UIA：Name 取系统同源本地化文案（x:Static 引用
+                                 CaptionButtonTexts，oleaccrc.dll 字符串表），
+                                 AutomationId 用系统约定英文标识；最大化键的
+                                 名/id 随窗口状态在「最大化 / 还原」间切换
+                                 （见模板触发器） -->
                             <StackPanel Grid.Column="2" Orientation="Horizontal">
                                 <wf:TitleBarButton x:Name="HelpButton"
                                                    wf:ChromeWindow.HitTest="Help"
+                                                   AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Help}"
+                                                   AutomationProperties.AutomationId="Help"
                                                    FontFamily="{StaticResource TitleBar.IconFont}"
                                                    FontSize="16"
                                                    Content="&#xF63F;"
+                                                   Command="{Binding EnterHelpModeCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}"
                                                    Visibility="Collapsed" />
                                 <wf:TitleBarButton x:Name="MinimizeButton"
                                                    wf:ChromeWindow.HitTest="Minimize"
+                                                   AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Minimize}"
+                                                   AutomationProperties.AutomationId="Minimize"
                                                    FontFamily="{StaticResource TitleBar.IconFont}"
                                                    FontSize="16"
                                                    Content="&#xF02B7;"
                                                    Command="{Binding MinimizeCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
-                                <wf:TitleBarToggleButton x:Name="MaximizeButton"
-                                                         wf:ChromeWindow.HitTest="Maximize"
-                                                         FontFamily="{StaticResource TitleBar.IconFont}"
-                                                         FontSize="16"
-                                                         Content="&#xF533;"
-                                                         Command="{Binding MaximizeRestoreCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
+                                <wf:TitleBarButton x:Name="MaximizeButton"
+                                                   wf:ChromeWindow.HitTest="Maximize"
+                                                   AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Maximize}"
+                                                   AutomationProperties.AutomationId="Maximize"
+                                                   FontFamily="{StaticResource TitleBar.IconFont}"
+                                                   FontSize="16"
+                                                   Content="&#xF533;"
+                                                   Command="{Binding MaximizeRestoreCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
                                 <wf:TitleBarButton x:Name="CloseButton"
                                                    wf:ChromeWindow.HitTest="Close"
+                                                   AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Close}"
+                                                   AutomationProperties.AutomationId="Close"
                                                    FontFamily="{StaticResource TitleBar.IconFont}"
                                                    FontSize="16"
                                                    Content="&#xF369;"
@@ -275,8 +303,11 @@
                             <Setter TargetName="TitleContent" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="Maximized">
-                            <Setter TargetName="MaximizeButton" Property="IsChecked" Value="True" />
                             <Setter TargetName="MaximizeButton" Property="Content" Value="&#xEB95;" />
+                            <!-- 原生同款：最大化态名/id 切「还原 / Restore」
+                                 （还原后触发器撤销，回落上方声明值） -->
+                            <Setter TargetName="MaximizeButton" Property="AutomationProperties.Name" Value="{x:Static wfnative:CaptionButtonTexts.Restore}" />
+                            <Setter TargetName="MaximizeButton" Property="AutomationProperties.AutomationId" Value="Restore" />
                         </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

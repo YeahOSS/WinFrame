@@ -335,8 +335,9 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
   纯壳，不带图标特性、默认模板 Content 留空，只承担标题栏背景/前景的
   交互呈现（悬停灰/按下深/关闭红/失活灰；关闭红在 NC 与客户区两条
   路由下都生效——Close 标注 × IsMouseOver/IsPressed 组合同走通知色）。
-  最大化按钮是双态按钮，
-  `IsChecked` 由模板跟随 WindowState 并切换 Content 字形。
+  默认模板四键均为 `TitleBarButton`（最大化也是普通按钮：原生标题栏
+  按钮无 Toggle 语义，UIA 上无 TogglePattern）；字形由模板触发器跟随
+  WindowState 切换。`TitleBarToggleButton` 保留给使用方做自定义双态按钮。
   图标字形由使用方经 Content 提供（三键字形在 TitleBar 模板中局部定义）。
 - ChromeWindow 默认模板（`Themes/Generic.xaml`）=TitleBar+ContentPresenter
   +resize 手柄（原生 ResizeGrip，右下角浮层，CanResizeWithGrip）。

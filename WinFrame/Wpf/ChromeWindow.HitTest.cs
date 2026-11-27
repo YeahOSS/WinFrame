@@ -386,7 +386,7 @@ namespace WinFrame
             else if (releaseHit == HitTestCode.Close)
                 CloseCommand.Execute(null);
             else if (releaseHit == HitTestCode.Help)
-                EnterHelpMode(); // 与原生"?"按钮同语义：进帮助模式而非直发命令
+                EnterHelpModeCommand.Execute(null); // 与原生"?"同语义：进帮助模式而非直发请求
         }
 
         private IntPtr HandleNcMouseLeave()

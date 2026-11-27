@@ -346,7 +346,7 @@ namespace WinFrame.Tests
                 window.Show();
                 try
                 {
-                    var maxButton = FindVisual<TitleBarToggleButton>(window,
+                    var maxButton = FindVisual<TitleBarButton>(window,
                         b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
                     Assert.NotNull(maxButton);
 
@@ -460,7 +460,7 @@ namespace WinFrame.Tests
                 window.Show();
                 try
                 {
-                    var maxButton = FindVisual<TitleBarToggleButton>(window,
+                    var maxButton = FindVisual<TitleBarButton>(window,
                         b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
                     var closeButton = FindVisual<TitleBarButton>(window,
                         b => ChromeWindow.GetHitTest(b) == HitTestCode.Close);
@@ -546,8 +546,8 @@ namespace WinFrame.Tests
                     Assert.Equal("TB", titleBar.Content);
                     // 四键含默认隐藏的帮助键（ShowHelpButton 驱动）
                     Assert.Equal(4, CountCaptionButtons(window));
-                    // 最大化是双态按钮（TitleBarToggleButton）
-                    Assert.NotNull(FindVisual<TitleBarToggleButton>(window,
+                    // 最大化键是普通按钮（原生标题栏按钮无 Toggle 语义）
+                    Assert.NotNull(FindVisual<TitleBarButton>(window,
                         b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize));
                 }
                 finally
@@ -630,27 +630,25 @@ namespace WinFrame.Tests
         }
 
         [Fact]
-        public void Maximize_toggle_tracks_window_state()
+        public void Maximize_glyph_tracks_window_state()
         {
-            // 双态按钮跟随窗口状态：IsChecked 与字形随最大化/还原切换
+            // 最大化键字形跟随窗口状态（普通 TitleBarButton，无 IsChecked/
+            // Toggle 语义——原生标题栏按钮同款）
             StaTestRunner.Run(() =>
             {
                 var window = new ChromeWindow { Width = 400, Height = 260 };
                 window.Show();
                 try
                 {
-                    var max = FindVisual<TitleBarToggleButton>(window,
+                    var max = FindVisual<TitleBarButton>(window,
                         b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
                     Assert.NotNull(max);
-                    Assert.False(max.IsChecked);
                     Assert.Equal(MaximizeGlyph, GlyphText(max));
 
                     window.WindowState = WindowState.Maximized;
-                    Assert.True(max.IsChecked);
                     Assert.Equal(RestoreGlyph, GlyphText(max));
 
                     window.WindowState = WindowState.Normal;
-                    Assert.False(max.IsChecked);
                     Assert.Equal(MaximizeGlyph, GlyphText(max));
                 }
                 finally
@@ -671,7 +669,7 @@ namespace WinFrame.Tests
                 try
                 {
                     var min = FindVisual<TitleBarButton>(window, b => ChromeWindow.GetHitTest(b) == HitTestCode.Minimize);
-                    var max = FindVisual<TitleBarToggleButton>(window, b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
+                    var max = FindVisual<TitleBarButton>(window, b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
                     var close = FindVisual<TitleBarButton>(window, b => ChromeWindow.GetHitTest(b) == HitTestCode.Close);
                     Assert.Equal(Visibility.Collapsed, min.Visibility);
                     Assert.Equal(Visibility.Collapsed, max.Visibility);

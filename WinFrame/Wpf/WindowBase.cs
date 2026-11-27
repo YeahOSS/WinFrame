@@ -38,6 +38,9 @@ namespace WinFrame
                 if (!ShowCloseButton) return;
                 ExecuteSystemCommand(SC_CLOSE, WindowState.Normal);
             });
+            // 帮助键命令通道：UIA Invoke 与客户区路由点击经此进入帮助模式
+            //（NC 命中路径由 ChromeWindow 直接进模式，不经过本命令，不双触发）
+            EnterHelpModeCommand = new RelayCommand(EnterHelpMode);
 
             // F1 默认帮助处理：挂在标准帮助命令上，仅帮助管线有消费者时
             // 认领（内部绑定，消费侧自建绑定经路由命令优先级让位）

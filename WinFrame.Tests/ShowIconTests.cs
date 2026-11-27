@@ -109,15 +109,16 @@ namespace WinFrame.Tests
                 window.Show();
                 try
                 {
-                    var image = FindVisual<Image>(window, null);
-                    Assert.NotNull(image);
-                    Assert.Equal(Visibility.Visible, image.Visibility);
+                    var icon = FindVisual<FrameworkElement>(
+                        window, e => ChromeWindow.GetHitTest(e) == HitTestCode.SystemMenu);
+                    Assert.NotNull(icon);
+                    Assert.Equal(Visibility.Visible, icon.Visibility);
 
                     window.ShowIcon = false;
-                    Assert.Equal(Visibility.Collapsed, image.Visibility);
+                    Assert.Equal(Visibility.Collapsed, icon.Visibility);
 
                     window.ShowIcon = true;
-                    Assert.Equal(Visibility.Visible, image.Visibility);
+                    Assert.Equal(Visibility.Visible, icon.Visibility);
                 }
                 finally
                 {

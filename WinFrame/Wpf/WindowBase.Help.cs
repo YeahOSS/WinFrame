@@ -90,6 +90,15 @@ namespace WinFrame
                 new PropertyMetadata(null));
 
         /// <summary>
+        /// 进入上下文帮助模式（问号光标，下一次客户区点击=求助点，ESC 取消；
+        /// 与原生"?"按钮同语义）。自绘帮助键的 Command 通道：UIA Invoke 与
+        /// 客户区路由点击经此进入（NC 命中路径直接进模式，不经过命令，不双
+        /// 触发）。区别于 <see cref="HelpCommand"/>——后者是帮助请求本身的
+        /// 出口（携带 HelpTopic），本命令只负责进入求助模式、不派发请求。
+        /// </summary>
+        public ICommand EnterHelpModeCommand { get; }
+
+        /// <summary>
         /// 帮助请求通知（恒触发）：与 <see cref="HelpCommand"/> 同次触发、
         /// 互不压制（Button.Click + Command 同款双触发语义）。
         /// </summary>

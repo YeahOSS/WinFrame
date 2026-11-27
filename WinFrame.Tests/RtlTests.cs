@@ -268,8 +268,10 @@ namespace WinFrame.Tests
                 FlowDirection = direction,
             };
 
-        private static Image FindIcon(ChromeWindow window)
-            => FindVisual<Image>(window, i => ChromeWindow.GetHitTest(i) == HitTestCode.SystemMenu);
+        // 图标载体：模板里标 HitTest=SystemMenu 的元素（Shape 而非 Image——
+        // Image 自带 ImageAutomationPeer，会往 UIA 树里多挂一个无名节点）
+        private static FrameworkElement FindIcon(ChromeWindow window)
+            => FindVisual<FrameworkElement>(window, i => ChromeWindow.GetHitTest(i) == HitTestCode.SystemMenu);
 
         private static FrameworkElement FindButton(ChromeWindow window, HitTestCode hitTest)
             => FindVisual<FrameworkElement>(window, b => ChromeWindow.GetHitTest(b) == hitTest);
@@ -336,7 +338,7 @@ namespace WinFrame.Tests
             try
             {
                 window.UpdateLayout();
-                Image icon = FindIcon(window);
+                FrameworkElement icon = FindIcon(window);
                 Assert.NotNull(icon);
 
                 DpiScale dpi = VisualTreeHelper.GetDpi(window);

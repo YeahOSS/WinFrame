@@ -390,6 +390,11 @@ namespace WinFrame.Interop
         public const byte AC_SRC_OVER = 0x00;
         public const byte AC_SRC_ALPHA = 0x01;
 
+        // ── 模块加载（LoadLibraryEx dwFlags） ──
+
+        // 只映射资源段：不执行 DllMain、不解析导入（读字符串资源用）
+        public const uint LOAD_LIBRARY_AS_DATAFILE = 0x00000002;
+
         // ── GDI ──
         public const uint SRCCOPY = 0x00CC0020;
         public const uint BI_RGB = 0;

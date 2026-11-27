@@ -478,6 +478,20 @@ namespace WinFrame.Interop
         [DllImport("ole32.dll", ExactSpelling = true)]
         internal static extern void CoTaskMemFree(nint pv);
 
+        // ── 字符串资源（LoadString；标题栏按钮本地化语义名）──
+
+        // LOAD_LIBRARY_AS_DATAFILE：只映射资源段，不跑 DllMain、不解析导入
+        //（oleaccrc.dll 无导出且默认不在进程里，按数据文件加载最轻）
+        [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        internal static extern nint LoadLibraryEx(string lpFileName, nint hFile, uint dwFlags);
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        internal static extern bool FreeLibrary(nint hModule);
+
+        // 返回拷入缓冲区的字符数（不含结尾 NUL）；资源缺失返回 0
+        [DllImport("user32.dll", EntryPoint = "LoadStringW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        internal static extern int LoadString(nint hInstance, uint uID, StringBuilder lpBuffer, int cchBufferMax);
+
         // ── kernel32.dll（全局内存，HGLOBAL 介质）──
 
         // 失败返回 0（GMEM_MOVEABLE|GMEM_ZEROINIT 得到零初始化内存块）

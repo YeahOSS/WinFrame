@@ -386,9 +386,9 @@ namespace WinFrame.Tests
             return button;
         }
 
-        private static TitleBarToggleButton FindMaximizeButton(ChromeWindow window)
+        private static TitleBarButton FindMaximizeButton(ChromeWindow window)
         {
-            var button = FindVisual<TitleBarToggleButton>(window,
+            var button = FindVisual<TitleBarButton>(window,
                 b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
             Assert.NotNull(button);
             return button;
