@@ -73,6 +73,10 @@ namespace WinFrame.Interop
         // 顶层 DPI 变化（每监视器 DPI）：wParam=新 DPI（x 低 16 位/y 高 16 位），
         // 图标按新 DPI 重解析
         public const uint WM_DPICHANGED = 0x02E0;
+        // 系统设置变化（高对比度、SPI_SETBORDER 等）与主题变化：同 DPI
+        // 下的系统度量也会变，按 DPI 键的边框厚度缓存需同步失效
+        public const uint WM_SETTINGCHANGE = 0x001A;
+        public const uint WM_THEMECHANGED = 0x031D;
 
         // 窗口位置/尺寸变更后（跨屏移动/缩放必过；DPI 复查的可靠时机，
         // 见 WindowBase 的 WM_DPICHANGED 注释）

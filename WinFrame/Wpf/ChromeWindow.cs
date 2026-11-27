@@ -185,6 +185,15 @@ namespace WinFrame
                     handled = true;
                     return NativeMethods.DefWindowProc(Handle, WM_NCACTIVATE, wParam, -1);
 
+                case WM_SETTINGCHANGE:
+                case WM_THEMECHANGED:
+                    // 同 DPI 下的系统度量也会变（高对比度/主题切换、
+                    // SPI_SETBORDER、DWM 合成）：resize 边框厚度缓存不能
+                    // 只按 DPI 失效，否则客户区内缩/命中热区/最大化矩形
+                    // 会继续用旧度量
+                    InvalidateFrameMetrics();
+                    break;
+
                 case WM_GETTITLEBARINFOEX:
                     return HandleGetTitleBarInfoEx(lParam, ref handled);
             }

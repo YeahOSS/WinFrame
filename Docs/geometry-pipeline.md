@@ -24,7 +24,7 @@ Interop 层，见 `NativeMethods.MakeLParam`。
 
 | 值 | 位置 | 失效条件 | 理由 |
 | --- | --- | --- | --- |
-| 隐形 resize 边框厚度 | `ChromeWindow` 实例（按 DPI） | `OnDpiChanged`（DPI 复查在 `WM_WINDOWPOSCHANGED`，见 [window-base-pipeline.md](window-base-pipeline.md)） | 原每次现算 3 次 P/Invoke（`GetDpiForWindow` + `GetSystemMetricsForDpi` ×2），而 NCCALCSIZE / GETMINMAXINFO / NCHITTEST 三处都会调 |
+| 隐形 resize 边框厚度 | `ChromeWindow` 实例（按 DPI） | `OnDpiChanged`（DPI 复查在 `WM_WINDOWPOSCHANGED`，见 [window-base-pipeline.md](window-base-pipeline.md)）；`WM_SETTINGCHANGE`/`WM_THEMECHANGED`（同 DPI 下的高对比度/主题/`SPI_SETBORDER`/DWM 合成变化） | 原每次现算 3 次 P/Invoke（`GetDpiForWindow` + `GetSystemMetricsForDpi` ×2），而 NCCALCSIZE / GETMINMAXINFO / NCHITTEST 三处都会调 |
 | 客户区标注元素 | `ChromeWindow` 实例 | 任何 `HitTest` 标注写入（全局版本号）；可见性实时读 `IsVisible` | 见下节 |
 
 边框厚度按**窗口实例**而非静态缓存：多显示器不同 DPI 下各窗口互不干扰。

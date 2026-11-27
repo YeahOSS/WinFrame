@@ -55,6 +55,14 @@ namespace WinFrame
 
         private bool _sizeToContentRemeasureQueued;
 
+        // 本次重测后是否重放启动定位：只有启动首帧修正需要。运行期从
+        // Manual 打开 SizeToContent 时窗口位置已由用户掌控，重放会把
+        // 已挪走的 CenterScreen/CenterOwner 窗口拉回启动居中位
+        private bool _remeasureShouldReposition;
+
+        // 重定位排队句柄：关窗前可取消（排队回调不得再作用于已关闭窗口）
+        private DispatcherOperation _startupRepositionOperation;
+
         // 首帧修正期间暂存的 SizeToContent（Manual = 无暂存）
         private SizeToContent _deferredSizeToContent;
 
@@ -85,6 +93,9 @@ namespace WinFrame
                 return size;
 
             _sizeToContentRemeasureQueued = true;
+            // 启动首帧修正（Prepare 已执行）才在重测后重放启动定位；
+            // 运行期从 Manual 打开 SizeToContent 不重定位
+            _remeasureShouldReposition = _deferredSizeToContent != SizeToContent.Manual;
             Dispatcher.BeginInvoke(
                 DispatcherPriority.Loaded, new RemeasureCallback(RemeasureForActualNonClient));
             return size;
@@ -94,11 +105,27 @@ namespace WinFrame
         {
             InvalidateMeasure();
             UpdateLayout();
+            if (!_remeasureShouldReposition)
+                return;
+            // 用户正在拖拽/调整：不打断（SetWindowPos 会抢走交互）
+            if (SizeMoveState != SizeMoveState.None)
+                return;
             // 重测改写了窗口高度：启动定位是按旧尺寸算的。HWND 尺寸要到
             // 下一拍才落定（此刻 GetWindowRect 还是旧值，居中会被「位置
             // 没变」直接跳过），故再排一拍到渲染之后执行
-            Dispatcher.BeginInvoke(
+            _startupRepositionOperation = Dispatcher.BeginInvoke(
                 DispatcherPriority.Background, new RemeasureCallback(ReapplyStartupPosition));
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            // 关窗后不再重放启动定位（排队回调可能晚于 Closed 执行）
+            if (_startupRepositionOperation != null)
+            {
+                _startupRepositionOperation.Abort();
+                _startupRepositionOperation = null;
+            }
+            base.OnClosed(e);
         }
 
         /// <summary>

@@ -184,11 +184,12 @@ namespace WinFrame
         /// </summary>
         private static int NormalClientTopInset => OsInfo.IsWin11OrNewer ? 0 : 1;
 
-        // 隐形 resize 边框厚度缓存：系统度量在同 DPI 下是常量，而这个值在
-        // WM_NCCALCSIZE（拖动/缩放每帧）、WM_GETMINMAXINFO、WM_NCHITTEST
-        // （鼠标移动每帧）里都要用——每次现算要 3 次 P/Invoke
-        // （GetDpiForWindow + GetSystemMetricsForDpi ×2）。按窗口实例缓存，
-        // WM_DPICHANGED 置零失效（见 OnWndProc）。
+        // 隐形 resize 边框厚度缓存：该值在 WM_NCCALCSIZE（拖动/缩放每帧）、
+        // WM_GETMINMAXINFO、WM_NCHITTEST（鼠标移动每帧）里都要用——每次
+        // 现算要 3 次 P/Invoke（GetDpiForWindow + GetSystemMetricsForDpi ×2）。
+        // 按窗口实例缓存；失效：DPI 变化（按新 DPI 重算），以及**同 DPI 下**
+        // 的系统度量/主题变化（高对比度、SPI_SETBORDER、DWM 合成——
+        // WM_SETTINGCHANGE/WM_THEMECHANGED，见 OnWndProc）。
         private uint _frameMetricsDpi;
         private int _frameMetricsX;
         private int _frameMetricsY;
@@ -217,11 +218,18 @@ namespace WinFrame
             }
         }
 
-        /// <summary>DPI 变化：边框度量缓存失效（WM_DPICHANGED 调用）。</summary>
+        /// <summary>
+        /// 边框度量缓存失效：DPI 变化（OnDpiChanged）与同 DPI 下的系统
+        /// 度量/主题变化（WM_SETTINGCHANGE/WM_THEMECHANGED，见 OnWndProc）
+        /// 共用。
+        /// </summary>
         private void InvalidateFrameMetrics()
         {
             _frameMetricsDpi = 0;
         }
+
+        // 缓存键（internal 供测试断言失效）
+        internal uint FrameMetricsDpi => _frameMetricsDpi;
 
         private static int GetSystemMetric(int metric, uint dpi)
             => dpi != 0
