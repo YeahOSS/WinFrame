@@ -58,6 +58,17 @@ namespace WinFrame
         // 首帧修正期间暂存的 SizeToContent（Manual = 无暂存）
         private SizeToContent _deferredSizeToContent;
 
+        // Prepare 写入前的本地值与写入值：恢复时只回滚本修正写过的轴，
+        // 且仅当本地值仍是写入值（消费方没改过）。SizeToContent.Height
+        // 时 Width 归消费方管，无条件置 NaN 会覆盖显式尺寸与绑定。
+        private object _savedWidthLocal;
+        private object _savedHeightLocal;
+        private object _savedSizeToContentLocal;
+        private bool _preparedWidth;
+        private bool _preparedHeight;
+        private double _writtenWidth;
+        private double _writtenHeight;
+
         // net30 无无参 Action：命名委托替代（同 RelayCommand 的做法）
         private delegate void SizeToContentRestoreCallback();
 
@@ -100,34 +111,119 @@ namespace WinFrame
         /// </summary>
         private void PrepareSizeToContentFirstFrame()
         {
+            _savedSizeToContentLocal = ReadLocalValue(SizeToContentProperty);
             _deferredSizeToContent = SizeToContent;
             SizeToContent = SizeToContent.Manual;
 
             ApplyTemplate();
+            // GetChild 在无子视觉时抛 ArgumentOutOfRange（该 API 不返回
+            // null）：空模板（自定义 ControlTemplate）直接放弃修正
+            if (VisualTreeHelper.GetChildrenCount(this) == 0)
+                return;
             if (!(VisualTreeHelper.GetChild(this, 0) is FrameworkElement root))
                 return;
             if (!TryGetClientInsets(out Thickness insets))
                 return;
 
-            // 无限约束测出内容自然尺寸（与 WPF 在 SizeToContent 下的测量同语义）
-            root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            // 单轴模式只放开该轴：WPF 在 SizeToContent.Width/Height 下对
+            // 固定轴仍按窗口可用尺寸约束，两轴都按无限测量会把换行内容
+            // 测成一行（固定轴尺寸严重偏小），恢复后重测才跳回——正是
+            // 本修正要消除的启动跳动
+            bool autoWidth = _deferredSizeToContent != SizeToContent.Height;
+            bool autoHeight = _deferredSizeToContent != SizeToContent.Width;
+
             uint dpi = NativeMethods.GetDpiForWindow(Handle);
             double scale = dpi != 0 ? dpi / 96.0 : 1.0;
-            if (_deferredSizeToContent != SizeToContent.Height)
-                Width = root.DesiredSize.Width + ((insets.Left + insets.Right) / scale);
-            if (_deferredSizeToContent != SizeToContent.Width)
-                Height = root.DesiredSize.Height + ((insets.Top + insets.Bottom) / scale);
+            NativeMethods.GetClientRect(Handle, out RECT clientRect);
+            Size available = new Size(
+                (clientRect.right - clientRect.left) / scale,
+                (clientRect.bottom - clientRect.top) / scale);
+            root.Measure(new Size(
+                autoWidth ? double.PositiveInfinity : available.Width,
+                autoHeight ? double.PositiveInfinity : available.Height));
+
+            double width = root.DesiredSize.Width + ((insets.Left + insets.Right) / scale);
+            double height = root.DesiredSize.Height + ((insets.Top + insets.Bottom) / scale);
+
+            // 自动轴按内容定尺寸；固定轴未显式设置（未设/NaN）时 Manual
+            // 过渡期 WPF 同样按「内容 + 缓存 NC」自算，也要写实测值——
+            // 只写自动轴的话首帧仍多一个系统标题栏。显式值/绑定的轴不碰
+            //（写入会摘掉绑定，恢复时按保存值还原）。
+            if (autoWidth || IsUnsetOrNaN(ReadLocalValue(WidthProperty)))
+            {
+                _savedWidthLocal = ReadLocalValue(WidthProperty);
+                _writtenWidth = width;
+                _preparedWidth = true;
+                Width = width;
+            }
+            if (autoHeight || IsUnsetOrNaN(ReadLocalValue(HeightProperty)))
+            {
+                _savedHeightLocal = ReadLocalValue(HeightProperty);
+                _writtenHeight = height;
+                _preparedHeight = true;
+                Height = height;
+            }
+        }
+
+        // 固定轴是否显式设置：UnsetValue（未设）与显式 NaN 都视为未设；
+        // 绑定/其他表达式不算（不覆盖，保留其行为）
+        private static bool IsUnsetOrNaN(object localValue)
+        {
+            if (localValue == DependencyProperty.UnsetValue)
+                return true;
+            return localValue is double value && double.IsNaN(value);
         }
 
         private void RestoreSizeToContent()
         {
-            if (_deferredSizeToContent == SizeToContent.Manual)
+            SizeToContent deferred = _deferredSizeToContent;
+            if (deferred == SizeToContent.Manual)
                 return;
-            SizeToContent = _deferredSizeToContent;
             _deferredSizeToContent = SizeToContent.Manual;
-            // 手动尺寸交还 WPF（SizeToContent 下本就不生效，置 NaN 不留脏值）
-            Width = double.NaN;
-            Height = double.NaN;
+
+            // 只回滚本修正实际写过的轴（见 Prepare）：无条件把两轴置 NaN
+            // 会覆盖消费方显式设置的另一轴（SizeToContent.Height +
+            // Width=400 时宽度归调用方管）。消费方在 Show 后改过该轴的
+            //（本地值已不是写入值）保留其修改。
+            RestorePreparedValue(WidthProperty, _preparedWidth, _savedWidthLocal, _writtenWidth);
+            RestorePreparedValue(HeightProperty, _preparedHeight, _savedHeightLocal, _writtenHeight);
+            _preparedWidth = _preparedHeight = false;
+            _savedWidthLocal = _savedHeightLocal = null;
+
+            // 恢复 SizeToContent：仍是 Prepare 写下的 Manual 才还原，
+            // 消费方在 Show 后改了 SizeToContent 就尊重其设置
+            if (SizeToContent == SizeToContent.Manual)
+                RestoreProperty(SizeToContentProperty, _savedSizeToContentLocal);
+            _savedSizeToContentLocal = null;
+        }
+
+        private void RestorePreparedValue(
+            DependencyProperty property, bool prepared, object saved, double written)
+        {
+            if (!prepared)
+                return;
+            object current = ReadLocalValue(property);
+            // 本地值已不是本修正写入的值：消费方改过，保留
+            if (!(current is double value) || value != written)
+                return;
+            RestoreProperty(property, saved);
+        }
+
+        // 还原本地值：未设 → ClearValue（样式/默认值随之恢复）、绑定 →
+        // 重新挂回（Prepare 的 SetValue 把原绑定摘掉了）
+        private void RestoreProperty(DependencyProperty property, object saved)
+        {
+            var binding = saved as System.Windows.Data.BindingExpression;
+            if (binding != null)
+            {
+                System.Windows.Data.BindingOperations.SetBinding(
+                    this, property, binding.ParentBinding);
+                return;
+            }
+            if (saved == DependencyProperty.UnsetValue)
+                ClearValue(property);
+            else
+                SetValue(property, saved);
         }
     }
 }

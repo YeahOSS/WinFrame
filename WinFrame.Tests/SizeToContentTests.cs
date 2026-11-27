@@ -344,6 +344,214 @@ namespace WinFrame.Tests
             });
         }
 
+        [Fact]
+        public void SizeToContent_height_only_keeps_explicit_width()
+        {
+            // SizeToContent.Height 只放开高度：Width 是消费方显式设置的
+            // 固定轴。修复前恢复时无条件 Width=NaN，窗口宽度跳到内容宽
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow
+                {
+                    Title = "STC",
+                    SizeToContent = SizeToContent.Height,
+                    Width = 400,
+                    WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                    Content = new Border { Height = 200, Background = Brushes.IndianRed },
+                };
+                window.Show();
+                try
+                {
+                    Settle(window);
+                    Assert.Equal(SizeToContent.Height, window.SizeToContent);
+                    Assert.True(Math.Abs(window.ActualWidth - 400) < 1.0,
+                        "SizeToContent.Height 下显式 Width 应保留。实测 " + F(window.ActualWidth));
+                    Assert.True(Math.Abs(window.Width - 400) < 1.0,
+                        "Width 属性不应被置 NaN。实测 " + F(window.Width));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void SizeToContent_width_only_keeps_explicit_height()
+        {
+            // 对称用例：SizeToContent.Width 下显式 Height 归消费方管
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow
+                {
+                    Title = "STC",
+                    SizeToContent = SizeToContent.Width,
+                    Height = 300,
+                    WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                    Content = new Border { Width = 300, Height = 200, Background = Brushes.IndianRed },
+                };
+                window.Show();
+                try
+                {
+                    Settle(window);
+                    Assert.Equal(SizeToContent.Width, window.SizeToContent);
+                    Assert.True(Math.Abs(window.ActualHeight - 300) < 1.0,
+                        "SizeToContent.Width 下显式 Height 应保留。实测 " + F(window.ActualHeight));
+                    Assert.True(Math.Abs(window.Height - 300) < 1.0,
+                        "Height 属性不应被置 NaN。实测 " + F(window.Height));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void SizeToContent_width_only_first_frame_has_no_caption_gap()
+        {
+            // SizeToContent.Width + Height 未设：固定轴由 WPF 按「内容 +
+            // NC」自算，首帧修正也必须写实测值——只写自动轴的话 Manual
+            // 过渡期仍按含原生标题栏的缓存 NC 撑高，首帧多一个系统标题栏
+            StaTestRunner.Run(() =>
+            {
+                var window = NewChrome(SizeToContent.Width, 300, 200, out _);
+                window.Show();
+                try
+                {
+                    // 不 pump：量到的就是首次显示那一帧
+                    FrameworkElement root = TemplateRoot(window);
+                    NativeMethods.GetWindowRect(window.Handle, out RECT wr);
+                    NativeMethods.GetClientRect(window.Handle, out RECT cr);
+                    DpiScale dpi = VisualTreeHelper.GetDpi(window);
+                    double windowH = (wr.bottom - wr.top) / dpi.DpiScaleY;
+                    double actualNc = (wr.bottom - wr.top - (cr.bottom - cr.top)) / dpi.DpiScaleY;
+
+                    Assert.True(Math.Abs(windowH - (root.ActualHeight + actualNc)) < 1.0,
+                        "首帧窗口高应 = 模板内容 + 实际 NC。window=" + F(windowH)
+                        + " content=" + F(root.ActualHeight) + " nc=" + F(actualNc));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void SizeToContent_height_only_wraps_at_fixed_width()
+        {
+            // 固定轴宽度 + 换行内容：首帧测量必须按有限宽度换行。两轴都按
+            // 无限测量会得到单行高度（首帧窗口过矮），恢复后重测才长高——
+            // 正是本修正要消除的启动跳动
+            StaTestRunner.Run(() =>
+            {
+                var text = new TextBlock
+                {
+                    Text = string.Join(" ", System.Linq.Enumerable.Repeat("wrap", 120)),
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = 14,
+                };
+                var window = new ChromeWindow
+                {
+                    Title = "STC",
+                    SizeToContent = SizeToContent.Height,
+                    Width = 300,
+                    WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                    Content = text,
+                };
+                window.Show();
+                try
+                {
+                    double firstFrame = ClientSizeDip(window).Height;
+                    Settle(window);
+                    double settled = ClientSizeDip(window).Height;
+                    Assert.True(Math.Abs(firstFrame - settled) < 2.0,
+                        "换行内容首帧高应与稳定态一致。首帧 " + F(firstFrame)
+                        + " 稳定 " + F(settled));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void SizeToContent_restores_size_to_content_binding()
+        {
+            // 首帧修正暂设 Manual 会摘掉 SizeToContent 上的绑定：恢复时
+            // 必须把绑定挂回去（否则消费方的绑定永久丢失）
+            StaTestRunner.Run(() =>
+            {
+                var source = new SizeToContentSource { Mode = SizeToContent.Height };
+                var window = new ChromeWindow
+                {
+                    Title = "STC",
+                    Width = 400,
+                    Content = new Border { Height = 200, Background = Brushes.IndianRed },
+                };
+                window.SetBinding(Window.SizeToContentProperty,
+                    new System.Windows.Data.Binding("Mode") { Source = source });
+                window.Show();
+                try
+                {
+                    Settle(window);
+                    Assert.Equal(SizeToContent.Height, window.SizeToContent);
+                    Assert.NotNull(System.Windows.Data.BindingOperations.GetBindingExpression(
+                        window, Window.SizeToContentProperty));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void SizeToContent_empty_template_does_not_crash()
+        {
+            // 空模板没有可视子元素：GetChild(this, 0) 会抛
+            // ArgumentOutOfRange（该 API 不返回 null），显示阶段不得崩
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow
+                {
+                    Title = "STC",
+                    SizeToContent = SizeToContent.WidthAndHeight,
+                    Template = new ControlTemplate(typeof(ChromeWindow)),
+                };
+                window.Show();
+                try
+                {
+                    Settle(window);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        private sealed class SizeToContentSource : System.ComponentModel.INotifyPropertyChanged
+        {
+            private SizeToContent _mode;
+
+            public SizeToContent Mode
+            {
+                get { return _mode; }
+                set
+                {
+                    _mode = value;
+                    var handler = PropertyChanged;
+                    if (handler != null)
+                        handler(this, new System.ComponentModel.PropertyChangedEventArgs("Mode"));
+                }
+            }
+
+            public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+        }
+
         // ── helpers ──
 
         private static ChromeWindow NewChrome(
