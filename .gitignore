@@ -3,3 +3,6 @@ obj/
 .vs/
 *.user
 *_wpftmp.csproj
+
+# 本机 UI 诊断脚本与截图（powershell 探针，不进提交）
+tools/
