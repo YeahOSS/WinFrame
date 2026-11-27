@@ -679,7 +679,7 @@ namespace WinFrame
                 _sysMenuPressed = false;
                 NativeMethods.ReleaseCapture();
                 NativeMethods.SendMessage(Handle, WM_NCLBUTTONDOWN, (IntPtr)(int)HitTestCode.Caption,
-                    MakeLParam(current.X, current.Y));
+                    NativeMethods.MakeLParam(current.X, current.Y));
             }
             return IntPtr.Zero;
         }
@@ -709,21 +709,6 @@ namespace WinFrame
             return IntPtr.Zero;
         }
 
-        private POINT ClientToScreenPoint(IntPtr lParam)
-        {
-            var point = new POINT
-            {
-                X = NativeMethods.GetXLParam(lParam),
-                Y = NativeMethods.GetYLParam(lParam),
-            };
-            NativeMethods.ClientToScreen(Handle, ref point);
-            return point;
-        }
-
-        // LPARAM 坐标组装（NC 消息的 lParam=屏幕物理像素打包）
-        private static IntPtr MakeLParam(int x, int y)
-            => (IntPtr)((y << 16) | (x & 0xFFFF));
-
         // ── 弹出与命令 ──
 
         /// <summary>
@@ -747,14 +732,16 @@ namespace WinFrame
                     return;
                 }
             }
-            if (TryGetTitleBarScreenRect(out RECT bounds))
+            if (TryGetTitleBarScreenRect(out RECT bounds)
+                && TryGetClientScreenRect(out RECT client))
             {
-                var origin = new POINT { X = 0, Y = 0 };
-                NativeMethods.ClientToScreen(_hwnd, ref origin);
+                // x 夹到客户区可视缘（窗口矩形含不可见 resize 边距）：
+                // LTR 取左下、RTL 取右下（客户区矩形已按 RTL 归一，
+                // 见 WindowBase.Geometry）
                 ShowSystemMenuAt(
                     IsRightToLeft
-                        ? Math.Min(bounds.right, origin.X)
-                        : Math.Max(bounds.left, origin.X),
+                        ? Math.Min(bounds.right, client.right)
+                        : Math.Max(bounds.left, client.left),
                     bounds.bottom);
             }
             else if (NativeMethods.GetCursorPos(out POINT cursor))
@@ -859,7 +846,7 @@ namespace WinFrame
             if (!NativeMethods.GetCursorPos(out POINT cursor))
                 return false;
             long hitTest = (long)NativeMethods.SendMessage(
-                _hwnd, WM_NCHITTEST, IntPtr.Zero, MakeLParam(cursor.X, cursor.Y));
+                _hwnd, WM_NCHITTEST, IntPtr.Zero, NativeMethods.MakeLParam(cursor.X, cursor.Y));
             return hitTest == (int)HitTestCode.SystemMenu;
         }
 

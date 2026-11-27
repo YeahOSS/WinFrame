@@ -29,7 +29,7 @@ namespace WinFrame
             // 落不回目标屏（实测 Win+Shift 跨屏后客户区仍是原屏尺寸）
             if (!TryGetTargetMonitorBounds(out RECT monitorBounds, out RECT workArea))
                 return;
-            GetResizeBorderThickness(Handle, out int frameX, out int frameY);
+            GetResizeBorderThickness(out int frameX, out int frameY);
             var info = (MINMAXINFO)Marshal.PtrToStructure(lParam, typeof(MINMAXINFO));
             ComputeMaximizedBounds(monitorBounds, workArea, frameX, frameY,
                 out info.ptMaxPosition, out info.ptMaxSize);
@@ -67,7 +67,7 @@ namespace WinFrame
             if (!MonitorArea.TryGetBoundsAtRect(target, out RECT monitorBounds, out RECT workArea))
                 return;
 
-            GetResizeBorderThickness(Handle, out int frameX, out int frameY);
+            GetResizeBorderThickness(out int frameX, out int frameY);
             ComputeMaximizedBounds(monitorBounds, workArea, frameX, frameY,
                 out POINT position, out POINT size);
 
@@ -164,7 +164,7 @@ namespace WinFrame
 
             if (IsResizable)
             {
-                GetResizeBorderThickness(Handle, out int frameX, out int frameY);
+                GetResizeBorderThickness(out int frameX, out int frameY);
                 insets = new Thickness(frameX, NormalClientTopInset, frameX, frameY);
             }
             else if (OsInfo.IsWin11OrNewer)
@@ -184,14 +184,43 @@ namespace WinFrame
         /// </summary>
         private static int NormalClientTopInset => OsInfo.IsWin11OrNewer ? 0 : 1;
 
+        // 隐形 resize 边框厚度缓存：系统度量在同 DPI 下是常量，而这个值在
+        // WM_NCCALCSIZE（拖动/缩放每帧）、WM_GETMINMAXINFO、WM_NCHITTEST
+        // （鼠标移动每帧）里都要用——每次现算要 3 次 P/Invoke
+        // （GetDpiForWindow + GetSystemMetricsForDpi ×2）。按窗口实例缓存，
+        // WM_DPICHANGED 置零失效（见 OnWndProc）。
+        private uint _frameMetricsDpi;
+        private int _frameMetricsX;
+        private int _frameMetricsY;
+
         /// <summary>隐形 resize 边框厚度（DPI 感知）：系统边框+padding 边框。</summary>
-        private static void GetResizeBorderThickness(nint hwnd, out int horizontal, out int vertical)
+        private void GetResizeBorderThickness(out int horizontal, out int vertical)
         {
-            uint dpi = NativeMethods.GetDpiForWindow(hwnd);
-            horizontal = GetSystemMetric(SM_CXSIZEFRAME, dpi) + GetSystemMetric(SM_CXPADDEDBORDER, dpi);
-            vertical = GetSystemMetric(SM_CYSIZEFRAME, dpi) + GetSystemMetric(SM_CXPADDEDBORDER, dpi);
-            horizontal = Math.Max(1, horizontal);
-            vertical = Math.Max(1, vertical);
+            uint dpi = NativeMethods.GetDpiForWindow(Handle);
+            if (dpi != 0 && dpi == _frameMetricsDpi)
+            {
+                horizontal = _frameMetricsX;
+                vertical = _frameMetricsY;
+                return;
+            }
+
+            horizontal = Math.Max(1,
+                GetSystemMetric(SM_CXSIZEFRAME, dpi) + GetSystemMetric(SM_CXPADDEDBORDER, dpi));
+            vertical = Math.Max(1,
+                GetSystemMetric(SM_CYSIZEFRAME, dpi) + GetSystemMetric(SM_CXPADDEDBORDER, dpi));
+
+            if (dpi != 0)
+            {
+                _frameMetricsDpi = dpi;
+                _frameMetricsX = horizontal;
+                _frameMetricsY = vertical;
+            }
+        }
+
+        /// <summary>DPI 变化：边框度量缓存失效（WM_DPICHANGED 调用）。</summary>
+        private void InvalidateFrameMetrics()
+        {
+            _frameMetricsDpi = 0;
         }
 
         private static int GetSystemMetric(int metric, uint dpi)

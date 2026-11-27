@@ -191,6 +191,9 @@ namespace WinFrame.Interop
 
         internal static int GetYLParam(nint lParam) => (short)(((long)lParam >> 16) & 0xFFFF);
 
+        // LPARAM 坐标组装：与 GetXLParam/GetYLParam 互逆（MAKELPARAM 语义）
+        internal static nint MakeLParam(int x, int y) => (nint)((y << 16) | (x & 0xFFFF));
+
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool IsZoomed(nint hWnd);

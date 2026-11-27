@@ -151,7 +151,8 @@ namespace WinFrame
             {
                 var info = (MOUSEHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MOUSEHOOKSTRUCT));
                 long hitTest = (long)NativeMethods.SendMessage(
-                    _hwnd, WM_NCHITTEST, IntPtr.Zero, MakeLParam(info.pt.X, info.pt.Y));
+                    _hwnd, WM_NCHITTEST, IntPtr.Zero,
+                    NativeMethods.MakeLParam(info.pt.X, info.pt.Y));
                 if (hitTest == (int)HitTestCode.SystemMenu)
                 {
                     MarkSystemMenuDismissedByIconClick();

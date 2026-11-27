@@ -108,6 +108,23 @@ namespace WinFrame
         protected internal nint Handle => _hwnd;
 
         /// <summary>
+        /// NC 消息的 lParam 坐标 → 屏幕物理像素（lParam 低/高字为有符号
+        /// 坐标，<see cref="NativeMethods.GetXLParam"/>/<see cref="NativeMethods.GetYLParam"/>
+        /// 解包后经 ClientToScreen 换成屏幕坐标）。NC 族消息的 lParam 已是
+        /// 屏幕坐标，客户区捕获期消息才是客户区坐标——两处共用本辅助。
+        /// </summary>
+        private protected POINT ClientToScreenPoint(nint lParam)
+        {
+            var point = new POINT
+            {
+                X = NativeMethods.GetXLParam(lParam),
+                Y = NativeMethods.GetYLParam(lParam),
+            };
+            NativeMethods.ClientToScreen(Handle, ref point);
+            return point;
+        }
+
+        /// <summary>
         /// DWM 合成是否启用。Win8+ 合成在设计上不可被应用禁用，但 DWM
         /// 重启等窗口期会短暂为 false（见 <see cref="DwmWindow.IsCompositionEnabled"/>）；
         /// 收到 WM_DWMCOMPOSITIONCHANGED 后异步重采并重放外观。

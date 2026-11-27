@@ -28,7 +28,18 @@ namespace WinFrame
                 typeof(ChromeWindow),
                 new FrameworkPropertyMetadata(
                     HitTestCode.Client,
-                    FrameworkPropertyMetadataOptions.Inherits));
+                    FrameworkPropertyMetadataOptions.Inherits,
+                    OnHitTestPropertyChanged));
+
+        // 标注版本：任何 HitTest 标注写入都让它 +1，窗口侧据此重建
+        // 「客户区标注」缓存（见 HasClientAreaAnnotation）
+        private static int s_hitTestVersion;
+
+        private static void OnHitTestPropertyChanged(
+            DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            s_hitTestVersion++;
+        }
 
         public static HitTestCode GetHitTest(DependencyObject obj)
             => (HitTestCode)obj.GetValue(HitTestProperty);
@@ -66,6 +77,60 @@ namespace WinFrame
         private DependencyObject _ncHovered;
         private DependencyObject _ncPressed;
 
+        // ── 客户区标注缓存 ──
+        // 客户区里是否存在「NC 语义」的标注元素（默认模板的 resize 手柄）。
+        // 为空时客户区命中不必跑 InputHitTest（它遍历整棵内容树，成本随
+        // 内容规模增长）；非空则照原路径精判——保守，行为完全不变。
+        // 缓存按标注版本失效；典型用法（XAML/模板里静态标注）在首次
+        // NCHITTEST 时一次建好，此后 O(1)。
+        private FrameworkElement[] _clientAnnotationElements;
+        private int _clientAnnotationVersion = -1;
+
+        private bool HasClientAreaAnnotation()
+        {
+            if (_clientAnnotationVersion != s_hitTestVersion)
+            {
+                _clientAnnotationVersion = s_hitTestVersion;
+                _clientAnnotationElements = CollectClientAnnotationElements();
+            }
+            // 可见性实时读（默认模板的 resize 手柄常驻树、按 ResizeMode
+            // Collapsed/Visible 切换）：Collapsed 的标注不参与命中，也不算数
+            for (int i = 0; i < _clientAnnotationElements.Length; i++)
+            {
+                if (_clientAnnotationElements[i].IsVisible)
+                    return true;
+            }
+            return false;
+        }
+
+        private FrameworkElement[] CollectClientAnnotationElements()
+        {
+            var list = new System.Collections.Generic.List<FrameworkElement>();
+            Collect(this);
+            return list.ToArray();
+
+            void Collect(DependencyObject parent)
+            {
+                if (parent is FrameworkElement element
+                    && IsClientAreaAnnotationCode(GetHitTest(element)))
+                {
+                    list.Add(element);
+                }
+                int count = VisualTreeHelper.GetChildrenCount(parent);
+                for (int i = 0; i < count; i++)
+                    Collect(VisualTreeHelper.GetChild(parent, i));
+            }
+        }
+
+        // 标题栏系标注（Caption/SystemMenu/三键）由标题栏分支先行处理，
+        // 与本缓存无关；客户区路由与不声明同样不算
+        private static bool IsClientAreaAnnotationCode(HitTestCode code)
+            => code != HitTestCode.Client
+            && code != HitTestCode.Nowhere
+            && code != HitTestCode.Caption
+            && code != HitTestCode.SystemMenu
+            && !IsCaptionButtonHitTest(code);
+
         // ═════════════════════════════════════════════════════════════
         //  NCHITTEST — resize 热区 + HitTest 标注分发
         // ═════════════════════════════════════════════════════════════
@@ -75,18 +140,27 @@ namespace WinFrame
             int x = NativeMethods.GetXLParam(lParam);
             int y = NativeMethods.GetYLParam(lParam);
 
+            // 几何与资格一次取清：本函数每次 NCHITTEST 都跑（鼠标移动每帧），
+            // 窗口矩形原先是 resize 两段与兜底各取一次，资格也是各判各的
+            bool fullScreen = IsFullScreen;
+            bool canResize = !fullScreen
+                && IsResizable && WindowState == WindowState.Normal;
+            if (!TryGetWindowScreenRect(out RECT windowRect))
+                return IntPtr.Zero;
+
             // resize 热区优先（顶补偿带先判才有斜向角区，矩形比较兜左右底）；
             // 全屏窗口即整个屏幕，禁 resize 命中
-            HitTestCode resizeHitTest = IsFullScreen
-                ? HitTestCode.Nowhere
-                : GetTopEdgeResizeHitTest(x, y);
-            if (resizeHitTest == HitTestCode.Nowhere && !IsFullScreen)
-                resizeHitTest = GetResizeHitTest(x, y);
-            if (resizeHitTest != HitTestCode.Nowhere)
+            if (canResize)
             {
-                ClearNcHover();
-                handled = true;
-                return (IntPtr)(int)resizeHitTest;
+                HitTestCode resizeHitTest = GetTopEdgeResizeHitTest(x, y, windowRect);
+                if (resizeHitTest == HitTestCode.Nowhere)
+                    resizeHitTest = GetResizeHitTest(x, y, windowRect);
+                if (resizeHitTest != HitTestCode.Nowhere)
+                {
+                    ClearNcHover();
+                    handled = true;
+                    return (IntPtr)(int)resizeHitTest;
+                }
             }
 
             // 标题栏区域内按 HitTest 标注分发；未标注默认 Caption（整条可拖）
@@ -97,8 +171,11 @@ namespace WinFrame
                 Point pt = PointFromScreen(new Point(x, y));
                 DependencyObject owner = GetHitTestOwner(InputHitTest(pt), out HitTestCode hitTest);
                 bool isCaptionButton = IsCaptionButtonHitTest(hitTest);
+                // TME_LEAVE 只需在悬停归属**变化**时订一次；原来每个
+                // NCHITTEST 都发，鼠标在按钮上滑动就是每帧一次 P/Invoke
+                bool hoverChanged = (isCaptionButton ? owner : null) != _ncHovered;
                 UpdateNcHover(isCaptionButton ? owner : null);
-                if (isCaptionButton)
+                if (isCaptionButton && hoverChanged)
                     RequestNcMouseLeave();
                 handled = true;
                 // 显式 Nowhere=不声明，按区域默认（标题栏内 Caption 整条可拖）
@@ -123,21 +200,27 @@ namespace WinFrame
 
             // 客户区内显式标注（默认模板的 resize 手柄标 BottomRight）：非
             // Client/Nowhere 标注透传 NC 语义；方向码在不可 resize 态
-            // （NoResize/最大化/全屏）忽略，防使用方常驻标注致误拖
-            GetHitTestOwner(InputHitTest(PointFromScreen(new Point(x, y))), out HitTestCode annotation);
-            if (annotation != HitTestCode.Client && annotation != HitTestCode.Nowhere
-                && !(IsResizeHitTest(annotation)
-                    && (!IsResizable || WindowState != WindowState.Normal || IsFullScreen)))
+            // （NoResize/最大化/全屏）忽略，防使用方常驻标注致误拖。
+            //
+            // 无客户区标注的窗口（绝大多数）跳过 InputHitTest——它遍历整棵
+            // 内容树，成本随内容规模增长（实测 2000 元素内容 68µs/次，
+            // 而鼠标移动每帧都会进本函数）
+            if (HasClientAreaAnnotation())
             {
-                ClearNcHover();
-                handled = true;
-                return (IntPtr)(int)MirrorDirectionForRtl(annotation);
+                GetHitTestOwner(
+                    InputHitTest(PointFromScreen(new Point(x, y))), out HitTestCode annotation);
+                if (annotation != HitTestCode.Client && annotation != HitTestCode.Nowhere
+                    && !(IsResizeHitTest(annotation) && !canResize))
+                {
+                    ClearNcHover();
+                    handled = true;
+                    return (IntPtr)(int)MirrorDirectionForRtl(annotation);
+                }
             }
 
             ClearNcHover();
             // 兜底：窗口矩形内未分类的点一律 HTCLIENT，不让 DefWindowProc
             // 按样式分类（NoResize 补的 WS_THICKFRAME 会把边缘判成系统 resize）
-            NativeMethods.GetWindowRect(Handle, out RECT windowRect);
             if (x >= windowRect.left && x < windowRect.right
                 && y >= windowRect.top && y < windowRect.bottom)
             {
@@ -152,15 +235,16 @@ namespace WinFrame
         /// 把命中带自窗口顶向下延伸一个系统边框厚度（Windows Terminal 同款），
         /// 角区给斜向 HTTOPLEFT/HTTOPRIGHT；三键按钮上方不抢命中。
         /// </summary>
-        private HitTestCode GetTopEdgeResizeHitTest(int x, int y)
+        private HitTestCode GetTopEdgeResizeHitTest(int x, int y, RECT wr)
         {
-            if (!IsResizable || WindowState != WindowState.Normal)
+            // 先用窗口矩形粗判：绝大多数鼠标位置不在窗口顶行附近，
+            // 早退免掉边框厚度换算（本函数每次 NCHITTEST 都跑）
+            if (y < wr.top || y >= wr.bottom)
                 return HitTestCode.Nowhere;
 
-            NativeMethods.GetWindowRect(Handle, out RECT wr);
-            GetResizeBorderThickness(Handle, out int frameX, out int frameY);
+            GetResizeBorderThickness(out int frameX, out int frameY);
 
-            if (y < wr.top || y >= wr.top + frameY)
+            if (y >= wr.top + frameY)
                 return HitTestCode.Nowhere;
 
             // 三键按钮上方不抢 resize，让标题栏命中分发接管
@@ -180,33 +264,14 @@ namespace WinFrame
         }
 
         /// <summary>
-        /// 矩形比较 resize 命中：窗口矩形与客户区矩形之间的带。
-        /// FlowDirection=RightToLeft 时 WPF 给 HWND 置了 WS_EX_LAYOUTRTL，
-        /// 客户区坐标原点随之跑到**右上角**：ClientToScreen 把 (0,0) 映射到
-        /// 屏幕右上、(W,H) 到左下，直接当成 left/top 与 right/bottom 会得到
-        /// 倒装矩形（实测 RTL 下 inner=[651,160 169,476]、outer=[160,660]），
-        /// 于是窗口左侧整条被判成 resize 带——三键与标题栏的命中全被
-        /// HTLEFT 抢走。故两极取小/取大还原。
+        /// 矩形比较 resize 命中：窗口矩形与客户区矩形之间的带。客户区矩形
+        /// 经 <see cref="WindowBase.TryGetClientScreenRect"/>（RTL 两极归一，
+        /// 见 WindowBase.Geometry.cs）。
         /// </summary>
-        private HitTestCode GetResizeHitTest(int x, int y)
+        private HitTestCode GetResizeHitTest(int x, int y, RECT outer)
         {
-            if (!IsResizable || WindowState != WindowState.Normal)
+            if (!TryGetClientScreenRect(out RECT inner))
                 return HitTestCode.Nowhere;
-
-            NativeMethods.GetWindowRect(Handle, out RECT outer);
-            NativeMethods.GetClientRect(Handle, out RECT inner);
-            var corner0 = new POINT { X = inner.left, Y = inner.top };
-            var corner1 = new POINT { X = inner.right, Y = inner.bottom };
-            NativeMethods.ClientToScreen(Handle, ref corner0);
-            NativeMethods.ClientToScreen(Handle, ref corner1);
-            inner = new RECT
-            {
-                left = Math.Min(corner0.X, corner1.X),
-                top = Math.Min(corner0.Y, corner1.Y),
-                right = Math.Max(corner0.X, corner1.X),
-                bottom = Math.Max(corner0.Y, corner1.Y),
-            };
-
             return GetResizeHitTest(x, y, outer, inner);
         }
 
@@ -304,17 +369,6 @@ namespace WinFrame
             return IntPtr.Zero;
         }
 
-        private POINT ClientToScreenPoint(nint lParam)
-        {
-            var point = new POINT
-            {
-                X = NativeMethods.GetXLParam(lParam),
-                Y = NativeMethods.GetYLParam(lParam),
-            };
-            NativeMethods.ClientToScreen(Handle, ref point);
-            return point;
-        }
-
         /// <summary>
         /// 释放收口：释放与按下同键才执行命令（按住拖到别处释放=取消，
         /// 原生按钮语义），pressed 归属清除。
@@ -387,25 +441,70 @@ namespace WinFrame
             if (info.cbSize < (uint)Marshal.SizeOf(typeof(TITLEBARINFOEX)))
                 return IntPtr.Zero;
 
-            if (TryGetTitleBarScreenRect(out RECT titleBarBounds))
-                info.rcTitleBar = titleBarBounds;
-
-            // 槽 0/1 为 MSDN 保留位，不填
-            FillCaptionButtonRect(ref info, 2, HitTestCode.Minimize);
-            FillCaptionButtonRect(ref info, 3, HitTestCode.Maximize);
-            FillCaptionButtonRect(ref info, 4, HitTestCode.Help);
-            FillCaptionButtonRect(ref info, 5, HitTestCode.Close);
+            // 四键与标题栏矩形都只在标题栏子树内：从标题栏元素开始遍历，
+            // 不再从窗口根遍历整棵内容树。系统悬停最大化按钮时会高频发
+            // 本消息（Snap 浮窗定位，鼠标移动每帧）——原先每次遍历完整
+            // 内容树且不提前停止（实测 2000 元素内容 223µs/次），快速划过
+            // 标题栏按钮时表现为卡顿；槽 0/1 为 MSDN 保留位，不填
+            var buttons = new FrameworkElement[4];
+            FrameworkElement titleBar = FindHitTestElement(HitTestCode.Caption);
+            if (titleBar != null && titleBar.ActualWidth > 0 && titleBar.ActualHeight > 0)
+            {
+                info.rcTitleBar = GetElementScreenRect(titleBar);
+                CollectCaptionButtonElements(titleBar, buttons);
+            }
+            FillCaptionButtonRect(ref info, 2, buttons[0]);
+            FillCaptionButtonRect(ref info, 3, buttons[1]);
+            FillCaptionButtonRect(ref info, 4, buttons[2]);
+            FillCaptionButtonRect(ref info, 5, buttons[3]);
 
             Marshal.StructureToPtr(info, lParam, false);
             handled = true;
             return (IntPtr)1; // 与 DefWindowProc 返回值一致（TRUE）
         }
 
-        // 槽位填充：按标注找可见元素，有则矩形+正常态，无则空+INVISIBLE
-        private void FillCaptionButtonRect(
-            ref TITLEBARINFOEX info, int index, HitTestCode hitTest)
+        // 顺序：最小化 / 最大化 / 帮助 / 关闭（对应上报槽 2~5）。
+        // 返回 true=四槽已齐，可提前停止（调用方从标题栏元素进入，
+        // 遍历范围限定在标题栏子树，不随内容规模增长）
+        private static bool CollectCaptionButtonElements(
+            DependencyObject parent, FrameworkElement[] found)
         {
-            FrameworkElement element = FindHitTestElement(hitTest);
+            if (parent is FrameworkElement element && element.IsVisible)
+            {
+                switch (GetHitTest(element))
+                {
+                    case HitTestCode.Minimize:
+                        if (found[0] == null) found[0] = element;
+                        break;
+                    case HitTestCode.Maximize:
+                        if (found[1] == null) found[1] = element;
+                        break;
+                    case HitTestCode.Help:
+                        if (found[2] == null) found[2] = element;
+                        break;
+                    case HitTestCode.Close:
+                        if (found[3] == null) found[3] = element;
+                        break;
+                }
+                if (found[0] != null && found[1] != null
+                    && found[2] != null && found[3] != null)
+                {
+                    return true;
+                }
+            }
+            int count = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < count; i++)
+            {
+                if (CollectCaptionButtonElements(VisualTreeHelper.GetChild(parent, i), found))
+                    return true;
+            }
+            return false;
+        }
+
+        // 槽位填充：有可见元素则矩形+正常态，无则空+INVISIBLE
+        private static void FillCaptionButtonRect(
+            ref TITLEBARINFOEX info, int index, FrameworkElement element)
+        {
             if (element != null)
             {
                 info.rgrect[index] = GetElementScreenRect(element);
@@ -473,13 +572,17 @@ namespace WinFrame
             _ncPressed = null;
         }
 
+        // TRACKMOUSEEVENT 大小（结构固定，不每次反射）
+        private static readonly int s_trackMouseEventSize =
+            Marshal.SizeOf(typeof(TRACKMOUSEEVENT));
+
         // NC 鼠标跟踪：离开窗口即收 hover/pressed（按钮悬停不残留）；
         // TME_LEAVE 与 TME_NONCLIENT 同订（MSDN 组合语义）
         private void RequestNcMouseLeave()
         {
             var tme = new TRACKMOUSEEVENT
             {
-                cbSize = (uint)Marshal.SizeOf(typeof(TRACKMOUSEEVENT)),
+                cbSize = (uint)s_trackMouseEventSize,
                 dwFlags = TME_LEAVE | TME_NONCLIENT,
                 hwndTrack = Handle,
             };
