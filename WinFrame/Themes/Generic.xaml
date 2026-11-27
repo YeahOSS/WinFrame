@@ -152,7 +152,7 @@
          ShowXxxButton 驱动。三键字形在此局部定义（Content 字符串 + 标题栏
          图标字体） -->
     <Style TargetType="{x:Type wf:TitleBar}">
-        <Setter Property="Height" Value="32" />
+        <Setter Property="Height" Value="30" />
         <!-- 图标左距当默认 Padding（图标塌掉时标题起点仍=Padding，可调）；
              中区内容槽默认=窗口 Title，设 Content 即自定义标题栏内容 -->
         <Setter Property="Padding" Value="8,0,0,0" />

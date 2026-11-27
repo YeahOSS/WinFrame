@@ -249,12 +249,13 @@ namespace WinFrame.Demo
             {
                 // 标题栏高度滑块（Snap 热区验证）：拖动实时改 TitleBar 高度，
                 // 悬停最大化按钮看浮窗热区是否覆盖整个按钮（原生标题栏高度
-                // 推断不再限制触发区域）
+                // 推断不再限制触发区域）。本地值覆盖模板默认（Style Setter
+                // 30），初值须与之一致，否则示例窗起手就不是默认高度
                 var heightSlider = new System.Windows.Controls.Slider
                 {
-                    Minimum = 32,
+                    Minimum = 24,
                     Maximum = 96,
-                    Value = 32,
+                    Value = 30,
                     Margin = new Thickness(0, 4, 0, 0),
                 };
                 var w = new ChromeWindow
