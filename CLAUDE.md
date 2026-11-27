@@ -13,6 +13,13 @@ net30;net6.0-windows;net8.0-windows。
 - net30 不引 polyfill：缺的类型（无参 `Action`、`Func<>`）用自定义委托替代（见 `RelayCommand`）。
 - 库内部分层 `Interop/`（P/Invoke）→ `Native/`（HWND 级，不引用 WPF 类型）→ `Wpf/`（WPF），单向依赖。
 
+## 测试
+
+- 只测行为与契约。不加常量镜像（断言值就写在代码/模板里）、框架自身行为
+  （WPF 属性往返、隐式 Style 合并）、无断言 smoke。
+- 默认值仅在「非 CLR 零值且无行为测试兜底」时锚定；false/0/枚举零值不测。
+- 外部真值锚定保留：Win32 结构布局、枚举值、实测反直觉行为。
+
 ## 文档
 - 内容全面但不啰嗦，多用图表。
 

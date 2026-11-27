@@ -27,16 +27,6 @@ namespace WinFrame.Tests
         }
 
         [Fact]
-        public void DwmUseDarkMode_defaults_to_false()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var window = new TestWindow();
-                Assert.False(window.DwmUseDarkMode);
-            });
-        }
-
-        [Fact]
         public void Set_before_show_applies_at_startup()
         {
             StaTestRunner.Run(() =>

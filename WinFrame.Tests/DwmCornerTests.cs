@@ -20,16 +20,6 @@ namespace WinFrame.Tests
         }
 
         [Fact]
-        public void DwmCorner_defaults_to_Default()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var window = new TestWindow();
-                Assert.Equal(DwmCornerPreference.Default, window.DwmCorner);
-            });
-        }
-
-        [Fact]
         public void Set_before_show_applies_at_startup()
         {
             StaTestRunner.Run(() =>

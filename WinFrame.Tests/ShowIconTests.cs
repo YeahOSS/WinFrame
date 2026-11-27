@@ -11,23 +11,6 @@ namespace WinFrame.Tests
     public class ShowIconTests
     {
         [Fact]
-        public void ShowIcon_defaults_to_true()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var window = new ChromeWindow { Width = 300, Height = 200 };
-                try
-                {
-                    Assert.True(window.ShowIcon);
-                }
-                finally
-                {
-                    window.Close();
-                }
-            });
-        }
-
-        [Fact]
         public void EffectiveIcon_prefers_window_icon()
         {
             // Icon 非空：生效图标即 Icon 本身（不做转换）

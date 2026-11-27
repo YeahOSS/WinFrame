@@ -10,17 +10,6 @@ namespace WinFrame.Tests
     public class ChromeWindowTests
     {
         [Fact]
-        public void Chrome_window_smoke()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var window = new ChromeWindow { Width = 300, Height = 200 };
-                window.Show();
-                window.Close();
-            });
-        }
-
-        [Fact]
         public void Suppress_attribute_sets_successfully()
         {
             // WTNCA 属性只写（uxtheme 无 GetWindowThemeAttribute 导出），不可读回；

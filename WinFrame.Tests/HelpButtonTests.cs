@@ -20,23 +20,6 @@ namespace WinFrame.Tests
     public class HelpButtonTests
     {
         [Fact]
-        public void ShowHelpButton_defaults_to_false()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var window = new SystemWindow();
-                try
-                {
-                    Assert.False(window.ShowHelpButton);
-                }
-                finally
-                {
-                    window.Close();
-                }
-            });
-        }
-
-        [Fact]
         public void System_window_toggles_context_help_ex_style()
         {
             // WS_EX_CONTEXTHELP 位随属性清/置；恢复属性位回

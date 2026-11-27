@@ -10,23 +10,6 @@ namespace WinFrame.Tests
     public class ShowTitleTests
     {
         [Fact]
-        public void ShowTitle_defaults_to_true()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var window = new ChromeWindow { Width = 300, Height = 200 };
-                try
-                {
-                    Assert.True(window.ShowTitle);
-                }
-                finally
-                {
-                    window.Close();
-                }
-            });
-        }
-
-        [Fact]
         public void Chrome_window_title_visibility_follows_show_title()
         {
             // ChromeWindow：ShowTitle 直接绑定界面可见性（中区内容槽）

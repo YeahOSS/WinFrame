@@ -11,25 +11,6 @@ namespace WinFrame.Tests
     public class WindowShellDropImageTests
     {
         [Fact]
-        public void Defaults_to_show_image_without_touching_allow_drop()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var window = new SystemWindow();
-
-                Assert.True(window.ShowShellDragImage);
-                Assert.False(window.AllowDrop);   // 接收与否归用户
-
-                window.ShowShellDragImage = false;
-                Assert.False(window.ShowShellDragImage);
-                Assert.False(window.AllowDrop);
-
-                window.ShowShellDragImage = true;
-                Assert.True(window.ShowShellDragImage);
-            });
-        }
-
-        [Fact]
         public void Cursor_zone_is_outside_for_invalid_window()
         {
             Assert.Equal(ShellDropTarget.CursorZone.Outside,
@@ -52,20 +33,6 @@ namespace WinFrame.Tests
                 // 无 AllowDrop 祖先时退回命中元素本身
                 var loose = new System.Windows.Controls.TextBlock();
                 Assert.Same(loose, ShellDropTarget.ResolveDropTarget(loose));
-            });
-        }
-
-        [Fact]
-        public void Description_args_expose_hit_target()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var window = new SystemWindow();
-                var args = new ShellDropDescriptionEventArgs(
-                    null, DragDropEffects.Copy, window);
-
-                Assert.Same(window, args.Target);
-                Assert.Equal(DragDropEffects.Copy, args.Effects);
             });
         }
     }

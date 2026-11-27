@@ -128,25 +128,6 @@ namespace WinFrame.Tests
             });
         }
 
-        [Fact]
-        public void Message_filter_exemption_call_succeeds()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var window = new ChromeWindow { Width = 300, Height = 200 };
-                window.Show();
-                try
-                {
-                    Assert.True(WindowMessageFilter.Allow(
-                        window.Handle, NativeConstants.WM_GETTITLEBARINFOEX));
-                }
-                finally
-                {
-                    window.Close();
-                }
-            });
-        }
-
         // 发 WM_GETTITLEBARINFOEX 读回填充结果（cbSize 预填、返回值=TRUE）
         private static TITLEBARINFOEX QueryTitleBarInfo(ChromeWindow window)
         {

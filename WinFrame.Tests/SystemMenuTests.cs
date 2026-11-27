@@ -874,19 +874,6 @@ namespace WinFrame.Tests
             });
         }
 
-        [Fact]
-        public void IsDefault_flag_defaults_to_false()
-        {
-            // SystemMenuItem 继承 MenuItem（FrameworkElement）：构造要 STA
-            StaTestRunner.Run(() =>
-            {
-                var item = new SystemMenuItem { Header = "X" };
-                Assert.False(item.IsDefault);
-                item.IsDefault = true;
-                Assert.True(item.IsDefault);
-            });
-        }
-
         // ── 菜单图标（HBMMENU_* 系统内置位图，与原生像素同款）──
 
         [Fact]
@@ -1684,23 +1671,7 @@ namespace WinFrame.Tests
             });
         }
 
-        // ── 烟测与图标命中降级 ──
-
-        [Fact]
-        public void Attached_menu_windows_smoke_both_types()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var chrome = new ChromeWindow { Width = 300, Height = 200 };
-                var system = new SystemWindow { Width = 300, Height = 200 };
-                AttachMenu(chrome, new SystemMenuItem { Header = "X" });
-                AttachMenu(system, new SystemMenuItem { Header = "X" });
-                chrome.Show();
-                system.Show();
-                chrome.Close();
-                system.Close();
-            });
-        }
+        // ── 图标命中降级 ──
 
         [Fact]
         public void Icon_hit_test_follows_menu_gate()

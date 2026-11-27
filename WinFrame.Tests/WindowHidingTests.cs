@@ -27,24 +27,6 @@ namespace WinFrame.Tests
         }
 
         [Fact]
-        public void Defaults_are_off()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var window = new TestWindow();
-                try
-                {
-                    Assert.False(window.IsDwmCloaked);
-                    Assert.Equal(CaptureProtectionMode.None, window.CaptureProtection);
-                }
-                finally
-                {
-                    window.Close();
-                }
-            });
-        }
-
-        [Fact]
         public void Cloak_toggles_dwm_state_without_touching_window_visibility()
         {
             StaTestRunner.Run(() =>

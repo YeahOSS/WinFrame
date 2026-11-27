@@ -13,12 +13,6 @@ namespace WinFrame.Tests
         }
 
         [Fact]
-        public void Win11_flag_matches_build_number()
-        {
-            Assert.Equal(OsInfo.BuildNumber >= OsInfo.Win11Build, OsInfo.IsWin11OrNewer);
-        }
-
-        [Fact]
         public void Build_thresholds_are_ordered()
         {
             // 分界表按时间递增，防止新增/改动时写反

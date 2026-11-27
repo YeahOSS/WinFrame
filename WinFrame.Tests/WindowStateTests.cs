@@ -56,29 +56,6 @@ namespace WinFrame.Tests
         }
 
         [Fact]
-        public void Derived_window_inherits_default_template()
-        {
-            StaTestRunner.Run(() =>
-            {
-                var window = new TestWindow();
-                window.Show();
-                try
-                {
-                    window.ApplyTemplate();
-                    Assert.NotNull(window.Template);
-                    // 命中 Generic.xaml 的 SystemWindow 模板（遮罩层在树中）
-                    // 而非回退的 Window 主题模板——DefaultStyleKey 经 metadata
-                    // 默认值沿子类继承
-                    Assert.NotNull(FindVisual<Border>(window, b => !b.IsHitTestVisible));
-                }
-                finally
-                {
-                    window.Close();
-                }
-            });
-        }
-
-        [Fact]
         public void SystemWindow_resize_grip_follows_ResizeMode()
         {
             // 模板替换掉 WPF 默认 Window 模板后补回 ResizeGrip：

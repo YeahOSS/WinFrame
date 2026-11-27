@@ -832,31 +832,6 @@ namespace WinFrame.Tests
         }
 
         [Fact]
-        public void Default_style_tokens_apply_foreground()
-        {
-            // 普通 Setter 的 token 前景（TitleBar.Foreground=#0B0B0C，
-            // Button 默认前景纯黑 #000000，可分辨）
-            StaTestRunner.Run(() =>
-            {
-                var button = new TitleBarButton { Width = 100, Height = 32 };
-                var window = new ChromeWindow { Width = 400, Height = 260, Content = button };
-                window.Show();
-                try
-                {
-                    System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(
-                        () => { }, System.Windows.Threading.DispatcherPriority.Loaded);
-                    var fg = button.Foreground as SolidColorBrush;
-                    Assert.NotNull(fg);
-                    Assert.Equal(Color.FromRgb(0x0B, 0x0B, 0x0C), fg.Color);
-                }
-                finally
-                {
-                    window.Close();
-                }
-            });
-        }
-
-        [Fact]
         public void Implicit_style_merges_with_theme_style()
         {
             // 使用方隐式 Style 只覆盖所设属性，theme style 其余 Setter/模板

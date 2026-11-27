@@ -19,28 +19,6 @@ namespace WinFrame.Tests
         // ── 呈现与样式面（缺省=隐式样式/主题生效的前提）──
 
         [Fact]
-        public void Wpf_presentation_defaults_to_off()
-        {
-            // false=原生 HMENU（缺省，与原生像素同款）；呈现开关是窗口级
-            // DP，与 SystemMenu 挂载正交——两者全缺省呈现信号恒 false
-            StaTestRunner.Run(() =>
-            {
-                var window = new SystemWindow();
-                try
-                {
-                    Assert.Null(window.SystemMenu);
-                    Assert.False(window.UseWpfPresentation);
-                    Assert.False((bool)WindowBase.UseWpfSystemMenuProperty
-                        .GetMetadata(typeof(WindowBase)).DefaultValue);
-                }
-                finally
-                {
-                    window.Close();
-                }
-            });
-        }
-
-        [Fact]
         public void Style_defaults_to_null_for_implicit_styles()
         {
             // null=不显式设 Style——全局隐式样式（TargetType=ContextMenu）
@@ -612,54 +590,6 @@ namespace WinFrame.Tests
             WindowBase.ParseNativeMenuText(text, out string header, out string gesture);
             Assert.Equal(expectedHeader, header);
             Assert.Equal(expectedGesture, gesture);
-        }
-
-        [Fact]
-        public void Mnemonic_preserved_as_wpf_access_key()
-        {
-            // 助记恒转 '_' 保功能（剥了字母键导航就用不了）；下划线显隐
-            // 由 WPF 按 Alt 键态自管（与原生同款），库不按唤起方式分流
-            StaTestRunner.Run(() =>
-            {
-                var window = new SystemWindow();
-                try
-                {
-                    var config = new SystemMenu();
-                    window.SystemMenu = config;
-                    config.Items.Add(new SystemMenuItem { Header = "置顶(&T)" });
-
-                    var menu = window.BuildWpfSystemMenu();
-                    var top = (MenuItem)menu.Items[8];
-                    Assert.Equal("置顶(_T)", top.Header);
-                }
-                finally
-                {
-                    window.Close();
-                }
-            });
-        }
-
-        [Fact]
-        public void Default_item_gestures_split_into_input_gesture_text()
-        {
-            // 「Close\tAlt+F4」→ Header 与 InputGestureText 分列（WPF 观感）
-            StaTestRunner.Run(() =>
-            {
-                var window = new SystemWindow();
-                try
-                {
-                    var menu = window.BuildWpfSystemMenu();
-                    var close = (MenuItem)menu.Items[6];
-                    // 文案取自系统菜单（本地化）：拆解后 Header 无 \t、手势槽独立
-                    var header = close.Header as string ?? string.Empty;
-                    Assert.DoesNotContain("\t", header);
-                    Assert.False(string.IsNullOrEmpty(close.InputGestureText));
-                }
-                finally
-                {
-                    window.Close();
-                }
-            });
         }
     }
 }

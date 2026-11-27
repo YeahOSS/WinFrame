@@ -99,12 +99,12 @@ namespace WinFrame.Tests
         }
 
         [Fact]
-        public void Defaults_are_ole_and_allow_elevated()
+        public void Allow_elevated_file_drop_defaults_to_true()
         {
+            // 非 CLR 零值的安全默认：元数据丢失会翻成 false，故锚定
             StaTestRunner.Run(() =>
             {
                 var window = new SystemWindow();
-                Assert.Equal(FileDropMode.Ole, window.FileDropMode);
                 Assert.True(window.AllowElevatedFileDrop);
             });
         }
