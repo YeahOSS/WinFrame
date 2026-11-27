@@ -15,7 +15,8 @@
 `ClientToScreenPoint` 原先在 `ChromeWindow.HitTest` 与 `WindowBase.SystemMenu`
 各有一份同实现，已收口到基座（`private protected`）。纯 Win32 语义的
 `MakeLParam`（与 `NativeMethods.GetXLParam`/`GetYLParam` 互逆的坐标打包）归
-Interop 层，见 `NativeMethods.MakeLParam`。
+Interop 层，见 `NativeMethods.MakeLParam`；测试注入同样直接使用该入口，
+不再各留私有副本。
 
 客户区矩形必须按两极取小/取大：RTL 下 `WS_EX_LAYOUTRTL` 让客户区坐标原点
 跑到右上角，直接当 `left/top` 用会得到倒装矩形（详见 [rtl.md](rtl.md)）。

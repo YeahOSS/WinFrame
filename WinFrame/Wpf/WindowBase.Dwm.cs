@@ -172,8 +172,8 @@ namespace WinFrame
             ApplyDwmAppearance();
         }
 
-        // net30 无无参 Action：Dispatcher 回调委托用库内定义
-        private delegate void DwmReapplyCallback();
+        // net30 无无参 Action：Dispatcher 回调复用 RelayCommand 的
+        // ExecuteCallback（同签名，不再各分片重复声明）
 
         // 材质只画在玻璃帧覆盖范围（默认仅原生标题栏）背后：客户区要透出材质
         // 须扩帧至全窗。扩帧 + 清屏色由库管理（材质档透明、非扩展/纯色档还原

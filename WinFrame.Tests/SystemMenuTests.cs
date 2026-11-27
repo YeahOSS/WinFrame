@@ -301,7 +301,7 @@ namespace WinFrame.Tests
                     window.ApplyTemplate();
                     window.UpdateLayout();
                     Point iconCenter = window.PointToScreen(new Point(16, 16));
-                    IntPtr lParam = MakeLParam((int)iconCenter.X, (int)iconCenter.Y);
+                    IntPtr lParam = NativeMethods.MakeLParam((int)iconCenter.X, (int)iconCenter.Y);
                     Assert.Equal(HitTestCode.SystemMenu, (HitTestCode)NativeMethods.SendMessage(
                         window.Handle, NativeConstants.WM_NCHITTEST, IntPtr.Zero, lParam));
 
@@ -1715,7 +1715,7 @@ namespace WinFrame.Tests
                     window.UpdateLayout();
                     // 图标中心（TitleBar 默认布局：Padding 8 + 图标 16px 中心）
                     Point iconCenter = window.PointToScreen(new Point(16, 16));
-                    IntPtr lParam = MakeLParam((int)iconCenter.X, (int)iconCenter.Y);
+                    IntPtr lParam = NativeMethods.MakeLParam((int)iconCenter.X, (int)iconCenter.Y);
 
                     // 恒显：未配置图标区也是 SystemMenu（纯默认项菜单，
                     // 与原生窗口图标单击观感对齐）
@@ -1857,7 +1857,7 @@ namespace WinFrame.Tests
                     window.MarkSystemMenuDismissedByIconClick();
                     Assert.True(window.IsSystemMenuClickSwallowed);
                     NativeMethods.SendMessage(window.Handle, WM_NCLBUTTONDOWN,
-                        (IntPtr)(int)HitTestCode.SystemMenu, MakeLParam(10, 10));
+                        (IntPtr)(int)HitTestCode.SystemMenu, NativeMethods.MakeLParam(10, 10));
                     Assert.False(window.IsSystemMenuClickSwallowed);
 
                     window.MarkSystemMenuDismissedByIconClick();
@@ -1961,7 +1961,7 @@ namespace WinFrame.Tests
                     Assert.Equal(SystemMenuPopupAction.Swallow,
                         window.DecideTaskbarMenu());
                     NativeMethods.SendMessage(window.Handle, WM_GETSYSMENU,
-                        IntPtr.Zero, MakeLParam(120, 340));   // 秒回=吞掉不弹
+                        IntPtr.Zero, NativeMethods.MakeLParam(120, 340));   // 秒回=吞掉不弹
                 }
                 finally
                 {
@@ -1969,9 +1969,5 @@ namespace WinFrame.Tests
                 }
             });
         }
-
-        // LPARAM 坐标打包（NC 消息屏幕物理像素）
-        private static IntPtr MakeLParam(int x, int y)
-            => (IntPtr)((y << 16) | (x & 0xFFFF));
     }
 }

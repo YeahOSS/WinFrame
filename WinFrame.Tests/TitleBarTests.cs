@@ -849,21 +849,18 @@ namespace WinFrame.Tests
 
         // ── helpers ──
 
-        private static nint MakeLParam(int x, int y)
-            => (nint)(((long)(short)y << 16) | ((long)(short)x & 0xFFFF));
-
         // 屏幕物理像素 → 客户区 lParam（捕获期鼠标消息坐标语义）
         private static nint ClientLParam(ChromeWindow window, Point screenPoint)
         {
             Point origin = window.PointToScreen(new Point(0, 0));
-            return MakeLParam(
+            return NativeMethods.MakeLParam(
                 (int)(screenPoint.X - origin.X), (int)(screenPoint.Y - origin.Y));
         }
 
         private static int HitTest(ChromeWindow window, Point screenPoint)
             => (int)NativeMethods.SendMessage(
                 window.Handle, NativeConstants.WM_NCHITTEST, 0,
-                MakeLParam((int)screenPoint.X, (int)screenPoint.Y));
+                NativeMethods.MakeLParam((int)screenPoint.X, (int)screenPoint.Y));
 
         private static void SendMessage(ChromeWindow window, uint msg, int wParam)
             => NativeMethods.SendMessage(window.Handle, msg, (nint)wParam, 0);

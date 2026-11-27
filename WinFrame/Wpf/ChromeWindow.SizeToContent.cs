@@ -77,11 +77,8 @@ namespace WinFrame
         private double _writtenWidth;
         private double _writtenHeight;
 
-        // net30 无无参 Action：命名委托替代（同 RelayCommand 的做法）
-        private delegate void SizeToContentRestoreCallback();
-
-        // net30 无无参 Action：命名委托替代（同 RelayCommand 的做法）
-        private delegate void RemeasureCallback();
+        // net30 无无参 Action：Dispatcher 回调复用 RelayCommand 的
+        // ExecuteCallback（同签名，不再各分片重复声明）
 
         protected override Size MeasureOverride(Size availableSize)
         {
@@ -97,7 +94,7 @@ namespace WinFrame
             // 运行期从 Manual 打开 SizeToContent 不重定位
             _remeasureShouldReposition = _deferredSizeToContent != SizeToContent.Manual;
             Dispatcher.BeginInvoke(
-                DispatcherPriority.Loaded, new RemeasureCallback(RemeasureForActualNonClient));
+                DispatcherPriority.Loaded, new ExecuteCallback(RemeasureForActualNonClient));
             return size;
         }
 
@@ -114,7 +111,7 @@ namespace WinFrame
             // 下一拍才落定（此刻 GetWindowRect 还是旧值，居中会被「位置
             // 没变」直接跳过），故再排一拍到渲染之后执行
             _startupRepositionOperation = Dispatcher.BeginInvoke(
-                DispatcherPriority.Background, new RemeasureCallback(ReapplyStartupPosition));
+                DispatcherPriority.Background, new ExecuteCallback(ReapplyStartupPosition));
         }
 
         protected override void OnClosed(EventArgs e)

@@ -252,10 +252,7 @@ namespace WinFrame.Tests
         private static int HitTest(SystemWindow window, Point screenPoint)
             => (int)NativeMethods.SendMessage(
                 window.Handle, WM_NCHITTEST, 0,
-                MakeLParam((int)screenPoint.X, (int)screenPoint.Y));
-
-        private static nint MakeLParam(int x, int y)
-            => (nint)((y << 16) | (x & 0xFFFF));
+                NativeMethods.MakeLParam((int)screenPoint.X, (int)screenPoint.Y));
 
         // 视觉树查找（TitleBarTests 同款姿势）：遮罩 Border 唯一特征
         // IsHitTestVisible=False（WS_DISABLED 窗口无输入，遮罩不拦命中）

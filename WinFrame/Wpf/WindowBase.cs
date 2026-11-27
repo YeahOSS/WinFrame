@@ -460,7 +460,7 @@ namespace WinFrame
                     // 0x80263001 崩溃即由此触发）。消息到达时 DWM 往往尚不可用，
                     // 同步重放同样失败，异步排一次（见 WindowBase.Dwm 分片）
                     Dispatcher.BeginInvoke(DispatcherPriority.Background,
-                        new DwmReapplyCallback(ReapplyDwmAppearance));
+                        new ExecuteCallback(ReapplyDwmAppearance));
                     break;
 
                 case WM_NCACTIVATE:

@@ -160,12 +160,8 @@ namespace WinFrame
                 return IntPtr.Zero;
 
             ExitHelpMode();
-            var pt = new POINT
-            {
-                X = NativeMethods.GetXLParam(lParam),
-                Y = NativeMethods.GetYLParam(lParam),
-            };
-            NativeMethods.ClientToScreen(Handle, ref pt);
+            // 客户区坐标 → 屏幕点：与 NC 捕获/菜单路径共用基座辅助
+            POINT pt = ClientToScreenPoint(lParam);
             DispatchHelpRequestAt(pt.X, pt.Y);
             handled = true;
             return IntPtr.Zero;

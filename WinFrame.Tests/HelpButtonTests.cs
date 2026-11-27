@@ -301,7 +301,7 @@ namespace WinFrame.Tests
                     var client = new POINT { X = (int)center.X, Y = (int)center.Y };
                     ScreenToClient(window.Handle, ref client);
                     NativeMethods.SendMessage(window.Handle, WM_LBUTTONDOWN, 0,
-                        MakeLParam(client.X, client.Y));
+                        NativeMethods.MakeLParam(client.X, client.Y));
 
                     Assert.Equal("content-topic", topic);
                     Assert.NotSame(window, Mouse.Captured);
@@ -359,9 +359,6 @@ namespace WinFrame.Tests
         private static void SendMessage(WindowBase window, uint msg, int wParam)
             => NativeMethods.SendMessage(window.Handle, msg, (nint)wParam, 0);
 
-        private static nint MakeLParam(int x, int y)
-            => (nint)((y << 16) | (x & 0xFFFF));
-
         // 屏幕→客户区坐标（物理像素，WM_LBUTTONDOWN 注入用）
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -370,7 +367,7 @@ namespace WinFrame.Tests
         private static int HitTest(ChromeWindow window, Point screenPoint)
             => (int)NativeMethods.SendMessage(
                 window.Handle, WM_NCHITTEST, 0,
-                MakeLParam((int)screenPoint.X, (int)screenPoint.Y));
+                NativeMethods.MakeLParam((int)screenPoint.X, (int)screenPoint.Y));
 
         private static TitleBarButton FindHelpButton(ChromeWindow window)
         {

@@ -288,12 +288,12 @@ namespace WinFrame.Tests
                     int y = (wr.top + wr.bottom) / 2;
 
                     // 对照：普通态左缘命中 resize
-                    nint hit = NativeMethods.SendMessage(window.Handle, WM_NCHITTEST, 0, MakeLParam(x, y));
+                    nint hit = NativeMethods.SendMessage(window.Handle, WM_NCHITTEST, 0, NativeMethods.MakeLParam(x, y));
                     Assert.Equal((nint)(int)HitTestCode.Left, hit);
 
                     window.IsFullScreen = true;
                     // 全屏窗口即整个屏幕：边缘命中降级为客户区
-                    hit = NativeMethods.SendMessage(window.Handle, WM_NCHITTEST, 0, MakeLParam(x, y));
+                    hit = NativeMethods.SendMessage(window.Handle, WM_NCHITTEST, 0, NativeMethods.MakeLParam(x, y));
                     Assert.Equal((nint)(int)HitTestCode.Client, hit);
                 }
                 finally
@@ -400,8 +400,5 @@ namespace WinFrame.Tests
             Assert.True(NativeMethods.GetWindowPlacement(window.Handle, ref placement));
             return placement;
         }
-
-        private static nint MakeLParam(int x, int y)
-            => (nint)((y << 16) | (x & 0xFFFF));
     }
 }

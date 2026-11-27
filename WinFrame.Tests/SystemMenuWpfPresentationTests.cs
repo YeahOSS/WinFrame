@@ -173,7 +173,7 @@ namespace WinFrame.Tests
                 {
                     window.UseWpfSystemMenu = true;
                     NativeMethods.SendMessage(window.Handle, WM_NCLBUTTONDOWN,
-                        (IntPtr)(int)HitTestCode.SystemMenu, MakeLParam(5, 5));
+                        (IntPtr)(int)HitTestCode.SystemMenu, NativeMethods.MakeLParam(5, 5));
                     Assert.True(window.IsSystemMenuPressActive);  // 按下被吞进状态机
                     Assert.Null(window.ActiveWpfSystemMenu);      // 按下不弹，释放才弹
                 }
@@ -185,20 +185,16 @@ namespace WinFrame.Tests
             });
         }
 
-        // LPARAM 坐标打包（NC 消息屏幕物理像素）
-        private static IntPtr MakeLParam(int x, int y)
-            => (IntPtr)((y << 16) | (x & 0xFFFF));
-
         // 图标单击模拟（拦截态形态）：按下吞入捕获状态机，释放在标题栏
         // 带内（窗口顶+5）弹出菜单
         private static void ClickIcon(WindowBase window)
         {
             NativeMethods.SendMessage(window.Handle, WM_NCLBUTTONDOWN,
-                (IntPtr)(int)HitTestCode.SystemMenu, MakeLParam(5, 5));
+                (IntPtr)(int)HitTestCode.SystemMenu, NativeMethods.MakeLParam(5, 5));
             NativeMethods.GetWindowRect(window.Handle, out RECT rect);
             NativeMethods.SendMessage(window.Handle, WM_NCLBUTTONUP,
                 (IntPtr)(int)HitTestCode.SystemMenu,
-                MakeLParam(rect.left + 5, rect.top + 5));
+                NativeMethods.MakeLParam(rect.left + 5, rect.top + 5));
         }
 
         // ── 弹出拦截与吞击统一（Alt 松开、图标再单击）──
@@ -269,7 +265,7 @@ namespace WinFrame.Tests
                 try
                 {
                     Assert.Equal(SystemMenuPopupAction.SelfHost,
-                        window.DecideSystemMenuPopup(SC_KEYMENU, MakeLParam(100, 300)));
+                        window.DecideSystemMenuPopup(SC_KEYMENU, NativeMethods.MakeLParam(100, 300)));
                     Assert.Equal(SystemMenuPopupAction.Delegate,
                         window.DecideSystemMenuPopup(SC_KEYMENU, 0x21));   // scan code
                 }
@@ -292,7 +288,7 @@ namespace WinFrame.Tests
                 try
                 {
                     NativeMethods.SendMessage(window.Handle, WM_SYSCOMMAND,
-                        (IntPtr)SC_KEYMENU, MakeLParam(100, 300));
+                        (IntPtr)SC_KEYMENU, NativeMethods.MakeLParam(100, 300));
                     Assert.NotNull(window.ActiveWpfSystemMenu);
                     Assert.True(window.ActiveWpfSystemMenu.IsOpen);
                 }
@@ -321,7 +317,7 @@ namespace WinFrame.Tests
                     var first = window.ActiveWpfSystemMenu;
                     Assert.NotNull(first);   // 首击弹出
                     NativeMethods.SendMessage(window.Handle, WM_NCLBUTTONDOWN,
-                        (IntPtr)(int)HitTestCode.SystemMenu, MakeLParam(5, 5));
+                        (IntPtr)(int)HitTestCode.SystemMenu, NativeMethods.MakeLParam(5, 5));
                     Assert.Same(first, window.ActiveWpfSystemMenu);   // 再击被吞，未重弹
                 }
                 finally
@@ -347,7 +343,7 @@ namespace WinFrame.Tests
                 {
                     window.MarkSystemMenuDismissedByIconClick();
                     NativeMethods.SendMessage(window.Handle, WM_NCLBUTTONDOWN,
-                        (IntPtr)(int)HitTestCode.SystemMenu, MakeLParam(5, 5));
+                        (IntPtr)(int)HitTestCode.SystemMenu, NativeMethods.MakeLParam(5, 5));
                     Assert.Null(window.ActiveWpfSystemMenu);   // 收起重发击被吞
                     ClickIcon(window);
                     Assert.NotNull(window.ActiveWpfSystemMenu);   // 消费后正常弹出
@@ -376,7 +372,7 @@ namespace WinFrame.Tests
                 try
                 {
                     NativeMethods.SendMessage(window.Handle, WM_GETSYSMENU,
-                        IntPtr.Zero, MakeLParam(120, 340));
+                        IntPtr.Zero, NativeMethods.MakeLParam(120, 340));
                     Assert.NotNull(window.ActiveWpfSystemMenu);
                     Assert.True(window.ActiveWpfSystemMenu.IsOpen);
                 }

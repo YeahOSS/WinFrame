@@ -67,7 +67,7 @@ namespace WinFrame
                 PrepareSizeToContentFirstFrame();
                 Dispatcher.BeginInvoke(
                     System.Windows.Threading.DispatcherPriority.Loaded,
-                    new SizeToContentRestoreCallback(RestoreSizeToContent));
+                    new ExecuteCallback(RestoreSizeToContent));
             }
         }
 

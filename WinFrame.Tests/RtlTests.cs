@@ -286,13 +286,10 @@ namespace WinFrame.Tests
             => "[" + r.Left.ToString("0.0") + "," + r.Top.ToString("0.0")
             + " " + r.Right.ToString("0.0") + "," + r.Bottom.ToString("0.0") + "]";
 
-        private static nint MakeLParam(int x, int y)
-            => (nint)(((long)(short)y << 16) | ((long)(short)x & 0xFFFF));
-
         private static int HitTest(ChromeWindow window, Point screenPoint)
             => (int)NativeMethods.SendMessage(
                 window.Handle, NativeConstants.WM_NCHITTEST, 0,
-                MakeLParam((int)screenPoint.X, (int)screenPoint.Y));
+                NativeMethods.MakeLParam((int)screenPoint.X, (int)screenPoint.Y));
 
         private static void AssertGripSide(
             FlowDirection direction, bool rightSide, HitTestCode expected)

@@ -1,3 +1,5 @@
+using System;
+using System.Runtime.InteropServices;
 using WinFrame.Interop;
 using Xunit;
 
@@ -65,6 +67,53 @@ namespace WinFrame.Tests
                     Assert.NotEqual(0u, window.LastDpi);
                     window.ApplyDpiIfChanged(144);
                     Assert.Equal(144u, window.LastDpi);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Window_pos_changed_reevaluates_dpi()
+        {
+            // 生产路径：WndProc 的 WM_WINDOWPOSCHANGED 分支 → CheckDpiChanged。
+            // 真实 DPI 变化无法模拟：先把基线改成假值，让消息把基线拉回
+            // 真实 DPI——删掉该分支则基线停在假值，本用例即红。
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 300 };
+                window.Show();
+                try
+                {
+                    uint real = window.LastDpi;
+                    Assert.NotEqual(0u, real);
+                    uint fake = real == 144u ? 192u : 144u;
+                    window.ApplyDpiIfChanged(fake);
+                    Assert.Equal(fake, window.LastDpi);
+
+                    var pos = new WINDOWPOS
+                    {
+                        flags = NativeConstants.SWP_NOMOVE | NativeConstants.SWP_NOSIZE,
+                    };
+                    IntPtr buffer = Marshal.AllocHGlobal(
+                        Marshal.SizeOf(typeof(WINDOWPOS)));
+                    try
+                    {
+                        Marshal.StructureToPtr(pos, buffer, false);
+                        NativeMethods.SendMessage(
+                            window.Handle,
+                            NativeConstants.WM_WINDOWPOSCHANGED,
+                            0,
+                            buffer);
+                    }
+                    finally
+                    {
+                        Marshal.FreeHGlobal(buffer);
+                    }
+
+                    Assert.Equal(real, window.LastDpi);
                 }
                 finally
                 {
