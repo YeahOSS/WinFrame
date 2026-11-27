@@ -36,14 +36,17 @@ Interop 层，见 `NativeMethods.MakeLParam`；测试注入同样直接使用该
 标注了 NC 语义的元素，如默认模板的 resize 手柄）。成本随内容规模增长——
 实测 2000 元素内容 68 µs/次，而鼠标移动每帧都会进来。
 
-现在维护「客户区标注元素」缓存：
+现在维护「客户区标注元素」缓存（只收**方向码等**：`Caption`/`SystemMenu`/
+三键属于标题栏分支，不入缓存——客户区里显式标注这三类码不会透传，
+这是相对逐帧 `InputHitTest` 的已知限制）：
 
 - **构建**：标注写入时全局版本号 +1，窗口在下次命中时重建（遍历一次视觉树）；
   典型用法（XAML/模板里静态标注）只建一次
 - **判定**：逐个读 `IsVisible`（O(1)）。默认模板的 resize 手柄常驻视觉树、
   按 `ResizeMode` 切换 Collapsed/Visible——Collapsed 的不算数
 - **为空**：直接按 `Client` 返回，跳过 `InputHitTest`
-- **非空**：照原路径精判，**行为完全不变**（不做矩形近似的保守短路）
+- **非空**：照原路径精判，方向码等标注意义与 `InputHitTest` 一致（不做
+  矩形近似的保守短路）
 
 ## NCHITTEST 的取值纪律
 
@@ -51,11 +54,17 @@ Interop 层，见 `NativeMethods.MakeLParam`；测试注入同样直接使用该
 `GetWindowRect` 一次、`IsResizable`/`WindowState` 各判一次）；顶边补偿带先
 用窗口矩形粗判 `y` 早退，再换算边框厚度。
 
-`TME_LEAVE` 只在悬停归属**变化**时订（原鼠标在按钮上滑动时每个 NCHITTEST
-都发一次 `TrackMouseEvent`）；`TRACKMOUSEEVENT` 的结构大小改为静态缓存
-（原每次 `Marshal.SizeOf` 反射）。
+`TME_LEAVE` 由 `WM_NCMOUSEMOVE` 每帧续订（系统在标题栏区域每帧发送，
+含 Snap 浮窗接管 NCHITTEST 期间；原每个 NCHITTEST 都订一次）。误报的
+`NCMOUSELEAVE` 复查光标命中三键时按**当前光标**切换 hover，不重注册——
+按住时系统约 1ms 一次误报，重注册会放大成风暴。hover 只由
+`NCMOUSEMOVE`/`NCMOUSELEAVE` 驱动，`NCHITTEST` 只返回命中码（系统会用
+旧坐标重复探测，不能在此改写 hover）。`TRACKMOUSEEVENT` 的结构大小改为
+静态缓存（原每次 `Marshal.SizeOf` 反射）。
 
-`WM_GETTITLEBARINFOEX` 一次遍历收齐四个按钮（原为每个按钮各遍历一次视觉树）。
+`WM_GETTITLEBARINFOEX` 从标题栏子树开始收集四键并在四槽集齐时提前停止
+（原从窗口根遍历整棵内容树；系统悬停最大化按钮时高频发本消息，2000 元素
+内容实测 223µs/次 → 32.5µs）。
 
 ## 实测（µs/次，含约 5 µs 的 SendMessage 派发基线）
 

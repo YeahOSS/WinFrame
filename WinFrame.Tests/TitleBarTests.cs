@@ -279,18 +279,23 @@ namespace WinFrame.Tests
         }
 
         [Fact]
-        public void Button_double_click_does_not_toggle_maximize()
+        public void Button_double_click_executes_button_command()
         {
-            // 三键双击不放大窗口（按钮按压/释放语义，无双击放大）
+            // 三键 DBLCLK 是系统对快速连点第二击的合成（第一击的 DOWN/UP
+            // 已执行过一次命令）：第二击必须执行，否则「点最大化后再点
+            // 还原」会被吞掉、表现为没反应
             StaTestRunner.Run(() =>
             {
                 var window = new ChromeWindow { Width = 400, Height = 260 };
                 window.Show();
                 try
                 {
-                    SendMessage(window, NativeConstants.WM_NCLBUTTONDBLCLK, (int)HitTestCode.Close);
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONDBLCLK,
+                        (int)HitTestCode.Maximize);
+                    Assert.Equal(WindowState.Maximized, window.WindowState);
+                    SendMessage(window, NativeConstants.WM_NCLBUTTONDBLCLK,
+                        (int)HitTestCode.Maximize);
                     Assert.Equal(WindowState.Normal, window.WindowState);
-                    Assert.True(window.IsLoaded); // 双击也不执行关闭
                 }
                 finally
                 {
@@ -315,7 +320,7 @@ namespace WinFrame.Tests
                     // 命中按钮 → hover 回写
                     Point minCenter = minimize.PointToScreen(
                         new Point(minimize.ActualWidth / 2, minimize.ActualHeight / 2));
-                    HitTest(window, minCenter);
+                    NcMouseMove(window, minCenter);
                     Assert.True(ChromeWindow.GetIsNonClientHovered(minimize));
 
                     // 按下回写 pressed；DOWN 不执行命令（释放才执行）
@@ -500,7 +505,7 @@ namespace WinFrame.Tests
                     Assert.NotNull(minimize);
                     Point minCenter = minimize.PointToScreen(
                         new Point(minimize.ActualWidth / 2, minimize.ActualHeight / 2));
-                    HitTest(window, minCenter);
+                    NcMouseMove(window, minCenter);
                     Assert.True(ChromeWindow.GetIsNonClientHovered(minimize));
 
                     var saved = new POINT();
@@ -845,6 +850,154 @@ namespace WinFrame.Tests
             });
         }
 
+        [Fact]
+        public void Nc_mouse_leave_switches_hover_when_cursor_moved_to_other_button()
+        {
+            // Snap 浮窗弹出期间系统不派发 NCHITTEST（输入被浮窗接管）：
+            // 光标从最大化移到关闭后，hover 只能靠 NCMOUSELEAVE 复查切换。
+            // 原实现复查命中就只保留旧 hover——最大化保持高亮、关闭不变色
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var maximize = FindVisual<TitleBarButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
+                    var close = FindVisual<TitleBarButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Close);
+                    Assert.NotNull(maximize);
+                    Assert.NotNull(close);
+                    Point maxCenter = maximize.PointToScreen(
+                        new Point(maximize.ActualWidth / 2, maximize.ActualHeight / 2));
+                    Point closeCenter = close.PointToScreen(
+                        new Point(close.ActualWidth / 2, close.ActualHeight / 2));
+                    NcMouseMove(window, maxCenter);
+                    Assert.True(ChromeWindow.GetIsNonClientHovered(maximize));
+
+                    var saved = new POINT();
+                    GetCursorPos(out saved);
+                    try
+                    {
+                        SetCursorPos((int)closeCenter.X, (int)closeCenter.Y);
+                        SendMessage(window, NativeConstants.WM_NCMOUSELEAVE, 0);
+                        Assert.False(ChromeWindow.GetIsNonClientHovered(maximize));
+                        Assert.True(ChromeWindow.GetIsNonClientHovered(close));
+                    }
+                    finally
+                    {
+                        SetCursorPos(saved.X, saved.Y);
+                    }
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Nc_mouse_move_updates_hover()
+        {
+            // 系统在标题栏区域每帧发 NCMOUSEMOVE（Snap 浮窗接管 NCHITTEST
+            // 期间也到）：hover 与 TME_LEAVE 跟踪由它维持，不依赖 NCHITTEST
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260 };
+                window.Show();
+                try
+                {
+                    var maximize = FindVisual<TitleBarButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
+                    var close = FindVisual<TitleBarButton>(window,
+                        b => ChromeWindow.GetHitTest(b) == HitTestCode.Close);
+                    Assert.NotNull(maximize);
+                    Assert.NotNull(close);
+                    Point maxCenter = maximize.PointToScreen(
+                        new Point(maximize.ActualWidth / 2, maximize.ActualHeight / 2));
+                    Point closeCenter = close.PointToScreen(
+                        new Point(close.ActualWidth / 2, close.ActualHeight / 2));
+                    NcMouseMove(window, maxCenter);
+                    Assert.True(ChromeWindow.GetIsNonClientHovered(maximize));
+
+                    NativeMethods.SendMessage(window.Handle,
+                        NativeConstants.WM_NCMOUSEMOVE, 0,
+                        NativeMethods.MakeLParam(
+                            (int)closeCenter.X, (int)closeCenter.Y));
+                    Assert.False(ChromeWindow.GetIsNonClientHovered(maximize));
+                    Assert.True(ChromeWindow.GetIsNonClientHovered(close));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void Nc_hover_refreshes_on_show_without_activation()
+        {
+            // ShowActivated=false：OnActivated 不来；窗口出现在光标下
+            //（最大化按钮在光标上、鼠标未移动）时初始 hover 仍要建立
+            StaTestRunner.Run(() =>
+            {
+                var probe = new ChromeWindow
+                {
+                    Width = 400,
+                    Height = 260,
+                    Left = 200,
+                    Top = 200,
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                };
+                probe.Show();
+                probe.UpdateLayout();
+                var probeMax = FindVisual<TitleBarButton>(probe,
+                    b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
+                Assert.NotNull(probeMax);
+                Point target = probeMax.PointToScreen(
+                    new Point(probeMax.ActualWidth / 2, probeMax.ActualHeight / 2));
+                probe.Close();
+
+                var saved = new POINT();
+                GetCursorPos(out saved);
+                try
+                {
+                    SetCursorPos((int)target.X, (int)target.Y);
+                    var window = new ChromeWindow
+                    {
+                        Width = 400,
+                        Height = 260,
+                        Left = 200,
+                        Top = 200,
+                        ShowActivated = false,
+                        WindowStartupLocation = WindowStartupLocation.Manual,
+                    };
+                    window.Show();
+                    try
+                    {
+                        window.Dispatcher.Invoke(
+                            () => { },
+                            System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                        window.UpdateLayout();
+                        var maximize = FindVisual<TitleBarButton>(window,
+                            b => ChromeWindow.GetHitTest(b) == HitTestCode.Maximize);
+                        Assert.NotNull(maximize);
+                        Assert.True(
+                            ChromeWindow.GetIsNonClientHovered(maximize),
+                            "ShowActivated=false 时初始 hover 也应建立");
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+                finally
+                {
+                    SetCursorPos(saved.X, saved.Y);
+                }
+            });
+        }
+
         // ── helpers ──
 
         // 屏幕物理像素 → 客户区 lParam（捕获期鼠标消息坐标语义）
@@ -872,6 +1025,12 @@ namespace WinFrame.Tests
         [return: System.Runtime.InteropServices.MarshalAs(
             System.Runtime.InteropServices.UnmanagedType.Bool)]
         private static extern bool GetCursorPos(out POINT lpPoint);
+
+        // 模拟 NC 鼠标移动：hover 的真实驱动路径（NCHITTEST 已不承担 hover）
+        private static void NcMouseMove(ChromeWindow window, Point screenPoint)
+            => NativeMethods.SendMessage(
+                window.Handle, NativeConstants.WM_NCMOUSEMOVE, 0,
+                NativeMethods.MakeLParam((int)screenPoint.X, (int)screenPoint.Y));
 
         [System.Runtime.InteropServices.DllImport(
             "user32.dll", EntryPoint = "SetCursorPos", ExactSpelling = true)]

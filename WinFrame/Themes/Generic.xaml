@@ -60,31 +60,27 @@
                 <Setter Property="Background" Value="{StaticResource TitleBar.PressedBackground}" />
             </Trigger>
             <!-- 客户区上下文（HitTest=Client 宿主）里鼠标走客户区路由，
-                 NC hover 不触发，补普通悬浮/按压反馈；两条路径互补 -->
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{StaticResource TitleBar.HoverBackground}" />
-            </Trigger>
-            <Trigger Property="IsPressed" Value="True">
-                <Setter Property="Background" Value="{StaticResource TitleBar.PressedBackground}" />
-            </Trigger>
-            <!-- Close 客户区组合：标注 Close 的按钮在客户区路由下悬停/按压
-                 同样走通知色（声明在通用触发器之后，同属性后者胜） -->
+                 NC hover 不触发，补普通悬浮/按压反馈；两条路径互补。
+                 必须限定 Client：NC 按钮收不到 WPF 鼠标移动，IsMouseOver
+                 会停在窗口出现时的值——不限定会把 NC hover 的清除/切换
+                 盖掉，视觉卡在旧按钮 -->
             <MultiTrigger>
                 <MultiTrigger.Conditions>
-                    <Condition Property="wf:ChromeWindow.HitTest" Value="Close" />
+                    <Condition Property="wf:ChromeWindow.HitTest" Value="Client" />
                     <Condition Property="IsMouseOver" Value="True" />
                 </MultiTrigger.Conditions>
-                <Setter Property="Background" Value="{StaticResource TitleBar.CloseHoverBackground}" />
-                <Setter Property="Foreground" Value="White" />
+                <Setter Property="Background" Value="{StaticResource TitleBar.HoverBackground}" />
             </MultiTrigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
-                    <Condition Property="wf:ChromeWindow.HitTest" Value="Close" />
+                    <Condition Property="wf:ChromeWindow.HitTest" Value="Client" />
                     <Condition Property="IsPressed" Value="True" />
                 </MultiTrigger.Conditions>
-                <Setter Property="Background" Value="{StaticResource TitleBar.ClosePressedBackground}" />
-                <Setter Property="Foreground" Value="White" />
+                <Setter Property="Background" Value="{StaticResource TitleBar.PressedBackground}" />
             </MultiTrigger>
+            <!-- Close 的红色只由 NC 状态驱动：NC 区域收不到 WPF 鼠标移动，
+                 IsMouseOver 会停在窗口出现时的值（光标正好在关闭键上时
+                 红色永不消失）。客户区自绘 Close 按钮请用自定义 Style -->
             <MultiTrigger>
                 <MultiTrigger.Conditions>
                     <Condition Property="wf:ChromeWindow.HitTest" Value="Close" />
@@ -130,12 +126,21 @@
             <Trigger Property="wf:ChromeWindow.IsNonClientPressed" Value="True">
                 <Setter Property="Background" Value="{StaticResource TitleBar.PressedBackground}" />
             </Trigger>
-            <Trigger Property="IsMouseOver" Value="True">
+            <!-- 同 TitleBarButton：客户区宿主才走 WPF 鼠标状态 -->
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="wf:ChromeWindow.HitTest" Value="Client" />
+                    <Condition Property="IsMouseOver" Value="True" />
+                </MultiTrigger.Conditions>
                 <Setter Property="Background" Value="{StaticResource TitleBar.HoverBackground}" />
-            </Trigger>
-            <Trigger Property="IsPressed" Value="True">
+            </MultiTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="wf:ChromeWindow.HitTest" Value="Client" />
+                    <Condition Property="IsPressed" Value="True" />
+                </MultiTrigger.Conditions>
                 <Setter Property="Background" Value="{StaticResource TitleBar.PressedBackground}" />
-            </Trigger>
+            </MultiTrigger>
         </Style.Triggers>
     </Style>
 

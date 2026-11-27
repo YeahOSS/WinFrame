@@ -157,26 +157,22 @@ namespace WinFrame
                     resizeHitTest = GetResizeHitTest(x, y, windowRect);
                 if (resizeHitTest != HitTestCode.Nowhere)
                 {
-                    ClearNcHover();
                     handled = true;
                     return (IntPtr)(int)resizeHitTest;
                 }
             }
 
-            // 标题栏区域内按 HitTest 标注分发；未标注默认 Caption（整条可拖）
+            // 标题栏区域内按 HitTest 标注分发；未标注默认 Caption（整条可拖）。
+            // hover 不在这里更新：系统会用**旧坐标**重复探测 NCHITTEST
+            //（日志实证：光标已移到关闭，仍收到初始位置的 HTMAXBUTTON
+            // 查询），在此更新会把 hover 拉回旧按钮、与 NCMOUSEMOVE 交替
+            // 闪烁——hover 只由 NCMOUSEMOVE/NCMOUSELEAVE 驱动
             if (TryGetTitleBarScreenRect(out RECT titleBarBounds)
                 && x >= titleBarBounds.left && x < titleBarBounds.right
                 && y >= titleBarBounds.top && y < titleBarBounds.bottom)
             {
                 Point pt = PointFromScreen(new Point(x, y));
-                DependencyObject owner = GetHitTestOwner(InputHitTest(pt), out HitTestCode hitTest);
-                bool isCaptionButton = IsCaptionButtonHitTest(hitTest);
-                // TME_LEAVE 只需在悬停归属**变化**时订一次；原来每个
-                // NCHITTEST 都发，鼠标在按钮上滑动就是每帧一次 P/Invoke
-                bool hoverChanged = (isCaptionButton ? owner : null) != _ncHovered;
-                UpdateNcHover(isCaptionButton ? owner : null);
-                if (isCaptionButton && hoverChanged)
-                    RequestNcMouseLeave();
+                GetHitTestOwner(InputHitTest(pt), out HitTestCode hitTest);
                 handled = true;
                 // 显式 Nowhere=不声明，按区域默认（标题栏内 Caption 整条可拖）
                 HitTestCode resolved = hitTest == HitTestCode.Nowhere
@@ -212,13 +208,11 @@ namespace WinFrame
                 if (annotation != HitTestCode.Client && annotation != HitTestCode.Nowhere
                     && !(IsResizeHitTest(annotation) && !canResize))
                 {
-                    ClearNcHover();
                     handled = true;
                     return (IntPtr)(int)MirrorDirectionForRtl(annotation);
                 }
             }
 
-            ClearNcHover();
             // 兜底：窗口矩形内未分类的点一律 HTCLIENT，不让 DefWindowProc
             // 按样式分类（NoResize 补的 WS_THICKFRAME 会把边缘判成系统 resize）
             if (x >= windowRect.left && x < windowRect.right
@@ -333,8 +327,7 @@ namespace WinFrame
         private IntPtr HandleNcLButtonDblClk(nint wParam, ref bool handled)
         {
             HitTestCode ht = (HitTestCode)(int)wParam;
-            // 仅拖拽区双击切最大化；三键双击不动作（不放大窗口），吞掉
-            // 防 DefWindowProc 解释（单击已发命令）
+            // 仅拖拽区双击切最大化
             if (ht == HitTestCode.Caption && IsResizable)
             {
                 handled = true;
@@ -342,7 +335,12 @@ namespace WinFrame
             }
             else if (IsCaptionButtonHitTest(ht))
             {
+                // 三键 DBLCLK 是系统对快速连点第二击的合成（第一击的
+                // DOWN/UP 已执行过一次命令）：第二击若吞掉，用户会看到
+                //「点最大化后再点还原没反应」。执行与单击相同的命令，
+                // 逐击语义与原生一致
                 handled = true;
+                ExecuteCaptionButtonCommand(ht);
             }
             return IntPtr.Zero;
         }
@@ -364,9 +362,25 @@ namespace WinFrame
                 return IntPtr.Zero;
             handled = true;
             NativeMethods.ReleaseCapture();
-            GetCaptionButtonAt(ClientToScreenPoint(lParam), out HitTestCode ht);
+            POINT screen = ClientToScreenPoint(lParam);
+            GetCaptionButtonAt(screen, out HitTestCode ht);
+            // 命中失败兜底：最大化/还原瞬间布局在动，InputHitTest 可能
+            // 落空（表现为「点击还原没反应」）。释放点仍在按下元素的
+            // 屏幕矩形内就按按下码执行；在矩形外仍按拖出取消处理
+            if (ht == HitTestCode.Nowhere && IsPointInElement(_ncPressed, screen))
+                ht = GetHitTest(_ncPressed);
             ReleaseNcButton(ht); // 非按钮点=Nowhere→不同键→只清不执行
             return IntPtr.Zero;
+        }
+
+        private static bool IsPointInElement(DependencyObject element, POINT screen)
+        {
+            var visual = element as FrameworkElement;
+            if (visual == null || !visual.IsVisible)
+                return false;
+            RECT bounds = GetElementScreenRect(visual);
+            return screen.X >= bounds.left && screen.X < bounds.right
+                && screen.Y >= bounds.top && screen.Y < bounds.bottom;
         }
 
         /// <summary>
@@ -379,30 +393,98 @@ namespace WinFrame
             ClearNcPressed();
             if (!sameKey)
                 return;
-            if (releaseHit == HitTestCode.Minimize)
+            ExecuteCaptionButtonCommand(releaseHit);
+        }
+
+        // 三键命令分派（单击释放与双击第二击共用）
+        private void ExecuteCaptionButtonCommand(HitTestCode hitTest)
+        {
+            if (hitTest == HitTestCode.Minimize)
                 MinimizeCommand.Execute(null);
-            else if (releaseHit == HitTestCode.Maximize)
+            else if (hitTest == HitTestCode.Maximize)
                 MaximizeRestoreCommand.Execute(null);
-            else if (releaseHit == HitTestCode.Close)
+            else if (hitTest == HitTestCode.Close)
                 CloseCommand.Execute(null);
-            else if (releaseHit == HitTestCode.Help)
+            else if (hitTest == HitTestCode.Help)
                 EnterHelpModeCommand.Execute(null); // 与原生"?"同语义：进帮助模式而非直发请求
         }
 
         private IntPtr HandleNcMouseLeave()
         {
-            // OS 会误报 NCMOUSELEAVE（消费侧实测，如按钮 ToolTip 显示时按下
-            // 左键——鼠标并未离开按钮）：复查光标仍命中三键则忽略，不打断
-            // hover/pressed
+            // OS 会误报 NCMOUSELEAVE（消费侧实测：ToolTip 显示/Snap 浮窗
+            // 弹出时，鼠标并未离开按钮）：复查光标位置再决定
             if (NativeMethods.GetCursorPos(out POINT cursor))
             {
                 DependencyObject owner = GetCaptionButtonAt(cursor, out HitTestCode ignored);
                 if (owner != null)
+                {
+                    // 复查命中三键：可能是误报，也可能光标已移到另一个按钮
+                    //（Snap 浮窗期间系统不派发 NCHITTEST，hover 会停在旧
+                    // 按钮上）。按当前光标切换 hover，不能只保留旧值——
+                    // 否则最大化保持高亮、关闭不变色。
+                    // 不在本分支重注册 TME_LEAVE：按住按钮时系统会以每
+                    // ~1ms 一次的频率误报 leave，重注册会放大成风暴
+                    //（日志实测）；跟踪由 NCMOUSEMOVE 每帧续订
+                    UpdateNcHover(owner);
                     return IntPtr.Zero;
+                }
             }
             ClearNcHover();
             ClearNcPressed();
             return IntPtr.Zero;
+        }
+
+        // NC 鼠标移动：系统在标题栏区域每帧发（Snap 浮窗接管 NCHITTEST
+        // 期间也到，日志实证）——hover 与一次性 TME_LEAVE 跟踪都靠它维持，
+        // 不再依赖 NCHITTEST 是否被派发
+        private IntPtr HandleNcMouseMove(nint lParam)
+        {
+            var screen = new POINT
+            {
+                X = NativeMethods.GetXLParam(lParam),
+                Y = NativeMethods.GetYLParam(lParam),
+            };
+            DependencyObject owner = GetCaptionButtonAt(screen, out HitTestCode ignored);
+            UpdateNcHover(owner);
+            if (owner != null)
+                RequestNcMouseLeave();
+            return IntPtr.Zero;
+        }
+
+        // 主动按光标刷新 NC hover：窗口出现在光标下（鼠标未移动，不会
+        // 自发 NCHITTEST）——激活后按当前光标刷新一次
+        private void RefreshNcHoverFromCursor()
+        {
+            if (!TryGetTitleBarScreenRect(out RECT titleBar))
+                return;
+            if (!NativeMethods.GetCursorPos(out POINT cursor))
+                return;
+            // 标题栏外由 NCHITTEST 路径负责清理，这里不越权
+            if (cursor.X < titleBar.left || cursor.X >= titleBar.right
+                || cursor.Y < titleBar.top || cursor.Y >= titleBar.bottom)
+            {
+                return;
+            }
+            DependencyObject owner = GetCaptionButtonAt(cursor, out HitTestCode ignored);
+            if (owner != null)
+            {
+                UpdateNcHover(owner);
+                RequestNcMouseLeave();
+            }
+            else
+            {
+                UpdateNcHover(null);
+            }
+        }
+
+        // 窗口出现时鼠标可能已停在按钮上（未移动不产生 NCHITTEST）：
+        // 激活后按当前光标刷新一次
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            Dispatcher.BeginInvoke(
+                System.Windows.Threading.DispatcherPriority.Background,
+                new ExecuteCallback(RefreshNcHoverFromCursor));
         }
 
         /// <summary>

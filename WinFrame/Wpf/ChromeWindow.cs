@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Threading;
 using WinFrame.Interop;
 using WinFrame.Native;
 using static WinFrame.Interop.NativeConstants;
@@ -66,9 +67,16 @@ namespace WinFrame
             {
                 PrepareSizeToContentFirstFrame();
                 Dispatcher.BeginInvoke(
-                    System.Windows.Threading.DispatcherPriority.Loaded,
+                    DispatcherPriority.Loaded,
                     new ExecuteCallback(RestoreSizeToContent));
             }
+
+            // 初始 NC hover：窗口显示后按光标刷新一次。不能只挂
+            // OnActivated——ShowActivated=false 的窗口不会被激活，
+            // 光标停在按钮上（未移动）时 hover 永不建立
+            Dispatcher.BeginInvoke(
+                DispatcherPriority.Loaded,
+                new ExecuteCallback(RefreshNcHoverFromCursor));
         }
 
         /// <summary>
@@ -155,8 +163,14 @@ namespace WinFrame
 
                 case WM_MOUSEMOVE:
                     // NC 按钮 SetCapture 后 NC 族停发、鼠标消息以客户区形式
-                    // 进来：仅捕获期接管（重查命中刷 hover），其余回落 WPF
-                    return HandleCapturedMouseMove(lParam);
+                    // 进来：捕获期重查命中刷 hover
+                    if (_ncPressed != null)
+                        return HandleCapturedMouseMove(lParam);
+                    // 非捕获：鼠标在客户区（NC 区域才发 NCMOUSEMOVE）——
+                    // NC hover 清零；NCHITTEST 不承担 hover（旧坐标探测会
+                    // 把 hover 拉回旧按钮）
+                    ClearNcHover();
+                    break;
 
                 case WM_LBUTTONUP:
                     return HandleCapturedLButtonUp(lParam, ref handled);
@@ -184,6 +198,11 @@ namespace WinFrame
                     //（Win10 实测 lParam=0 会闪蓝框）
                     handled = true;
                     return NativeMethods.DefWindowProc(Handle, WM_NCACTIVATE, wParam, -1);
+
+                case WM_NCMOUSEMOVE:
+                    // 标题栏区域每帧到达（含 Snap 浮窗接管 NCHITTEST
+                    // 期间）：hover 与 TME_LEAVE 跟踪由它维持
+                    return HandleNcMouseMove(lParam);
 
                 case WM_SETTINGCHANGE:
                 case WM_THEMECHANGED:

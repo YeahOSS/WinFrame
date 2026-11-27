@@ -89,9 +89,7 @@ ChromeWindow 显隐跟随（91 全绿）。
 句柄就绪、`Icon` 变更、`WM_DPICHANGED`（按新 DPI 重解析）。
 验证：ShowIconTests 8 条——显隐默认值/两类窗口落地/显隐初始值窗口
 显示前生效/生效图标优先级与回落/Icon 变更跟随/解析链与 DPI 查询两档
-（全绿）。全量 77 条中 1 条（TitleBarTests 的 NCMOUSELEAVE 复查测试）
-依赖真实光标（SetCursorPos），光标被操作的环境下稳定失败、纯基线
-复现同样失败，与本特性无关。
+（全绿）。
 
 ### 标题栏按钮显隐（ShowMinimizeButton / ShowMaximizeButton / ShowCloseButton）
 
@@ -281,8 +279,10 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
   按钮上方让位不抢（这补上顶边不可 resize 的缺口）。
 - **resize 手柄**：默认模板右下角原生 `ResizeGrip` 控件（观感随系统
   主题），`ResizeMode=CanResizeWithGrip` 显示、最大化/全屏隐藏，标注
-  `BottomRight`——拖拽即右下角 resize。客户区内显式标注由此生效：
-  非 `Client`/`Nowhere` 标注透传，方向码在 NoResize/最大化下忽略。
+  `BottomRight`——拖拽即右下角 resize。客户区内显式标注（方向码等）
+  由此生效透传；`Caption`/`SystemMenu`/三键属于标题栏分支，客户区里
+  显式标注这三类码不参与命中（与缓存入选条件一致）；方向码在
+  NoResize/最大化下忽略。
   SystemWindow 默认模板同样补回该控件（模板替换掉 WPF 默认 Window
   模板后默认手柄随之丢失）；WPF Window 的 grip 特判（ResizeGrip
   自注册，NCHITTEST 在手柄区返回 HTBOTTOMRIGHT/RTL 左下角）随基类
@@ -303,9 +303,12 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
 - `IsNonClientHovered`/`IsNonClientPressed` 只读附加属性回写，供样式
   触发器呈现悬停/按压（如 Close 悬停变红）；WM_NCMOUSELEAVE 跟踪离开
   即清态——带误报复查（消费侧实测：ToolTip 显示时按下左键 OS 会误发
-  leave 而鼠标并未离开按钮），光标仍命中三键则忽略。客户区上下文
-  （`Client` 宿主）里鼠标走客户区路由，样式里 IsMouseOver/IsPressed
-  触发器互补。
+  leave 而鼠标并未离开按钮 / Snap 浮窗弹出时），光标仍命中三键则按
+  当前光标切换 hover——不重注册跟踪（按住时系统约 1ms 一次误报，重注册
+  会放大成风暴）。hover 只由 `NCMOUSEMOVE`/`NCMOUSELEAVE` 驱动，
+  `NCHITTEST` 只返回命中码。客户区上下文（`Client` 宿主）里鼠标走
+  客户区路由，样式里 IsMouseOver/IsPressed 触发器互补（NC 按钮不走该
+  路径）。
 - 三键命令 `MinimizeCommand`/`MaximizeRestoreCommand`/`CloseCommand`
   在 WindowBase 公开（自定义按钮可绑定）：**按下捕获-释放判定**——按下
   回写 pressed 并 SetCapture（释放通知必达，拖出按钮/窗口外也能收口），
@@ -329,12 +332,15 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
   只设 `ContentTemplate`——`Content` 保持默认 Title 绑定，模板里
   `{Binding}` 即标题文本，DataTemplate 每窗实例化一棵树（Style
   Setter 放字面控件有多窗口共享实例坑）。附加按钮用 `TitleBarButton`
-  纯壳：客户区路由下 IsMouseOver/IsPressed 互补触发器接管交互呈现，
-  图标由使用方自备（库图标字体是裁剪子集，仅供库模板内部使用）。
+  纯壳：客户区路由下 IsMouseOver/IsPressed 互补触发器接管交互呈现
+  （限定 `HitTest=Client`；NC 按钮只走 `IsNonClientHovered`——NC 区域
+  WPF 收不到鼠标移动），图标由使用方自备（库图标字体是裁剪子集，
+  仅供库模板内部使用）。
 - `TitleBarButton : Button` / `TitleBarToggleButton : ToggleButton`：
   纯壳，不带图标特性、默认模板 Content 留空，只承担标题栏背景/前景的
-  交互呈现（悬停灰/按下深/关闭红/失活灰；关闭红在 NC 与客户区两条
-  路由下都生效——Close 标注 × IsMouseOver/IsPressed 组合同走通知色）。
+  交互呈现（悬停灰/按下深/关闭红/失活灰；关闭红只由 NC 状态驱动——
+  Close 标注 × IsMouseOver/IsPressed 的客户区触发器已移除，客户区
+  自绘 Close 按钮请用自定义 Style）。
   默认模板四键均为 `TitleBarButton`（最大化也是普通按钮：原生标题栏
   按钮无 Toggle 语义，UIA 上无 TogglePattern）；字形由模板触发器跟随
   WindowState 切换。`TitleBarToggleButton` 保留给使用方做自定义双态按钮。
