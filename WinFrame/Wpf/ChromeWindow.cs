@@ -61,6 +61,15 @@ namespace WinFrame
         }
 
         /// <summary>
+        /// DPI 变化：隐形 resize 边框度量按 DPI 缓存（见 CalcSize），
+        /// 换屏后须重算（先于 DpiChanged 事件，事件处理器读到新值）。
+        /// </summary>
+        private protected override void OnDpiChanged()
+        {
+            InvalidateFrameMetrics();
+        }
+
+        /// <summary>
         /// 经主题引擎抑制原生标题栏内容绘制：文字、图标不再出现，
         /// 恒带 WTNCA_NOSYSMENU（与 WS_SYSMENU 恒剥一致，防右键/键盘
         /// 路径唤起原生菜单）。只挡绘制不动框架合成（框架白条另由

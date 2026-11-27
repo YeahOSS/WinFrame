@@ -124,6 +124,49 @@ namespace WinFrame
             return point;
         }
 
+        // 最近一次 DPI（物理，96=100%）：DPI 复查的基线
+        private uint _lastDpi;
+
+        /// <summary>
+        /// DPI 变化钩子：子类在此更新按 DPI 缓存的值（先于图标重解析）。
+        /// 默认无操作。
+        ///
+        /// 库**不提供**公开的 DPI 变化事件：net6/net8 的 WPF 自带
+        /// <c>Window.DpiChanged</c>（.NET 4.6.2 起）；net30 的 WPF 是
+        /// DPI unaware（per-monitor 支持要 .NET Framework 4.6.2+），窗口
+        /// DPI 在生命周期内恒为系统值、`WM_DPICHANGED` 不会到达——补一个
+        /// 也永不触发。
+        /// </summary>
+        private protected virtual void OnDpiChanged()
+        {
+        }
+
+        /// <summary>
+        /// DPI 复查：与 <see cref="_lastDpi"/> 比较，变化才执行子类钩子并
+        /// 重解析图标（多条消息路径都会复查，靠此去重）。internal 供测试
+        /// 直接注入 DPI（真实 DPI 变化无法在测试里模拟）。
+        /// </summary>
+        internal void ApplyDpiIfChanged(uint dpi)
+        {
+            if (dpi == 0 || dpi == _lastDpi)
+                return;
+
+            _lastDpi = dpi;
+            OnDpiChanged();
+            // 图标按新 DPI 重解析（原挂在 WM_DPICHANGED 分支，但那条消息
+            // 多数情况下到不了 hook——见 WndProc 的说明）
+            UpdateEffectiveIcon();
+        }
+
+        /// <summary>最近一次 DPI（internal 供测试断言去重逻辑）。</summary>
+        internal uint LastDpi => _lastDpi;
+
+        private void CheckDpiChanged()
+        {
+            if (_hwnd != 0)
+                ApplyDpiIfChanged(NativeMethods.GetDpiForWindow(_hwnd));
+        }
+
         /// <summary>
         /// DWM 合成是否启用。Win8+ 合成在设计上不可被应用禁用，但 DWM
         /// 重启等窗口期会短暂为 false（见 <see cref="DwmWindow.IsCompositionEnabled"/>）；
@@ -138,6 +181,9 @@ namespace WinFrame
             base.OnSourceInitialized(e);
             _hwnd = new WindowInteropHelper(this).Handle;
             if (_hwnd == 0) return;
+
+            // DPI 基线：WM_DPICHANGED 的 OldDpi 取此值
+            _lastDpi = NativeMethods.GetDpiForWindow(_hwnd);
 
             HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
 
@@ -394,9 +440,18 @@ namespace WinFrame
                     break;
 
                 case WM_DPICHANGED:
-                    // 每监视器 DPI 变化：生效图标按新 DPI 重解析
-                    //（不吞，WPF/默认处理照常）
-                    UpdateEffectiveIcon();
+                    // WM_DPICHANGED 由 WPF 在 hook 之前消费——实测：同窗口
+                    // 发自定义消息能到 hook，SendMessage 模拟的 WM_DPICHANGED
+                    // 到不了（真实消息走同一窗口过程，同样不指望）。这里只
+                    // 复查（真到 hook 时立即生效），可靠时机是下面的
+                    // WM_WINDOWPOSCHANGED（不吞，WPF/默认处理照常）
+                    CheckDpiChanged();
+                    break;
+
+                case WM_WINDOWPOSCHANGED:
+                    // 跨屏移动/缩放必过本消息：复查 DPI（WM_DPICHANGED 被
+                    // WPF 吞掉时，这是 DPI 变化通知的唯一可靠时机）
+                    CheckDpiChanged();
                     break;
 
                 case WM_DWMCOMPOSITIONCHANGED:

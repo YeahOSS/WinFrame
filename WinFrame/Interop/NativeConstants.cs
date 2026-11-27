@@ -73,6 +73,10 @@ namespace WinFrame.Interop
         // 顶层 DPI 变化（每监视器 DPI）：wParam=新 DPI（x 低 16 位/y 高 16 位），
         // 图标按新 DPI 重解析
         public const uint WM_DPICHANGED = 0x02E0;
+
+        // 窗口位置/尺寸变更后（跨屏移动/缩放必过；DPI 复查的可靠时机，
+        // 见 WindowBase 的 WM_DPICHANGED 注释）
+        public const uint WM_WINDOWPOSCHANGED = 0x0047;
         // DWM 合成状态变化：Win8+ 合成恒开、官方称不再发送，但 DWM 重启/
         // 会话切换等异常态实测仍会到达（WPF WindowChrome 0x80263001 崩溃
         // 即由此触发）；库收到后异步重放 DWM 外观
