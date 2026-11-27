@@ -998,6 +998,56 @@ namespace WinFrame.Tests
             });
         }
 
+        [Fact]
+        public void Client_area_annotation_added_after_show_takes_effect()
+        {
+            // 标注写在树外（缓存已按版本建出空数组），随后挂入树没有新的
+            // DP 写入：靠 Loaded 再失效一次，缓存重建后方向码才能命中
+            StaTestRunner.Run(() =>
+            {
+                var panel = new Grid();
+                var window = new ChromeWindow
+                {
+                    Width = 400,
+                    Height = 260,
+                    Content = panel,
+                };
+                var grip = new Border
+                {
+                    Width = 40,
+                    Height = 40,
+                    Background = Brushes.Gray,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                };
+                ChromeWindow.SetHitTest(grip, HitTestCode.BottomRight);
+
+                window.Show();
+                try
+                {
+                    window.UpdateLayout();
+                    // 先建立一次缓存（此时 grip 未入树）
+                    Point inside = window.PointToScreen(new Point(200, 150));
+                    HitTest(window, inside);
+
+                    panel.Children.Add(grip);
+                    window.Dispatcher.Invoke(
+                        () => { },
+                        System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    window.UpdateLayout();
+
+                    Point center = grip.PointToScreen(
+                        new Point(grip.ActualWidth / 2, grip.ActualHeight / 2));
+                    Assert.Equal((int)HitTestCode.BottomRight,
+                        HitTest(window, center));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
         // ── helpers ──
 
         // 屏幕物理像素 → 客户区 lParam（捕获期鼠标消息坐标语义）

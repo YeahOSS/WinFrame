@@ -39,6 +39,27 @@ namespace WinFrame
             DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             s_hitTestVersion++;
+            // 标注后才挂入树的元素不会再有 DP 写入（local 值不变、继承值
+            // 也可能不变）：Loaded 时再失效一次，否则客户区标注缓存不重建、
+            // 方向码一直不生效。静态 handler 不捕获窗口；重复订阅先摘后挂。
+            var visual = d as FrameworkElement;
+            if (visual != null)
+            {
+                visual.Loaded -= OnAnnotatedElementLoaded;
+                visual.Loaded += OnAnnotatedElementLoaded;
+                return;
+            }
+            var content = d as FrameworkContentElement;
+            if (content != null)
+            {
+                content.Loaded -= OnAnnotatedElementLoaded;
+                content.Loaded += OnAnnotatedElementLoaded;
+            }
+        }
+
+        private static void OnAnnotatedElementLoaded(object sender, RoutedEventArgs e)
+        {
+            s_hitTestVersion++;
         }
 
         public static HitTestCode GetHitTest(DependencyObject obj)
