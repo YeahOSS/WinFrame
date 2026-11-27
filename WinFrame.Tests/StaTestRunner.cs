@@ -2,6 +2,7 @@ using System;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Windows.Threading;
 
 namespace WinFrame.Tests
 {
@@ -44,12 +45,31 @@ namespace WinFrame.Tests
                 {
                     error = ex;
                 }
+                finally
+                {
+                    DrainPendingMessages();
+                }
             });
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
             thread.Join();
             if (error != null)
                 ExceptionDispatchInfo.Capture(error).Throw();
+        }
+
+        // 窗口 Close 后的销毁消息是异步的：线程直接终止会让残留消息打到
+        // 已结束线程的 HwndSubclass（NRE 崩测试主机）。退出前排空到空闲；
+        // 纯逻辑测试没有 Dispatcher，直接跳过。
+        private static void DrainPendingMessages()
+        {
+            Dispatcher dispatcher = Dispatcher.FromThread(Thread.CurrentThread);
+            if (dispatcher == null) return;
+
+            var frame = new DispatcherFrame();
+            dispatcher.BeginInvoke(
+                DispatcherPriority.ApplicationIdle,
+                new Action(() => frame.Continue = false));
+            Dispatcher.PushFrame(frame);
         }
     }
 }
