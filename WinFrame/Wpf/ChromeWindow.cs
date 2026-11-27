@@ -58,6 +58,17 @@ namespace WinFrame
                 if (!IsResizable)
                     AddThickFrameStyle();
             }
+
+            // SizeToContent：首帧尺寸修正（暂设 Manual + 按实测 NC 定尺寸，
+            // 显示后恢复——详见 SizeToContent 分片）。恢复排在 Dispatcher
+            // 队列（不挂 Loaded：那时机在无消息循环的宿主里不会来）
+            if (SizeToContent != SizeToContent.Manual)
+            {
+                PrepareSizeToContentFirstFrame();
+                Dispatcher.BeginInvoke(
+                    System.Windows.Threading.DispatcherPriority.Loaded,
+                    new SizeToContentRestoreCallback(RestoreSizeToContent));
+            }
         }
 
         /// <summary>

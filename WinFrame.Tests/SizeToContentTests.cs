@@ -55,6 +55,36 @@ namespace WinFrame.Tests
         }
 
         [Fact]
+        public void SizeToContent_correct_on_first_frame()
+        {
+            // 首帧尺寸就要对：修复前首次测量用的是窗口创建时的 NC（含原生
+            // 标题栏），窗口先以错误尺寸显示、重测后再缩回——表现为启动跳动
+            StaTestRunner.Run(() =>
+            {
+                var window = NewChrome(SizeToContent.WidthAndHeight, 300, 200, out _);
+                window.Show();
+                try
+                {
+                    // 不 pump Dispatcher：这里量到的就是首次显示那一帧
+                    FrameworkElement root = TemplateRoot(window);
+                    NativeMethods.GetWindowRect(window.Handle, out RECT wr);
+                    NativeMethods.GetClientRect(window.Handle, out RECT cr);
+                    DpiScale dpi = VisualTreeHelper.GetDpi(window);
+                    double windowH = (wr.bottom - wr.top) / dpi.DpiScaleY;
+                    double actualNc = (wr.bottom - wr.top - (cr.bottom - cr.top)) / dpi.DpiScaleY;
+
+                    Assert.True(Math.Abs(windowH - (root.ActualHeight + actualNc)) < 1.0,
+                        "首帧窗口高应 = 模板内容 + 实际 NC。window=" + F(windowH)
+                        + " content=" + F(root.ActualHeight) + " nc=" + F(actualNc));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
         public void SizeToContent_leaves_no_caption_sized_gap()
         {
             // 内容下方只该有底部 resize 边框（约 7 DIP），不该是一个系统
@@ -90,6 +120,10 @@ namespace WinFrame.Tests
                 window.Show();
                 try
                 {
+                    // Loaded 触发后才恢复 SizeToContent（测试无消息循环，先 pump）
+                    Settle(window);
+                    Assert.Equal(SizeToContent.WidthAndHeight, window.SizeToContent);
+
                     content.Height = 320;
                     content.Width = 420;
                     Settle(window);

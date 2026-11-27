@@ -45,16 +45,11 @@ OnHandleReady ──┬─ 剥 WS_CAPTION、接管 WM_NCCALCSIZE
 | 改窗口尺寸再改回 | ✗ |
 | `InvalidateMeasure()` | ✓ |
 
-## 修法：让 WPF 自己把缓存换成实测值
+## 修法：首帧按实测 NC 定尺寸，显示后交还 WPF
 
-`ChromeWindow.MeasureOverride` 里排一次 `InvalidateMeasure` + `UpdateLayout` 到
-Dispatcher 队列（`DispatcherPriority.Loaded`，高于 `Render`）——窗口尺寸已按实际
-NC 生效之后再测，WPF 量到实测 NC 并刷新缓存，窗口与渲染区同时自洽；又赶在首次
-渲染之前，显示出来的第一帧就是对的。
-
-**「自己按实际 NC 算返回值」行不通**（试过）：那会破坏「窗口尺寸 = 客户区 +
-缓存 NC」这个不变量——渲染根视觉按返回值走，模板内容却按实测 NC 内缩，渲染区
-比真实客户区大一个标题栏，窗口边框把内容底部盖住。实测数据：
+**「自己按实际 NC 算 MeasureOverride 返回值」行不通**（试过）：那会破坏「窗口
+尺寸 = 客户区 + 缓存 NC」这个不变量——渲染根视觉按返回值走，模板内容却按实测
+NC 内缩，渲染区比真实客户区大一个标题栏，窗口边框盖住内容底部。实测数据：
 
 ```
 按实际 NC 返回：窗口 436.4 / 模板根 429.2 / 渲染根视觉 436.4
@@ -62,6 +57,21 @@ NC 生效之后再测，WPF 量到实测 NC 并刷新缓存，窗口与渲染区
 ```
 
 （Demo 里的可见症状：窗口底部一条白带压住按钮下半截，拖一下触发重排才恢复。）
+
+**「剥样式后强制 WM_SIZE 预热缓存」也不行**（试过）：WPF 要等窗口**真正显示**
+后才刷新那个缓存，显示前的 WM_SIZE 不起作用。
+
+正解分两步：
+
+1. **首帧**（`OnHandleReady`，剥样式后、首次布局前）：把 `SizeToContent` 暂设
+   `Manual`，`ApplyTemplate()` 后以无限约束测出模板自然尺寸，按「内容 + 实测
+   NC」设 `Width`/`Height`——窗口首次显示**就是最终尺寸**，没有跳动；
+2. **显示后**（Dispatcher 队列，`Loaded` 优先级）：恢复 `SizeToContent`（此刻
+   WPF 已刷新缓存），`Width`/`Height` 置回 `NaN`。另保留一次
+   `InvalidateMeasure` 重测兜底其它触发路径。
+
+只重测（不暂设 Manual）的版本窗口会先以「内容 + 缓存 NC」显示、再缩回正解——
+一次性的启动跳动；首帧修正正是为消掉它。
 
 ## 顺带：重测后要重新居中
 
@@ -82,7 +92,8 @@ NC 生效之后再测，WPF 量到实测 NC 并刷新缓存，窗口与渲染区
 
 ## 测试
 
-`WinFrame.Tests/SizeToContentTests.cs`：客户区恰好容纳内容（宽高两分量）、
-**渲染区与客户区之差等于实际 NC**（锁定上面那个坑）、内容下方无标题栏高的留白、
-改内容尺寸后跟得上、**CenterOwner 竖直居中**、NoResize 档、RTL、Min 尺寸夹取、
-Manual 回归、SystemWindow 回归。
+`WinFrame.Tests/SizeToContentTests.cs`：**首帧尺寸即正确**（不 pump Dispatcher
+直接量，锁定启动跳动）、客户区恰好容纳内容（宽高两分量）、**渲染区与客户区之差
+等于实际 NC**（锁定上面那个坑）、内容下方无标题栏高的留白、改内容尺寸后跟得上、
+**CenterOwner 竖直居中**、NoResize 档、RTL、Min 尺寸夹取、Manual 回归、
+SystemWindow 回归。
