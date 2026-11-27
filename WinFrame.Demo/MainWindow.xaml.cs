@@ -317,6 +317,7 @@ namespace WinFrame.Demo
                 ApplyHideDemoState(w);
                 w.Show();
             };
+            OpenSizeToContentButton.Click += (s, e) => OpenSizeToContentSample();
             StateChanging += OnStateChanging;
             DarkModeCheck.Click += (s, e) => DwmUseDarkMode = DarkModeCheck.IsChecked == true;
             // 应用主题三态：浅/深直接应用；跟随系统 = 订阅感知（SystemThemeWatcher，
@@ -382,6 +383,136 @@ namespace WinFrame.Demo
             // 探针：40 秒窗口，第 5 秒自行结束 DWM（屏幕会闪一下）
             OpenDwmProbeLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.DwmProbe.exe", "40 5 wait");
         }
+
+        // ── SizeToContent 示例窗 ──
+        // 窗口尺寸全由内容决定：自绘 chrome 窗口的 NC 由库按**实际内缩量**
+        // 自行算（WPF 缓存的那个 NC 是窗口创建时量的，含尚未剥除的原生
+        // 标题栏，直接用会多撑一个标题栏——见 ChromeWindow.SizeToContent.cs）。
+        // 拖两个滑块改内容尺寸，窗口跟着长缩。
+        private void OpenSizeToContentSample()
+        {
+            var card = new System.Windows.Controls.Border
+            {
+                Width = 280,
+                Height = 160,
+                Background = Brushes.IndianRed,
+                CornerRadius = new CornerRadius(6),
+                Child = new System.Windows.Controls.TextBlock
+                {
+                    Text = "内容",
+                    Foreground = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+            };
+            var widthSlider = new System.Windows.Controls.Slider
+            {
+                Minimum = 200,
+                Maximum = 460,
+                Value = 280,
+                Margin = new Thickness(0, 2, 0, 0),
+            };
+            var heightSlider = new System.Windows.Controls.Slider
+            {
+                Minimum = 100,
+                Maximum = 360,
+                Value = 160,
+                Margin = new Thickness(0, 2, 0, 0),
+            };
+            widthSlider.ValueChanged += (s, e) => card.Width = e.NewValue;
+            heightSlider.ValueChanged += (s, e) => card.Height = e.NewValue;
+
+            var report = new System.Windows.Controls.TextBlock
+            {
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 11,
+                Margin = new Thickness(0, 12, 0, 0),
+            };
+            var compareButton = new System.Windows.Controls.Button
+            {
+                Content = "同内容开 SystemWindow 对照",
+                Padding = new Thickness(10, 4, 10, 4),
+                Margin = new Thickness(0, 10, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            var panel = new System.Windows.Controls.StackPanel
+            {
+                Width = 340,
+                Margin = new Thickness(16),
+                Children =
+                {
+                    new System.Windows.Controls.TextBlock
+                    {
+                        Text = "SizeToContent=WidthAndHeight：窗口尺寸全由内容决定，"
+                               + "拖滑块即见窗口跟着长缩（客户区恰好容纳内容 + 自绘标题栏，"
+                               + "不余一条空白）。",
+                        TextWrapping = TextWrapping.Wrap,
+                    },
+                    card,
+                    new System.Windows.Controls.TextBlock { Text = "内容宽", Margin = new Thickness(0, 10, 0, 0) },
+                    widthSlider,
+                    new System.Windows.Controls.TextBlock { Text = "内容高", Margin = new Thickness(0, 6, 0, 0) },
+                    heightSlider,
+                    report,
+                    compareButton,
+                },
+            };
+
+            var w = new ChromeWindow
+            {
+                Owner = this,
+                Title = "SizeToContent 示例",
+                SizeToContent = SizeToContent.WidthAndHeight,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = panel,
+            };
+
+            compareButton.Click += (s, e) => new SystemWindow
+            {
+                Owner = w,
+                Title = "SystemWindow 对照（原生 chrome）",
+                SizeToContent = SizeToContent.WidthAndHeight,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new System.Windows.Controls.StackPanel
+                {
+                    Width = 340,
+                    Margin = new Thickness(16),
+                    Children =
+                    {
+                        new System.Windows.Controls.TextBlock
+                        {
+                            Text = "同尺寸内容、同样按内容自适应：两类窗口的客户区"
+                                   + "都恰好容纳内容（原生 chrome 的标题栏由系统占，"
+                                   + "自绘的由模板占）。",
+                            TextWrapping = TextWrapping.Wrap,
+                        },
+                        new System.Windows.Controls.Border
+                        {
+                            Width = 280,
+                            Height = 160,
+                            Margin = new Thickness(0, 12, 0, 0),
+                            Background = Brushes.IndianRed,
+                            CornerRadius = new CornerRadius(6),
+                        },
+                    },
+                },
+            }.Show();
+
+            // 数值：只在文本变化时赋值（改文本会重排，避免自激）。
+            // 客户区尺寸取模板根（标题栏 + ContentPresenter 填满客户区）
+            w.LayoutUpdated += (s, e) =>
+            {
+                var root = (FrameworkElement)VisualTreeHelper.GetChild(w, 0);
+                string text = "窗口   " + F(w.ActualWidth) + " × " + F(w.ActualHeight)
+                    + "\n客户区 " + F(root.ActualWidth) + " × " + F(root.ActualHeight);
+                if (report.Text != text)
+                    report.Text = text;
+            };
+
+            w.Show();
+        }
+
+        private static string F(double value) => value.ToString("0.0");
 
         // 文件拖放示例窗：Ole 走 WPF AllowDrop/Drop，Win32 走 FileDrop 事件；
         // 两条事件路径都挂上，示例窗内下拉可对已打开窗口实时切换

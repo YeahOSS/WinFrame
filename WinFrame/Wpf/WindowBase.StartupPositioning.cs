@@ -35,6 +35,20 @@ namespace WinFrame
             Loaded -= OnStartupPositionLoaded;
         }
 
+        /// <summary>
+        /// 重新应用启动定位（CenterScreen/CenterOwner）：窗口尺寸在加载后
+        /// 又被改写时（SizeToContent 的 NC 修正会改窗口高度）需要重新居中
+        /// ——WPF 的启动定位只在显示时算一次，尺寸变了位置不会跟着走。
+        /// Manual 不介入；最大化/全屏由 <see cref="ApplyStartupPosition"/>
+        /// 自身早退。
+        /// </summary>
+        private protected void ReapplyStartupPosition()
+        {
+            if (WindowStartupLocation == WindowStartupLocation.Manual)
+                return;
+            ApplyStartupPosition(false);
+        }
+
         private void ApplyStartupPosition(bool synchronizeDpi)
         {
             // 最大化/全屏几何不归居中管：挪动会破坏其摆放/还原矩形

@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Windows;
 using WinFrame.Interop;
 using WinFrame.Native;
 using static WinFrame.Interop.NativeConstants;
@@ -113,17 +114,14 @@ namespace WinFrame
         private void HandleNcCalcSize(nint lParam)
         {
             var clientRect = (RECT)Marshal.PtrToStructure(lParam, typeof(RECT));
-            // 全屏：客户区直接覆盖整个窗口矩形——不内缩 resize 边框，也不留
-            // 顶锚（frame 样式已剥，非客户区不存在）
-            if (!IsFullScreen || IsZoomed)
-                ApplyNonClientInsets(ref clientRect);
+            ApplyNonClientInsets(ref clientRect);
             Marshal.StructureToPtr(clientRect, lParam, false);
         }
 
         /// <summary>
         /// system 模式内缩：边框在客户区外（Width/Height 含不可见边框），
-        /// 四边内缩量=系统 resize 边框厚度；最大化例外——客户区直接取
-        /// 所在显示器工作区。
+        /// 四边内缩量见 <see cref="TryGetClientInsets"/>；最大化例外——
+        /// 客户区直接取所在显示器工作区。
         /// </summary>
         private void ApplyNonClientInsets(ref RECT clientRect)
         {
@@ -140,26 +138,44 @@ namespace WinFrame
                 return;
             }
 
+            if (!TryGetClientInsets(out Thickness insets))
+                return;
+
+            clientRect.left += (int)insets.Left;
+            clientRect.top += (int)insets.Top;
+            clientRect.right -= (int)insets.Right;
+            clientRect.bottom -= (int)insets.Bottom;
+        }
+
+        /// <summary>
+        /// 客户区相对窗口矩形的内缩量（**物理像素**）：可调整大小 = resize
+        /// 边框厚度（顶带另按 normal 态计：Win11 0px 无顶带、Win10 1px 供
+        /// DWM 黑边）；NoResize = Win11 顶 1px（DWM 阴影/圆角的锚定带）/
+        /// Win10 四边 1px。
+        ///
+        /// 最大化与全屏返回 false：客户区不按窗口矩形内缩（最大化对齐
+        /// 工作区、全屏覆盖整个窗口矩形），没有固定内缩量可言。
+        /// </summary>
+        private bool TryGetClientInsets(out Thickness insets)
+        {
+            insets = default(Thickness);
+            if (IsZoomed || IsFullScreen)
+                return false;
+
             if (IsResizable)
             {
                 GetResizeBorderThickness(Handle, out int frameX, out int frameY);
-                clientRect.left += frameX;
-                clientRect.top += NormalClientTopInset;
-                clientRect.right -= frameX;
-                clientRect.bottom -= frameY;
+                insets = new Thickness(frameX, NormalClientTopInset, frameX, frameY);
+            }
+            else if (OsInfo.IsWin11OrNewer)
+            {
+                insets = new Thickness(0, 1, 0, 0);
             }
             else
             {
-                // NoResize：顶 1px 锚（Win10 四边 1px）——DWM 阴影/圆角的
-                // 锚定带，带内绘制由 NC 绘制吞掉兜底
-                clientRect.top += 1;
-                if (!OsInfo.IsWin11OrNewer)
-                {
-                    clientRect.left += 1;
-                    clientRect.right -= 1;
-                    clientRect.bottom -= 1;
-                }
+                insets = new Thickness(1, 1, 1, 1);
             }
+            return true;
         }
 
         /// <summary>
