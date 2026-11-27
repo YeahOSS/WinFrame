@@ -13,10 +13,14 @@
     <!-- 标题栏色彩 token（一套默认值，样式内 StaticResource 解析期绑定：
          主题字典键不在运行时资源链上，DynamicResource 解析不到、使用方
          运行时覆盖键无效；深色主题=隐式 Style 覆盖属性/触发器色，或整体
-         换样式）。背景默认透明=透出窗口背景；前景/交互色为系统标题栏
+         换样式）。背景两态均为半透明黑叠加：无材质时白底上显出灰阶
+         （激活≈#F3F3F3，对齐原生标题栏底色；失活再深一档——原生实测
+         Win11 26100 两态同色，加深是让失活状态可见的库增强），有材质/
+         背景特效时仍透出（只轻压暗，不遮挡）；前景/交互色为系统标题栏
          观感色值；关闭键悬停/按下为通知色。DwmCaptionColor/DwmTextColor
          为原生标题栏窗口专属，不联动 -->
-    <SolidColorBrush x:Key="TitleBar.Background" Color="#00000000" />
+    <SolidColorBrush x:Key="TitleBar.Background" Color="#0D0B0B0C" />
+    <SolidColorBrush x:Key="TitleBar.InactiveBackground" Color="#140B0B0C" />
     <SolidColorBrush x:Key="TitleBar.Foreground" Color="#0B0B0C" />
     <SolidColorBrush x:Key="TitleBar.InactiveForeground" Color="#730B0B0C" />
     <SolidColorBrush x:Key="TitleBar.HoverBackground" Color="#1A0B0B0C" />
@@ -319,8 +323,12 @@
             </Setter.Value>
         </Setter>
         <Style.Triggers>
-            <!-- 失活：标题前景变灰（经 TextElement 继承到标题文本） -->
+            <!-- 失活：前景变灰（经 TextElement 继承到标题文本）+ 背景
+                 换更深的半透明叠加色（两态可辨，材质仍透出）。使用方在
+                 TitleBar 上设 Background（本地值/隐式 Style Setter）会
+                 压过本触发器，定制底色需在自己的 Style 里成对写触发器 -->
             <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" Value="False">
+                <Setter Property="Background" Value="{StaticResource TitleBar.InactiveBackground}" />
                 <Setter Property="Foreground" Value="{StaticResource TitleBar.InactiveForeground}" />
             </DataTrigger>
         </Style.Triggers>

@@ -350,7 +350,11 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
   默认样式走 DefaultStyleKey→generic.xaml 查找链，**程序集须带
   `ThemeInfoAttribute`**（SDK 未自动生成，缺了找不到 generic.baml）。
 - 色彩走 token 资源键，generic.xaml 存**一套**默认值（浅色假设）：
-  `TitleBar.Background`（透明，透出窗口背景）/`Foreground`/
+  `TitleBar.Background`（激活态，默认半透明黑 #0D0B0B0C：白底上叠加
+  ≈#F3F3F3，与客户区分开、对齐原生标题栏底色；材质/背景特效仍透出，
+  只轻压暗）/`InactiveBackground`（失活态，默认更深的半透明黑
+  #140B0B0C，白底≈#ECECEC；原生实测 Win11 26100 两态底色同为
+  #F3F3F3，失活加深是让状态可见的库增强）/`Foreground`/
   `InactiveForeground`/`HoverBackground`/`PressedBackground`/
   `CloseHoverBackground`/`ClosePressedBackground`（关闭键通知色）。
   样式内经 **StaticResource** 解析期绑定——主题字典（generic.xaml）键
@@ -367,12 +371,19 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
   Resources 放 `TargetType=TitleBar` 的隐式 Style 重写 `Template`——
   Setter 与默认样式合并，Content 绑定/HitTest 标注/默认高度自动保留；
   模板内触发器（三键显隐/最大化双态/图标塌陷）随重写由使用方接管，
-  失活变灰在 Style.Triggers 不受影响；模板放 ContentPresenter 即中区。
+  失活压暗/变灰在 Style.Triggers 不受影响；模板放 ContentPresenter
+  即中区。
   ② 重写 ChromeWindow 模板整换标题栏元素——库的查找全按 HitTest
   标注、命令按绑定，名字无关，自定义元素标注+命令即接通。不设
   TitleBarTemplate 类注入属性：与隐式 Style 等价，无增量。
-- 默认视觉 32 高（触摸 48 由使用方换 Style）；失活时标题变灰、按钮
-  前景转灰（图标不额外减淡）。间距：图标左距=TitleBar 默认
+  失活触发器的优先级边界：使用方在 TitleBar 上设 `Background`
+  （实例本地值或隐式 Style Setter，均高于主题 Style 的 DataTrigger）
+  会压住背景的失活 Setter——定制激活底色时需在自己的 Style 里成对
+  写失活触发器。
+- 默认视觉 32 高（触摸 48 由使用方换 Style）；激活标题栏为半透明灰
+  叠加（无材质白底≈#F3F3F3，与客户区分开；材质透出轻压暗），失活时
+  背景再深一档（白底≈#ECECEC）、标题变灰、按钮前景转灰（图标不额外
+  减淡）。间距：图标左距=TitleBar 默认
   `Padding` 8（图标塌掉时标题起点仍=Padding，经属性可调）、
   图标↔标题 8、三键贴右缘。
 - ResizeMode/WindowStyle/WindowState/Icon 驱动按钮显隐（ToolWindow

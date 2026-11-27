@@ -732,6 +732,47 @@ namespace WinFrame.Tests
         }
 
         [Fact]
+        public void Inactive_window_darkens_translucent_background_and_greys_foreground()
+        {
+            // 默认背景两态都是半透明黑叠加：激活 #0D0B0B0C（白底≈原生
+            // #F3F3F3，与客户区分开，材质仍透出），失活加深到 #140B0B0C
+            // （原生实测两态同色，加深是让状态可见的库增强）。失活态同时
+            // 断言前景灰，证明失活 DataTrigger 生效。
+            // ShowActivated=false 的窗口 IsActive 恒 false，稳定进入失活态
+            // （不依赖前台窗口/激活锁定，避开 flaky）
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow
+                {
+                    Width = 400,
+                    Height = 260,
+                    ShowActivated = false,
+                };
+                window.Show();
+                try
+                {
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(
+                        () => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                    var titleBar = FindVisual<TitleBar>(window, null);
+                    Assert.NotNull(titleBar);
+                    Assert.False(window.IsActive);
+                    // 失活背景：TitleBar.InactiveBackground=#140B0B0C
+                    var background = titleBar.Background as SolidColorBrush;
+                    Assert.NotNull(background);
+                    Assert.Equal(Color.FromArgb(0x14, 0x0B, 0x0B, 0x0C), background.Color);
+                    // 失活前景：TitleBar.InactiveForeground=#730B0B0C
+                    var foreground = titleBar.Foreground as SolidColorBrush;
+                    Assert.NotNull(foreground);
+                    Assert.Equal(Color.FromArgb(0x73, 0x0B, 0x0B, 0x0C), foreground.Color);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [Fact]
         public void Title_bar_colors_decoupled_from_dark_mode()
         {
             // 标题栏色彩与 DwmUseDarkMode 完全解耦：库不写窗口 Resources
