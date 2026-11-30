@@ -149,9 +149,18 @@ namespace WinFrame
 
         /// <summary>
         /// 客户区相对窗口矩形的内缩量（**物理像素**）：可调整大小 = resize
-        /// 边框厚度（顶带另按 normal 态计：Win11 0px 无顶带、Win10 1px 供
-        /// DWM 黑边）；NoResize = Win11 顶 1px（DWM 阴影/圆角的锚定带）/
-        /// Win10 四边 1px。
+        /// 边框厚度减 1（只露出 1px DWM 框架带，见下）；顶带另按 normal 态
+        /// 计：Win11 0px 无顶带、Win10 1px 供 DWM 黑边。NoResize =
+        /// Win11 顶 1px（DWM 阴影/圆角的锚定带）/ Win10 四边 1px。
+        ///
+        /// **减 1 的由来**（实测）：DWM 在窗口可见边缘画「边框线 + 内侧 1px
+        /// 白色高光」两像素；客户区按整个边框厚度内缩就把这 2px 全留成框架
+        /// 带，而 resize 的增量重绘只画边框线、漏掉高光像素——拖拽放大后
+        /// 新增的那段呈「白线/黑块」断续残留（黑块＝高光位未绘制），纵横向
+        /// 对称（拖底边→左右两侧，拖左右→底部），RedrawWindow(RDW_FRAME)
+        /// 与 SWP_FRAMECHANGED 均无法补救。少缩 1px 让客户区盖住高光位，
+        /// 框架带恰为 1px 的边框线（对照 SystemWindow：其框架带本就 1px，
+        /// 故从未见此现象），实测残留消失。
         ///
         /// 最大化与全屏返回 false：客户区不按窗口矩形内缩（最大化对齐
         /// 工作区、全屏覆盖整个窗口矩形），没有固定内缩量可言。
@@ -165,7 +174,9 @@ namespace WinFrame
             if (IsResizable)
             {
                 GetResizeBorderThickness(out int frameX, out int frameY);
-                insets = new Thickness(frameX, NormalClientTopInset, frameX, frameY);
+                insets = new Thickness(
+                    Math.Max(1, frameX - 1), NormalClientTopInset,
+                    Math.Max(1, frameX - 1), Math.Max(1, frameY - 1));
             }
             else if (OsInfo.IsWin11OrNewer)
             {

@@ -281,6 +281,45 @@ namespace WinFrame.Tests
             return win;
         }
 
+        // 客户区内缩契约：左右底 = 系统边框厚度 − 1（留 1px DWM 框架带），
+        // 顶带按 OS（Win11 0px / Win10 1px）。这是实测锚定的反直觉值——
+        // DWM 在可见边缘画「边框线 + 内侧 1px 白色高光」两像素，客户区按
+        // 整厚度内缩会把这 2px 全留成框架带，而 resize 的增量重绘只补边框
+        // 线、漏掉高光位，拖拽放大后新增段呈白线/黑块断续残留（纵横对称，
+        // RedrawWindow/SWP_FRAMECHANGED 均无效）；少缩 1px 让客户区盖住高光
+        // 位、框架带恰剩 1px，与 SystemWindow 同形（其框架带本就 1px，故从
+        // 无此现象）。详见 Docs/chrome-window.md「NC 几何细节」
+        [Fact]
+        public void Client_inset_leaves_one_pixel_frame_band()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 400, Height = 260, Title = "Band" };
+                window.Show();
+                try
+                {
+                    GetClientScreenRect(window.Handle, out RECT client, out RECT win);
+
+                    uint dpi = NativeMethods.GetDpiForWindow(window.Handle);
+                    int frameX = Math.Max(1,
+                        NativeMethods.GetSystemMetricsForDpi(NativeConstants.SM_CXSIZEFRAME, dpi)
+                        + NativeMethods.GetSystemMetricsForDpi(NativeConstants.SM_CXPADDEDBORDER, dpi));
+                    int frameY = Math.Max(1,
+                        NativeMethods.GetSystemMetricsForDpi(NativeConstants.SM_CYSIZEFRAME, dpi)
+                        + NativeMethods.GetSystemMetricsForDpi(NativeConstants.SM_CXPADDEDBORDER, dpi));
+
+                    Assert.Equal(Math.Max(1, frameX - 1), client.left - win.left);
+                    Assert.Equal(Math.Max(1, frameX - 1), win.right - client.right);
+                    Assert.Equal(Math.Max(1, frameY - 1), win.bottom - client.bottom);
+                    Assert.Equal(OsInfo.IsWin11OrNewer ? 0 : 1, client.top - win.top);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
         // 客户区矩形转到屏幕坐标（GetClientRect 自 0,0 起，需 ClientToScreen）
         private static void GetClientScreenRect(nint hwnd, out RECT client, out RECT windowRect)
         {
