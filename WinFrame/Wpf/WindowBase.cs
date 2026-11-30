@@ -437,7 +437,10 @@ namespace WinFrame
                     // 变更重算扩展样式，按 ShowInAltTab 覆写 TOOLWINDOW/
                     // APPWINDOW（不吞，系统按修正后样式继续）
                     if (wParam == (nint)GWL_STYLE)
+                    {
                         EnforceCaptionButtonStyles(lParam);
+                        EnforceChromeStyles(lParam);
+                    }
                     else if (wParam == (nint)GWL_EXSTYLE)
                         EnforceAltTabStyles(lParam);
                     break;
@@ -487,5 +490,15 @@ namespace WinFrame
         /// <summary>子类消息钩子；handled 置 true 时返回值即消息结果。</summary>
         protected virtual IntPtr OnWndProc(int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
             => IntPtr.Zero;
+
+        /// <summary>
+        /// GWL_STYLE 写入前的窗口类型专属修正（WM_STYLECHANGING 提议样式，
+        /// 默认无操作）。WPF 的 WindowStyle/ResizeMode 变更会**重算样式位**，
+        /// 把子类在句柄就绪时剥掉/补上的位一起冲掉——不在此重做，那些修正
+        /// 只活到第一次样式变更（ChromeWindow：剥 WS_SYSMENU/DLGFRAME）。
+        /// </summary>
+        private protected virtual void EnforceChromeStyles(nint lParam)
+        {
+        }
     }
 }

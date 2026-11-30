@@ -35,30 +35,10 @@ namespace WinFrame
             //（见 WindowBase.SystemMenu 文案段），必须在剥位前读自身
             EnsureSystemMenuTextsLoaded();
             SuppressNativeTitleBar();
-            // WS_SYSMENU 恒剥不补——原生图标/三键不再绘制（半透明标题栏
-            // 背景不再透出原生按钮）、菜单全路径禁绝（大范围拖拽区无右键
-            // 菜单困扰），系统对原生按钮位置的推断随之失效：Snap 浮窗锚点
-            // 改经 WM_GETTITLEBARINFOEX 汇报按钮坐标。曾试过总闸开时补回
-            // 该位打通壳层取菜单，实测 Snap 浮窗热区与半透明修复双双回归
-            //（样式位一旦存在系统即重推原生按钮位置/绘制），故恒剥：
-            // 壳层（任务栏缩略图）对本类取不到菜单，与剥除态一致
-            RemoveSystemMenuStyle();
+            ApplyChromeStyleMasks();
             // UIPI 放行：提权运行时 shell 的 WM_GETTITLEBARINFOEX 跨不过
             // 完整性边界，浮窗失去锚点（版本门槛与 XP 防护见 Native 封装）
             _ = WindowMessageFilter.Allow(Handle, WM_GETTITLEBARINFOEX);
-            // Win10：剥 WS_DLGFRAME（保留 WS_BORDER 细边框）消白头条/对话框
-            // 粗边框——主题属性抑制只挡绘制不管框架合成，Win10 DWM 仍按
-            // WS_CAPTION 在窗口顶部合成一条原生标题栏高度的白条；DLGFRAME
-            // 对话框边框让侧/底边比顶边粗。Win11 DWM 不看这套样式，不动。
-            // NoResize 时补 WS_THICKFRAME 作 DWM 阴影依据（Win10 只为带
-            // thickframe 的窗口画阴影）；resize 交互由命中测试按 ResizeMode
-            // 拦截，样式仅作用于 DWM 合成
-            if (!OsInfo.IsWin11OrNewer)
-            {
-                RemoveDialogFrameStyle();
-                if (!IsResizable)
-                    AddThickFrameStyle();
-            }
 
             // SizeToContent：首帧尺寸修正（暂设 Manual + 按实测 NC 定尺寸，
             // 显示后恢复——详见 SizeToContent 分片）。恢复排在 Dispatcher
@@ -106,26 +86,62 @@ namespace WinFrame
                 Handle, WTA_NONCLIENT, ref options, Marshal.SizeOf(typeof(WTA_OPTIONS)));
         }
 
-        /// <summary>Win10 专用：剥掉 WS_DLGFRAME（保留 WS_BORDER 细边框）。</summary>
-        private void RemoveDialogFrameStyle()
+        /// <summary>
+        /// 本类接管的样式位规则（**单一事实来源**，两条落地路径共用）：
+        ///
+        /// **WS_SYSMENU 恒剥不补**——原生图标/三键不再绘制（半透明标题栏背景
+        /// 不再透出原生按钮）、菜单全路径禁绝（大范围拖拽区无右键菜单困扰），
+        /// 系统对原生按钮位置的推断随之失效：Snap 浮窗锚点改经
+        /// WM_GETTITLEBARINFOEX 汇报按钮坐标。曾试过总闸开时补回该位打通壳层取
+        /// 菜单，实测 Snap 浮窗热区与半透明修复双双回归（样式位一旦存在系统即
+        /// 重推原生按钮位置/绘制），故恒剥：壳层（任务栏缩略图）对本类取不到
+        /// 菜单，与剥除态一致。
+        ///
+        /// **Win10 另剥 WS_DLGFRAME**（保留 WS_BORDER 细边框）消白头条/对话框
+        /// 粗边框——主题属性抑制只挡绘制不管框架合成，Win10 DWM 仍按 WS_CAPTION
+        /// 在窗口顶部合成一条原生标题栏高度的白条；DLGFRAME 对话框边框让侧/底边
+        /// 比顶边粗。Win11 DWM 不看这套样式，不动。**NoResize 时补
+        /// WS_THICKFRAME** 作 DWM 阴影依据（Win10 只为带 thickframe 的窗口画
+        /// 阴影）；resize 交互由命中测试按 ResizeMode 拦截，样式仅作用于 DWM 合成。
+        /// </summary>
+        private void GetChromeStyleMasks(out int removeMask, out int addMask)
         {
-            ModifyWindowLong(GWL_STYLE, WS_DLGFRAME, 0);
+            removeMask = WS_SYSMENU;
+            addMask = 0;
+            if (!OsInfo.IsWin11OrNewer)
+            {
+                removeMask |= WS_DLGFRAME;
+                if (!IsResizable)
+                    addMask = WS_THICKFRAME;
+            }
         }
 
         /// <summary>
-        /// 剥掉 WS_SYSMENU（系统菜单总闸）：原生图标/三键不绘制、
-        /// 菜单全路径禁绝。WPF 的 WindowStyle 切换只动 WS_CAPTION 位组、
-        /// 不碰该位（实测），句柄就绪剥一次即可。
+        /// 规则作用于**当前**样式位（句柄就绪时一次）。启动这一次接不到
+        /// WM_STYLECHANGING——初始样式由 CreateWindowEx 的 dwStyle 直接给定、
+        /// 不发该消息（实测：去掉这里的剥位，「保持 WS_SYSMENU 剥离」的契约
+        /// 测试即失败），故与 <see cref="EnforceChromeStyles"/> 各司其职。
         /// </summary>
-        private void RemoveSystemMenuStyle()
+        private void ApplyChromeStyleMasks()
         {
-            ModifyWindowLong(GWL_STYLE, WS_SYSMENU, 0);
+            GetChromeStyleMasks(out int removeMask, out int addMask);
+            ModifyWindowLong(GWL_STYLE, removeMask, addMask);
         }
 
-        /// <summary>Win10 NoResize 专用：补 WS_THICKFRAME 作 DWM 阴影依据。</summary>
-        private void AddThickFrameStyle()
+        /// <summary>
+        /// 规则（见 <see cref="GetChromeStyleMasks"/>）作用于**提议**样式：
+        /// WPF 的 WindowStyle/ResizeMode 变更**重算样式位**，把句柄就绪时剥掉的位
+        /// 加了回来。不重做则原生菜单/三键重画，且 Win10 的 DWM 会重按 WS_CAPTION
+        /// 在窗口顶部合成一条原生标题栏高度的白条（消费侧实测：WindowStyle 切
+        /// None 再还原后出现白色厚边框，焦点变化触发 NC 重绘时呈 Classic 样式）。
+        /// 走提议修正而非写入后再剥，避免「加了又剥」的中间态闪烁。
+        /// </summary>
+        private protected override void EnforceChromeStyles(nint lParam)
         {
-            ModifyWindowLong(GWL_STYLE, 0, WS_THICKFRAME);
+            GetChromeStyleMasks(out int removeMask, out int addMask);
+            var ss = (STYLESTRUCT)Marshal.PtrToStructure(lParam, typeof(STYLESTRUCT));
+            ss.styleNew = (ss.styleNew & ~removeMask) | addMask;
+            Marshal.StructureToPtr(ss, lParam, false);
         }
 
         /// <summary>
@@ -182,7 +198,9 @@ namespace WinFrame
                     // Win10：无条件吞掉 NCPAINT。边框线（激活黑边/失活淡边）
                     // 由 DWM 在合成期绘制，与 NCPAINT 无关（吞不吞观感一致）；
                     // uxtheme 默认绘制对无标题栏窗口只会在 NC 带里填白，吞掉
-                    // 更确定。Win11 不动（DWM 画边框线，默认路径无害）
+                    // 更确定。Win11 **保留默认绘制**：恒吞实测回归——窗口丢失
+                    // DWM 阴影、NC 带露出白色 Classic 厚边框（消费侧实测），
+                    // 勿把两条分支合并
                     if ((IsFullScreen && !IsZoomed) || !OsInfo.IsWin11OrNewer)
                         handled = true;
                     break;

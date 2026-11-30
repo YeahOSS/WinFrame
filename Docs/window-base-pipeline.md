@@ -48,7 +48,7 @@ flowchart LR
 | `WM_INITMENU` | 同款重建刷新，但只随菜单栏激活送达（无菜单栏的 WPF 窗口恒不触发） |
 | `WM_EXITMENULOOP` | 菜单循环退出=放行弹出收起：收起于图标点击打吞击闩（重发点击只收起不重弹）+双击阈值内执行菜单默认项；自建弹出的收起侧归 TrackPopupMenu 返回/WPF Closed（本消息在其模态内发出，不重复处理） |
 | `WM_WINDOWPOSCHANGING` | 记录目标矩形（`WINDOWPOS`）：`WM_GETMINMAXINFO`/`WM_NCCALCSIZE` 先于窗口移动到达，取显示器须用「即将生效的位置」，按窗口句柄取会拿到旧屏——跨屏最大化时按旧屏工作区算，窗口落不回目标屏（实测 Win+Shift 跨屏后客户区仍是原屏尺寸）。`SWP_NOMOVE`/`SWP_NOSIZE` 置位的分量无意义，按窗口当前矩形补（见 [WindowBase.Geometry.cs](../WinFrame/Wpf/WindowBase.Geometry.cs)） |
-| `WM_STYLECHANGING` | GWL_STYLE 提议样式按三键显隐属性覆写 min/max 能力位（防 ResizeMode 重算冲掉；不吞） |
+| `WM_STYLECHANGING` | 提议样式修正（官方钦定入口：可检查并修改提议样式，不吞）：GWL_STYLE 按三键显隐属性覆写 min/max 能力位，并调子类钩子 `EnforceChromeStyles`（ChromeWindow 在此重剥恒剥的原生 chrome 位）；GWL_EXSTYLE 按 ShowInAltTab 覆写 TOOLWINDOW/APPWINDOW |
 | `WM_DPICHANGED` | DPI 复查（**不指望它到 hook**）：WPF 在调 hook 之前就消费本消息——实测同窗口发自定义消息能到 hook、`SendMessage` 模拟的 WM_DPICHANGED 到不了（真实消息走同一窗口过程）。不吞 |
 | `WM_WINDOWPOSCHANGED` | **DPI 复查的可靠时机**（跨屏移动/缩放必过）：按句柄 `GetDpiForWindow` 与上次值比较，变化时执行子类钩子 `OnDpiChanged` 并按新 DPI 重解析图标。**不提供公开的 DPI 变化事件**：net6/net8 用 WPF 原生的 `Window.DpiChanged`；net30 的 WPF 是 DPI unaware（per-monitor 支持要 .NET Framework 4.6.2+），窗口 DPI 恒为系统值、`WM_DPICHANGED` 不会到达，补事件也永不触发 |
 | `WM_DWMCOMPOSITIONCHANGED` | DWM 合成可用性变化（DWM 重启/会话切换等异常态；Win8+ 官方称不再发送，实测仍会到达）：Dispatcher Background 异步重采 `IsDwmEnabled` 并重放 DWM 外观（见 [dwm-appearance.md](dwm-appearance.md)）；排队期间窗口销毁则跳过 |

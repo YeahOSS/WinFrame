@@ -320,6 +320,40 @@ namespace WinFrame.Tests
             });
         }
 
+        // 样式位写入前修正的契约：WindowStyle 变更让 WPF **重算样式位**，本类
+        // 恒剥的位必须跟着重剥——不重剥则 Win10 的 DWM 重按 WS_CAPTION 在窗口
+        // 顶部合成原生标题栏白条（消费侧实测：切 None 再还原后出现白色厚边框，
+        // 焦点变化触发 NC 重绘时呈 Classic 样式）。Win11 只断言恒剥的 WS_SYSMENU
+        [Fact]
+        public void Style_change_re_strips_native_chrome_bits()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow { Width = 300, Height = 200 };
+                window.Show();
+                try
+                {
+                    window.WindowStyle = System.Windows.WindowStyle.None;
+                    window.WindowStyle = System.Windows.WindowStyle.SingleBorderWindow;
+                    // 样式位重算随下一次 NC 重算落地
+                    NativeMethods.SetWindowPos(window.Handle, 0, 0, 0, 0, 0,
+                        NativeConstants.SWP_FRAMECHANGED | NativeConstants.SWP_NOMOVE
+                        | NativeConstants.SWP_NOSIZE | NativeConstants.SWP_NOZORDER
+                        | NativeConstants.SWP_NOACTIVATE);
+
+                    long style = (long)NativeMethods.GetWindowLongPtr(
+                        window.Handle, NativeConstants.GWL_STYLE);
+                    Assert.Equal(0, style & NativeConstants.WS_SYSMENU);
+                    if (!OsInfo.IsWin11OrNewer)
+                        Assert.Equal(0, style & NativeConstants.WS_DLGFRAME);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
         // 客户区矩形转到屏幕坐标（GetClientRect 自 0,0 起，需 ClientToScreen）
         private static void GetClientScreenRect(nint hwnd, out RECT client, out RECT windowRect)
         {

@@ -199,7 +199,7 @@ ESC 取消），求助经帮助请求管线派发：
 | SetWindowThemeAttribute(WTA_NONCLIENT, NODRAWCAPTION/NODRAWICON/NOSYSMENU) | 主题引擎不画原生标题栏内容（文字/图标）且不显示原生系统菜单 |
 | 吞 WM_NCPAINT（Win10）/ WM_NCUAHDRAWCAPTION / WM_NCUAHDRAWFRAME | 主题/DWM 在 NC 带的残余绘制不落屏（Win11 NCPAINT 不动，默认路径无害） |
 | WM_NCACTIVATE lParam=-1 转 DefWindowProc | 防激活切换画经典蓝框（Win10 实测 lParam=0 会闪） |
-| Win10：剥 WS_DLGFRAME | 消白头条/对话框粗边框（保留 WS_BORDER）；Win11 DWM 不看这套样式，不动 |
+| Win10：剥 WS_DLGFRAME | 消白头条/对话框粗边框（保留 WS_BORDER）；Win11 DWM 不看这套样式，不动。**样式位变更后必须重剥**——WPF 的 WindowStyle/ResizeMode 变更重算样式位会把位加回来，Win10 的 DWM 随即重按 WS_CAPTION 合成白头条（消费侧实测：切 WindowStyle=None 再还原后出现白色厚边框，焦点变化触发 NC 重绘时呈 Classic 样式）。落点见下节「样式重剥」 |
 | Win10：NoResize 补 WS_THICKFRAME | DWM 阴影依据（Win10 只为带 thickframe 的窗口画阴影） |
 | WM_NCCALCSIZE 四边内缩（恒接管，不走 DefWindowProc） | 标题栏**空间**移除：默认处理按 WS_CAPTION 留顶带，接管后客户区顶到窗口顶（Win11）/顶 1px（Win10）；左右底内缩出隐形 resize 边框（系统边框+padding 厚度**减 1**，DPI 感知；减 1 的由来见「NC 几何细节」）。返回 0 不用 WVR_\*（防主题/解锁切换整窗重绘致内容瞬移一帧，消费侧实测） |
 | WM_GETMINMAXINFO 改写 ptMaxSize/ptMaxPosition（恒接管，**不吞**） | 最大化矩形统一为「工作区外扩一圈系统边框」。系统按窗口样式推导最大化矩形：带头样式（WS_CAPTION+WS_THICKFRAME）的可调整大小窗口=工作区外扩；Win10 剥 WS_DLGFRAME（失 WS_CAPTION 语义）或 NoResize（无 WS_THICKFRAME）时=**显示器矩形外扩**——窗口盖住任务栏区域（shell 视作全屏收起任务栏）、客户区外溢出屏、内容四周被裁（本机对照实测：同一窗口剥/不剥 WS_DLGFRAME，最大化矩形底边 1159 ↔ 1209）。改写后矩形只跟工作区走，normal 态与 Snap 半屏不受影响；不吞消息（WPF 的 Min/MaxWidth 约束照常）。ptMaxPosition 按**相对显示器原点**的偏移给——系统换算时内部再叠显示器原点，给虚拟屏幕绝对坐标会叠两次，副屏原点为负时窗口甩出屏外（实测副屏在左时左移到 -4809、屏上只剩窄条） |
@@ -239,6 +239,20 @@ NC 几何细节（system 模式恒定，双策略延后）：
   标题栏；自己按实际 NC 算返回值反而破坏「窗口尺寸 = 客户区 + 缓存 NC」的
   不变量、把渲染区算小（内容底部被边框盖住），见
   [size-to-content.md](size-to-content.md)。
+
+### 样式重剥
+
+句柄就绪时剥的样式位（WS_SYSMENU 恒剥、Win10 的 WS_DLGFRAME）**活不过一次
+WindowStyle/ResizeMode 变更**：WPF 变更时重算样式位，把剥掉的位按新样式加回来
+（实测切 None 再还原后，GWL_STYLE 又带上 WS_CAPTION|WS_DLGFRAME，而 Win11 上
+DWM 不看这套样式位、复现不出症状）。Win10 的 DWM 随即重按 WS_CAPTION 在窗口
+顶部合成一条原生标题栏高度的白条——消费侧看到的就是「白色厚边框」，焦点变化
+触发 NC 重绘后呈 Classic 样式。
+
+落点是 WindowBase 在 WM_STYLECHANGING 调的钩子 `EnforceChromeStyles`（官方
+钦定入口，可修改**提议**样式）：ChromeWindow 在此重剥 WS_SYSMENU，Win10 另剥
+WS_DLGFRAME、NoResize 补 WS_THICKFRAME。走提议修正而非写入后再剥，避免
+「加了又剥」的中间态闪烁。
 
 ### 拖拽内容抖动防护
 
