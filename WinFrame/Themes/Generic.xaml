@@ -173,12 +173,9 @@
                     </ControlTemplate.Resources>
                     <Border Background="{TemplateBinding Background}"
                             Padding="{TemplateBinding Padding}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <!-- 分配面板而非 Grid：右优先（三键贴右恒完整、图标与
+                             标题让位），窄窗行为见 TitleBarPanel 注释 -->
+                        <wf:TitleBarPanel>
                             <!-- 图标塌掉时列宽 0，标题起点=TitleBar 默认
                                  Padding（8），间距经属性可调。显示源=生效图标
                                  （Icon 优先，空则原生解析链兜底）；显隐由
@@ -198,8 +195,7 @@
                                  阅读器读作英文 "image"）——原生标题栏图标不进
                                  UIA 树；Shape 系列不创建 peer，故选它（Stretch
                                  显式补 Uniform，对齐 Image 默认缩放） -->
-                            <Rectangle Grid.Column="0"
-                                       wf:ChromeWindow.HitTest="SystemMenu"
+                            <Rectangle wf:ChromeWindow.HitTest="SystemMenu"
                                        FlowDirection="LeftToRight"
                                        Width="16" Height="16"
                                        Margin="0,0,8,0"
@@ -226,7 +222,7 @@
                                  继承（失活触发器统一变灰）；显隐由 ShowTitle
                                  驱动 -->
                             <ContentPresenter x:Name="TitleContent"
-                                              Grid.Column="1"
+                                              ClipToBounds="True"
                                               VerticalAlignment="Center" />
                             <!-- 按钮组字形=Content 字符串（标题栏图标字体），
                                  字体在样式实现层局部定义，控件不感知图标。
@@ -239,42 +235,40 @@
                                  AutomationId 用系统约定英文标识；最大化键的
                                  名/id 随窗口状态在「最大化 / 还原」间切换
                                  （见模板触发器） -->
-                            <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                <wf:TitleBarButton x:Name="HelpButton"
-                                                   wf:ChromeWindow.HitTest="Help"
-                                                   AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Help}"
-                                                   AutomationProperties.AutomationId="Help"
-                                                   FontFamily="{StaticResource TitleBar.IconFont}"
-                                                   FontSize="16"
-                                                   Content="&#xF63F;"
-                                                   Command="{Binding EnterHelpModeCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}"
-                                                   Visibility="Collapsed" />
-                                <wf:TitleBarButton x:Name="MinimizeButton"
-                                                   wf:ChromeWindow.HitTest="Minimize"
-                                                   AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Minimize}"
-                                                   AutomationProperties.AutomationId="Minimize"
-                                                   FontFamily="{StaticResource TitleBar.IconFont}"
-                                                   FontSize="16"
-                                                   Content="&#xF02B7;"
-                                                   Command="{Binding MinimizeCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
-                                <wf:TitleBarButton x:Name="MaximizeButton"
-                                                   wf:ChromeWindow.HitTest="Maximize"
-                                                   AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Maximize}"
-                                                   AutomationProperties.AutomationId="Maximize"
-                                                   FontFamily="{StaticResource TitleBar.IconFont}"
-                                                   FontSize="16"
-                                                   Content="&#xF533;"
-                                                   Command="{Binding MaximizeRestoreCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
-                                <wf:TitleBarButton x:Name="CloseButton"
-                                                   wf:ChromeWindow.HitTest="Close"
-                                                   AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Close}"
-                                                   AutomationProperties.AutomationId="Close"
-                                                   FontFamily="{StaticResource TitleBar.IconFont}"
-                                                   FontSize="16"
-                                                   Content="&#xF369;"
-                                                   Command="{Binding CloseCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
-                            </StackPanel>
-                        </Grid>
+                            <wf:TitleBarButton x:Name="HelpButton"
+                                               wf:ChromeWindow.HitTest="Help"
+                                               AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Help}"
+                                               AutomationProperties.AutomationId="Help"
+                                               FontFamily="{StaticResource TitleBar.IconFont}"
+                                               FontSize="16"
+                                               Content="&#xF63F;"
+                                               Command="{Binding EnterHelpModeCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}"
+                                               Visibility="Collapsed" />
+                            <wf:TitleBarButton x:Name="MinimizeButton"
+                                               wf:ChromeWindow.HitTest="Minimize"
+                                               AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Minimize}"
+                                               AutomationProperties.AutomationId="Minimize"
+                                               FontFamily="{StaticResource TitleBar.IconFont}"
+                                               FontSize="16"
+                                               Content="&#xF02B7;"
+                                               Command="{Binding MinimizeCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
+                            <wf:TitleBarButton x:Name="MaximizeButton"
+                                               wf:ChromeWindow.HitTest="Maximize"
+                                               AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Maximize}"
+                                               AutomationProperties.AutomationId="Maximize"
+                                               FontFamily="{StaticResource TitleBar.IconFont}"
+                                               FontSize="16"
+                                               Content="&#xF533;"
+                                               Command="{Binding MaximizeRestoreCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
+                            <wf:TitleBarButton x:Name="CloseButton"
+                                               wf:ChromeWindow.HitTest="Close"
+                                               AutomationProperties.Name="{x:Static wfnative:CaptionButtonTexts.Close}"
+                                               AutomationProperties.AutomationId="Close"
+                                               FontFamily="{StaticResource TitleBar.IconFont}"
+                                               FontSize="16"
+                                               Content="&#xF369;"
+                                               Command="{Binding CloseCommand, RelativeSource={RelativeSource AncestorType={x:Type wf:WindowBase}}}" />
+                        </wf:TitleBarPanel>
                     </Border>
                     <ControlTemplate.Triggers>
                         <!-- ToolWindow（工具窗口）：原生语义只有关闭键 -->
