@@ -50,20 +50,25 @@ namespace WinFrame.Demo
                     Margin = new Thickness(0, 16, 0, 0),
                     HorizontalAlignment = HorizontalAlignment.Center,
                 };
-                nestedButton.Click += (s2, e2) => new SystemWindow
+                nestedButton.Click += (s2, e2) =>
                 {
-                    Owner = dialog,
-                    Title = "内层模态",
-                    Width = 320,
-                    Height = 160,
-                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                    Content = new System.Windows.Controls.TextBlock
+                    var inner = new SystemWindow
                     {
-                        Text = "外层对话框此刻 IsWin32Enabled=False",
-                        TextAlignment = TextAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                    },
-                }.ShowDialog();
+                        Owner = dialog,
+                        Title = "内层模态",
+                        Width = 320,
+                        Height = 160,
+                        WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                        Content = new System.Windows.Controls.TextBlock
+                        {
+                            Text = "外层对话框此刻 IsWin32Enabled=False",
+                            TextAlignment = TextAlignment.Center,
+                            VerticalAlignment = VerticalAlignment.Center,
+                        },
+                    };
+                    BindSampleFromMain(inner);
+                    inner.ShowDialog();
+                };
 
                 dialog.Content = new System.Windows.Controls.StackPanel
                 {
@@ -80,6 +85,10 @@ namespace WinFrame.Demo
                         nestedButton,
                     },
                 };
+                // 主题跟随（背景/前景随应用主题）：不接入则落回
+                // SystemColors.WindowBrush 跟随系统暗色——暗色系统下纯黑底
+                // 叠 TextBlock 默认黑字，黑字黑底不可读（实测 Win10 暗色）
+                BindSampleFromMain(dialog);
                 dialog.ShowDialog();
             };
             ProgrammaticMaximizeButton.Click += (s, e) => WindowState = WindowState.Maximized;
@@ -468,36 +477,41 @@ namespace WinFrame.Demo
                 Content = panel,
             };
 
-            compareButton.Click += (s, e) => new SystemWindow
+            compareButton.Click += (s, e) =>
             {
-                Owner = w,
-                Title = "SystemWindow 对照（原生 chrome）",
-                SizeToContent = SizeToContent.WidthAndHeight,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Content = new System.Windows.Controls.StackPanel
+                var compare = new SystemWindow
                 {
-                    Width = 340,
-                    Margin = new Thickness(16),
-                    Children =
+                    Owner = w,
+                    Title = "SystemWindow 对照（原生 chrome）",
+                    SizeToContent = SizeToContent.WidthAndHeight,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    Content = new System.Windows.Controls.StackPanel
                     {
-                        new System.Windows.Controls.TextBlock
+                        Width = 340,
+                        Margin = new Thickness(16),
+                        Children =
                         {
-                            Text = "同尺寸内容、同样按内容自适应：两类窗口的客户区"
-                                   + "都恰好容纳内容（原生 chrome 的标题栏由系统占，"
-                                   + "自绘的由模板占）。",
-                            TextWrapping = TextWrapping.Wrap,
-                        },
-                        new System.Windows.Controls.Border
-                        {
-                            Width = 280,
-                            Height = 160,
-                            Margin = new Thickness(0, 12, 0, 0),
-                            Background = Brushes.IndianRed,
-                            CornerRadius = new CornerRadius(6),
+                            new System.Windows.Controls.TextBlock
+                            {
+                                Text = "同尺寸内容、同样按内容自适应：两类窗口的客户区"
+                                       + "都恰好容纳内容（原生 chrome 的标题栏由系统占，"
+                                       + "自绘的由模板占）。",
+                                TextWrapping = TextWrapping.Wrap,
+                            },
+                            new System.Windows.Controls.Border
+                            {
+                                Width = 280,
+                                Height = 160,
+                                Margin = new Thickness(0, 12, 0, 0),
+                                Background = Brushes.IndianRed,
+                                CornerRadius = new CornerRadius(6),
+                            },
                         },
                     },
-                },
-            }.Show();
+                };
+                BindSampleFromMain(compare);
+                compare.Show();
+            };
 
             // 数值：只在文本变化时赋值（改文本会重排，避免自激）。
             // 客户区尺寸取模板根（标题栏 + ContentPresenter 填满客户区）
@@ -510,6 +524,7 @@ namespace WinFrame.Demo
                     report.Text = text;
             };
 
+            BindSampleFromMain(w);
             w.Show();
         }
 
