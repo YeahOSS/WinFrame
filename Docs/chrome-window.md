@@ -381,12 +381,12 @@ GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
   默认样式走 DefaultStyleKey→generic.xaml 查找链，**程序集须带
   `ThemeInfoAttribute`**（SDK 未自动生成，缺了找不到 generic.baml）。
 - 色彩走 token 资源键，generic.xaml 存**一套**默认值（浅色假设）：
-  `TitleBar.Background`（激活态，默认半透明黑 #0D0B0B0C：白底上叠加
-  ≈#F3F3F3，与客户区分开、对齐原生标题栏底色；材质/背景特效仍透出，
-  只轻压暗）/`InactiveBackground`（失活态，默认更深的半透明黑
-  #140B0B0C，白底≈#ECECEC；原生实测 Win11 26100 两态底色同为
-  #F3F3F3，失活加深是让状态可见的库增强）/`Foreground`/
-  `InactiveForeground`/`HoverBackground`/`PressedBackground`/
+  `TitleBar.Background`（默认透明=透出窗口背景：原生无材质标题栏就是
+  窗口背景的延伸——DefWindowProc 用窗口类背景刷画标题栏，实测 Win10
+  与 Win11 两态同为窗口背景色、不随激活变化；曾按猜灰叠加「对齐
+  原生底色」，实测原生就是纯白后回归透明）/`Foreground`/
+  `InactiveForeground`（失活可辨性=前景变灰，原生同款）/
+  `HoverBackground`/`PressedBackground`/
   `CloseHoverBackground`/`ClosePressedBackground`（关闭键通知色）。
   样式内经 **StaticResource** 解析期绑定——主题字典（generic.xaml）键
   不在运行时资源链上，`DynamicResource` 解析不到（实测曾致 hover/pressed

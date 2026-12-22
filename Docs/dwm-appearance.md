@@ -136,8 +136,9 @@ DWMWINDOWATTRIBUTE 对 DWMWA_SYSTEMBACKDROP_TYPE 标注
 `WM_NCACTIVATE` 按激活态（wParam=1）转发默认处理。属性初衷是背景
 特效：失活时材质保持亮暗。SystemWindow 上拦掉的是整个 inactive
 渲染，标题栏前景色、阴影等一并无变化——副作用而非目标；ChromeWindow
-不复刻（自绘标题栏失活转灰、背景加深照常，走 `TitleBar.InactiveForeground`/
-`InactiveBackground` 触发器）。观感保持不与系统版本耦合（Win10 同样生效），材质亮暗为
+不复刻（自绘标题栏失活转灰走 `TitleBar.InactiveForeground` 触发器，
+背景默认透明不随激活变化——原生无材质两态同色）。观感保持不与
+系统版本耦合（Win10 同样生效），材质亮暗为
 Win11 能力。
 
 材质亮暗另受 `DwmUseDarkMode` 影响（深色模式渲染深材质、浅色模式渲染浅

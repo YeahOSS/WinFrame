@@ -732,12 +732,12 @@ namespace WinFrame.Tests
         }
 
         [Fact]
-        public void Inactive_window_darkens_translucent_background_and_greys_foreground()
+        public void Inactive_window_greys_foreground()
         {
-            // 默认背景两态都是半透明黑叠加：激活 #0D0B0B0C（白底≈原生
-            // #F3F3F3，与客户区分开，材质仍透出），失活加深到 #140B0B0C
-            // （原生实测两态同色，加深是让状态可见的库增强）。失活态同时
-            // 断言前景灰，证明失活 DataTrigger 生效。
+            // 失活可辨性=前景变灰（原生同款）；背景默认透明、不随激活变化
+            //（原生无材质标题栏=窗口背景延伸，实测两态同色——曾按猜灰
+            // 叠加对齐，实测推翻后回归透明）。背景透明是零值不锚定，
+            // 断言止于失活 DataTrigger 的前景生效。
             // ShowActivated=false 的窗口 IsActive 恒 false，稳定进入失活态
             // （不依赖前台窗口/激活锁定，避开 flaky）
             StaTestRunner.Run(() =>
@@ -756,10 +756,6 @@ namespace WinFrame.Tests
                     var titleBar = FindVisual<TitleBar>(window, null);
                     Assert.NotNull(titleBar);
                     Assert.False(window.IsActive);
-                    // 失活背景：TitleBar.InactiveBackground=#140B0B0C
-                    var background = titleBar.Background as SolidColorBrush;
-                    Assert.NotNull(background);
-                    Assert.Equal(Color.FromArgb(0x14, 0x0B, 0x0B, 0x0C), background.Color);
                     // 失活前景：TitleBar.InactiveForeground=#730B0B0C
                     var foreground = titleBar.Foreground as SolidColorBrush;
                     Assert.NotNull(foreground);
