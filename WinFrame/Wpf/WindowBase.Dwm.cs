@@ -145,6 +145,18 @@ namespace WinFrame
         /// </summary>
         private protected virtual bool HasNativeTitleBar => true;
 
+        // 合成状态采集结果，采集点见 UpdateDwmComposition
+        private bool _isDwmEnabled;
+
+        /// <summary>
+        /// DWM 合成是否启用。Win8+ 合成在设计上不可被应用禁用，但 DWM
+        /// 重启等窗口期会短暂为 false（见 <see cref="DwmWindow.IsCompositionEnabled"/>）；
+        /// 收到 WM_DWMCOMPOSITIONCHANGED 后异步重采并重放外观。
+        /// <see cref="OnHandleReady"/> 执行期间尚未赋值（恒 false），
+        /// 其中的分支不得依赖本属性。
+        /// </summary>
+        protected internal bool IsDwmEnabled => _isDwmEnabled;
+
         // 句柄就绪后由基座调用一次，属性变更回调同路径。
         // 固定顺序：深色 → 圆角 → 颜色 → 材质（顺序敏感性未实测，仅保持统一）
         private protected void ApplyDwmAppearance()
@@ -161,6 +173,15 @@ namespace WinFrame
             ApplyBackdrop();
         }
 
+        // 合成状态采集 + 外观重放：句柄就绪与 WM_DWMCOMPOSITIONCHANGED 两条
+        // 路径共用。合成状态会短暂为 false（见 IsDwmEnabled），故每次重放前
+        // 重采，采集时点须在子类样式初始化之后
+        private void UpdateDwmComposition()
+        {
+            _isDwmEnabled = DwmWindow.IsCompositionEnabled();
+            ApplyDwmAppearance();
+        }
+
         // WM_DWMCOMPOSITIONCHANGED 的异步重放：消息到达瞬间 DWM 往往尚不可用，
         // 同步重放同样失败，排到 Background 给合成器恢复留出时间。排队期间
         // 窗口可能已销毁——HwndSource 已摘即跳过，避免把属性写到可能被复用的
@@ -168,8 +189,7 @@ namespace WinFrame
         private void ReapplyDwmAppearance()
         {
             if (HwndSource.FromHwnd(_hwnd) == null) return;
-            _isDwmEnabled = DwmWindow.IsCompositionEnabled();
-            ApplyDwmAppearance();
+            UpdateDwmComposition();
         }
 
         // net30 无无参 Action：Dispatcher 回调复用 RelayCommand 的

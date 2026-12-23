@@ -50,7 +50,7 @@ flowchart LR
 | `WM_WINDOWPOSCHANGING` | 记录目标矩形（`WINDOWPOS`）：`WM_GETMINMAXINFO`/`WM_NCCALCSIZE` 先于窗口移动到达，取显示器须用「即将生效的位置」，按窗口句柄取会拿到旧屏——跨屏最大化时按旧屏工作区算，窗口落不回目标屏（实测 Win+Shift 跨屏后客户区仍是原屏尺寸）。`SWP_NOMOVE`/`SWP_NOSIZE` 置位的分量无意义，按窗口当前矩形补（见 [WindowBase.Geometry.cs](../WinFrame/Wpf/WindowBase.Geometry.cs)） |
 | `WM_STYLECHANGING` | 提议样式修正（官方钦定入口：可检查并修改提议样式，不吞）：GWL_STYLE 按三键显隐属性覆写 min/max 能力位，并调子类钩子 `EnforceChromeStyles`（ChromeWindow 在此重剥恒剥的原生 chrome 位）；GWL_EXSTYLE 按 ShowInAltTab 覆写 TOOLWINDOW/APPWINDOW |
 | `WM_DPICHANGED` | DPI 复查（**不指望它到 hook**）：WPF 在调 hook 之前就消费本消息——实测同窗口发自定义消息能到 hook、`SendMessage` 模拟的 WM_DPICHANGED 到不了（真实消息走同一窗口过程）。不吞 |
-| `WM_WINDOWPOSCHANGED` | **DPI 复查的可靠时机**（跨屏移动/缩放必过）：按句柄 `GetDpiForWindow` 与上次值比较，变化时执行子类钩子 `OnDpiChanged` 并按新 DPI 重解析图标。**不提供公开的 DPI 变化事件**：net6/net8 用 WPF 原生的 `Window.DpiChanged`；net30 的 WPF 是 DPI unaware（per-monitor 支持要 .NET Framework 4.6.2+），窗口 DPI 恒为系统值、`WM_DPICHANGED` 不会到达，补事件也永不触发 |
+| `WM_WINDOWPOSCHANGED` | **DPI 复查的可靠时机**（跨屏移动/缩放必过）：按句柄 `GetDpiForWindow` 与上次值比较，变化时执行子类钩子 `OnDpiChanged` 并按新 DPI 重解析图标。**不提供公开的 DPI 变化事件**：net6/net8 用 WPF 原生的 `Window.DpiChanged`；net30 的 WPF 是 DPI unaware（per-monitor 支持要 .NET Framework 4.6.2+），窗口 DPI 恒为系统值、`WM_DPICHANGED` 不会到达，补事件也永不触发（见 [WindowBase.Dpi.cs](../WinFrame/Wpf/WindowBase.Dpi.cs)） |
 | `WM_DWMCOMPOSITIONCHANGED` | DWM 合成可用性变化（DWM 重启/会话切换等异常态；Win8+ 官方称不再发送，实测仍会到达）：Dispatcher Background 异步重采 `IsDwmEnabled` 并重放 DWM 外观（见 [dwm-appearance.md](dwm-appearance.md)）；排队期间窗口销毁则跳过 |
 | `WM_NCACTIVATE` | `KeepActiveVisuals`：wParam 固定 1 转 DefWindowProc（失活保持激活观感） |
 
@@ -82,9 +82,9 @@ flowchart LR
 | `Handle` | `protected internal` | HWND；`OnHandleReady` 前为 0 |
 | `TryGetTargetMonitorBounds(out, out)` | `private protected` | 窗口「即将生效」位置所在显示器的显示器矩形与工作区：供 `WM_GETMINMAXINFO`/`WM_NCCALCSIZE` 这类**先于移动**到达的消息取显示器（见 [WindowBase.Geometry.cs](../WinFrame/Wpf/WindowBase.Geometry.cs)） |
 | `TryGetWindowScreenRect` / `TryGetClientScreenRect` | `private protected` | 窗口/客户区屏幕矩形（物理像素，客户区含 RTL 归一）；几何读取的单一入口，见 [geometry-pipeline.md](geometry-pipeline.md) |
-| `OnDpiChanged()` | `private protected virtual` | DPI 变化钩子：子类在此刷新按 DPI 缓存的值（先于图标重解析）。库不提供公开的 DPI 事件，理由见 `WM_WINDOWPOSCHANGED` 条目 |
+| `OnDpiChanged()` | `private protected virtual` | DPI 变化钩子：子类在此刷新按 DPI 缓存的值（先于图标重解析）。库不提供公开的 DPI 事件，理由见 `WM_WINDOWPOSCHANGED` 条目（见 [WindowBase.Dpi.cs](../WinFrame/Wpf/WindowBase.Dpi.cs)） |
 | `ApplyDpiIfChanged(uint)` | `internal` | DPI 复查与通知（测试注入用；真实 DPI 变化无法在测试里模拟） |
-| `IsDwmEnabled` | `protected internal` | DWM 合成状态（按真实查询；DWM 重启窗口期会短暂 false，消息到达后异步重采） |
+| `IsDwmEnabled` | `protected internal` | DWM 合成状态（按真实查询；DWM 重启窗口期会短暂 false，消息到达后异步重采）（见 [WindowBase.Dwm.cs](../WinFrame/Wpf/WindowBase.Dwm.cs)） |
 | `OnHandleReady()` | `protected virtual` | HWND 就绪通知，子类做样式/DWM 初始化 |
 | `OnWndProc(...)` | `protected virtual` | 子类消息钩子 |
 

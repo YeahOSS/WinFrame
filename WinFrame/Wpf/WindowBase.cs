@@ -4,7 +4,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using WinFrame.Interop;
-using WinFrame.Native;
 using static WinFrame.Interop.NativeConstants;
 
 namespace WinFrame
@@ -105,7 +104,6 @@ namespace WinFrame
         }
 
         private nint _hwnd;
-        private bool _isDwmEnabled;
 
         /// <summary>底层窗口句柄；<see cref="OnHandleReady"/> 之前为 0。</summary>
         protected internal nint Handle => _hwnd;
@@ -126,58 +124,6 @@ namespace WinFrame
             NativeMethods.ClientToScreen(Handle, ref point);
             return point;
         }
-
-        // 最近一次 DPI（物理，96=100%）：DPI 复查的基线
-        private uint _lastDpi;
-
-        /// <summary>
-        /// DPI 变化钩子：子类在此更新按 DPI 缓存的值（先于图标重解析）。
-        /// 默认无操作。
-        ///
-        /// 库**不提供**公开的 DPI 变化事件：net6/net8 的 WPF 自带
-        /// <c>Window.DpiChanged</c>（.NET 4.6.2 起）；net30 的 WPF 是
-        /// DPI unaware（per-monitor 支持要 .NET Framework 4.6.2+），窗口
-        /// DPI 在生命周期内恒为系统值、`WM_DPICHANGED` 不会到达——补一个
-        /// 也永不触发。
-        /// </summary>
-        private protected virtual void OnDpiChanged()
-        {
-        }
-
-        /// <summary>
-        /// DPI 复查：与 <see cref="_lastDpi"/> 比较，变化才执行子类钩子并
-        /// 重解析图标（多条消息路径都会复查，靠此去重）。internal 供测试
-        /// 直接注入 DPI（真实 DPI 变化无法在测试里模拟）。
-        /// </summary>
-        internal void ApplyDpiIfChanged(uint dpi)
-        {
-            if (dpi == 0 || dpi == _lastDpi)
-                return;
-
-            _lastDpi = dpi;
-            OnDpiChanged();
-            // 图标按新 DPI 重解析（原挂在 WM_DPICHANGED 分支，但那条消息
-            // 多数情况下到不了 hook——见 WndProc 的说明）
-            UpdateEffectiveIcon();
-        }
-
-        /// <summary>最近一次 DPI（internal 供测试断言去重逻辑）。</summary>
-        internal uint LastDpi => _lastDpi;
-
-        private void CheckDpiChanged()
-        {
-            if (_hwnd != 0)
-                ApplyDpiIfChanged(NativeMethods.GetDpiForWindow(_hwnd));
-        }
-
-        /// <summary>
-        /// DWM 合成是否启用。Win8+ 合成在设计上不可被应用禁用，但 DWM
-        /// 重启等窗口期会短暂为 false（见 <see cref="DwmWindow.IsCompositionEnabled"/>）；
-        /// 收到 WM_DWMCOMPOSITIONCHANGED 后异步重采并重放外观。
-        /// <see cref="OnHandleReady"/> 执行期间尚未赋值（恒 false），
-        /// 其中的分支不得依赖本属性。
-        /// </summary>
-        protected internal bool IsDwmEnabled => _isDwmEnabled;
 
         protected override void OnSourceInitialized(EventArgs e)
         {
@@ -201,8 +147,8 @@ namespace WinFrame
             // ChromeWindow 恒剥 WS_SYSMENU，句柄改造对其跳过（壳层取不到
             // 菜单），弹出走自建路径
             ApplySystemMenuIfReady();
-            _isDwmEnabled = DwmWindow.IsCompositionEnabled();
-            ApplyDwmAppearance();
+            // 合成状态采集 + DWM 外观重放（采集时点见上：须在子类初始化之后）
+            UpdateDwmComposition();
             ApplyShowIcon();
             ApplyShowTitle();
             ApplyShowHelp();

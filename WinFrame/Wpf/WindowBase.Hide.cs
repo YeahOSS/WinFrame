@@ -1,5 +1,7 @@
 using System.Windows;
+using WinFrame.Interop;
 using WinFrame.Native;
+using static WinFrame.Interop.NativeConstants;
 
 namespace WinFrame
 {
