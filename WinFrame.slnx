@@ -8,6 +8,7 @@
     <Project Path="Labs\WinFrame.Labs.GdiCorner\WinFrame.Labs.GdiCorner.csproj" />
     <Project Path="Labs\WinFrame.Labs.LayeredBackdrop\WinFrame.Labs.LayeredBackdrop.csproj" />
     <Project Path="Labs\WinFrame.Labs.NativeChrome\WinFrame.Labs.NativeChrome.csproj" />
+    <Project Path="Labs\WinFrame.Labs.NativeFlash\WinFrame.Labs.NativeFlash.csproj" />
     <Project Path="Labs\WinFrame.Labs.SnapLayoutHack\WinFrame.Labs.SnapLayoutHack.csproj" />
     <Project Path="Labs\WinFrame.Labs.WhiteFlash\WinFrame.Labs.WhiteFlash.csproj" />
     <Project Path="Labs\WinFrame.Labs.WindowAnimation\WinFrame.Labs.WindowAnimation.csproj" />

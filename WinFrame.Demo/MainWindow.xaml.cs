@@ -404,6 +404,7 @@ namespace WinFrame.Demo
             OpenLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.GdiCorner.exe");
             OpenLayeredLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.LayeredBackdrop.exe");
             OpenNativeChromeLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.NativeChrome.exe");
+            OpenNativeFlashLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.NativeFlash.exe");
             OpenSnapLayoutLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.SnapLayoutHack.exe");
             OpenWhiteFlashLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.WhiteFlash.exe");
             OpenWindowAnimationLabsButton.Click += (s, e) => StartLabs("WinFrame.Labs.WindowAnimation.exe");

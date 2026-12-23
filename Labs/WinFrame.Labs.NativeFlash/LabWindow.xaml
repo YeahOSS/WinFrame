@@ -1,0 +1,22 @@
+<Window x:Class="WinFrame.Labs.NativeFlash.LabWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Labs: 原生 vs WPF 打开闪现对照" Width="560" Height="380"
+        WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="24">
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                   Text="复刻「创建（CW_USEDEFAULT）→ 修正到终位 → [延迟] → 显示」链路，判定「打开时左上角闪一帧」是否 WPF 特有：原生支为纯 Win32 窗口（无 WPF 渲染参与），库支为当前 hold 版 SystemWindow。调节滑块扫描「修正→显示」延迟，找闪烁阈值：原生短延迟也闪=系统/DWM 行为；原生从不闪=WPF 渲染管线特有。" />
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="修正→显示 延迟：" VerticalAlignment="Center" />
+            <Slider x:Name="DelaySlider" Width="180" Minimum="0" Maximum="300" Value="0"
+                    TickFrequency="10" IsSnapToTickEnabled="True" />
+            <TextBlock x:Name="DelayLabel" Text="0 ms" VerticalAlignment="Center" Margin="8,0,0,0" />
+        </StackPanel>
+        <Button x:Name="RunNativeButton" Content="连开 20 个原生窗（两段式：CW_USEDEFAULT 创建后修正）" Padding="12,4" Margin="0,4" Click="OnRunNative" />
+        <Button x:Name="RunDirectButton" Content="连开 20 个原生窗（一步式：创建即终位）" Padding="12,4" Margin="0,4" Click="OnRunDirect" />
+        <Button x:Name="RunLibraryButton" Content="连开 20 个库窗（当前 hold 版，对照）" Padding="12,4" Margin="0,4" Click="OnRunLibrary" />
+        <TextBlock x:Name="StatusText" Margin="0,12,0,0" Foreground="Gray" />
+        <TextBlock Margin="0,8,0,0" Foreground="Gray" TextWrapping="Wrap"
+                   Text="闪烁形态留意：窗口是否第一帧出现在屏幕左上角（约 96,96 层叠位）再跳到终位。" />
+    </StackPanel>
+</Window>
