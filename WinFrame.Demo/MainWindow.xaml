@@ -68,6 +68,11 @@
             </TextBlock>
             <!-- IsWin32Enabled 演示：对话框持有期间主窗口禁用，遮罩淡入 -->
             <Button x:Name="OpenDialogButton" Content="模态对话框（禁用遮罩）" Padding="12,4" />
+            <!-- CloseOnEscape 演示：勾选后新建的模态对话框支持 Esc=取消。
+                 对话框内取消按钮优先（Esc 等价点击取消按钮）；无取消按钮
+                 （如内层模态）时由库兜底；非模态窗口不介入 -->
+            <CheckBox x:Name="CloseOnEscapeCheck" Content="模态对话框 Esc 关闭（CloseOnEscape）" Margin="0,4,0,0"
+                      ToolTip="仅 ShowDialog 打开的窗口生效：&#x0a;&#x2022; 对话框内有取消按钮（IsCancel）时，Esc 走按钮路径（按钮优先）&#x0a;&#x2022; 无取消按钮时由 CloseOnEscape 兜底（DialogResult=false）&#x0a;&#x2022; 非模态窗口不介入，Esc 照常走其他手势（如全屏退出）" />
             <!-- StateChanging 演示：勾选后最大化命令被吞（主窗与示例窗同拦） -->
             <CheckBox x:Name="BlockMaximizeCheck" Content="拦截最大化（StateChanging 取消）" Margin="0,8,0,0" />
             <!-- 边界验证：程序化切换不经 WM_SYSCOMMAND，不应触发 StateChanging -->

@@ -26,6 +26,8 @@ namespace WinFrame.Demo
                     Width = 460,
                     Height = 300,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    // CloseOnEscape 演示：勾选后 Esc=取消（有取消按钮时走按钮路径）
+                    CloseOnEscape = CloseOnEscapeCheck.IsChecked == true,
                 };
 
                 // 正交演示：本窗 IsModal 恒 true；再从本窗开一层模态，本窗也被
@@ -65,10 +67,25 @@ namespace WinFrame.Demo
                             TextAlignment = TextAlignment.Center,
                             VerticalAlignment = VerticalAlignment.Center,
                         },
+                        // 无取消按钮：Esc 由 CloseOnEscape 兜底关闭（对照外层对话框
+                        // 的取消按钮优先路径）
+                        CloseOnEscape = dialog.CloseOnEscape,
                     };
                     BindSampleFromMain(inner);
                     inner.ShowDialog();
                 };
+
+                // CloseOnEscape 演示：取消按钮（IsCancel）在场时 Esc 走按钮路径
+                //（按钮优先让位），Click 即关窗；取消开关时按钮仍可点击关闭
+                var cancelButton = new System.Windows.Controls.Button
+                {
+                    Content = "取消（IsCancel）",
+                    IsCancel = true,
+                    Padding = new Thickness(12, 4, 12, 4),
+                    Margin = new Thickness(0, 16, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                };
+                cancelButton.Click += (s2, e2) => dialog.Close();
 
                 dialog.Content = new System.Windows.Controls.StackPanel
                 {
@@ -83,6 +100,7 @@ namespace WinFrame.Demo
                         },
                         status,
                         nestedButton,
+                        cancelButton,
                     },
                 };
                 // 主题跟随（背景/前景随应用主题）：不接入则落回
