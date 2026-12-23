@@ -84,19 +84,15 @@ namespace WinFrame
         }
 
         /// <summary>
-        /// 样式写入修正（WM_STYLECHANGING 官方语义：可检查并修改提议值）：
-        /// WPF 的 ResizeMode 变更会重算窗口样式位，先设按钮属性后改
-        /// ResizeMode 会被冲掉——任何来源的样式写入都在此按属性覆写
-        /// min/max 能力位。不吞消息，系统按修正后的样式继续。
+        /// 提议样式规则（WM_STYLECHANGING 官方语义：可检查并修改提议值，由
+        /// 基座统一 Marshal）：WPF 的 ResizeMode 变更会重算窗口样式位，先设
+        /// 按钮属性后改 ResizeMode 会被冲掉——任何来源的样式写入都在此按
+        /// 属性覆写 min/max 能力位。不吞消息，系统按修正后的样式继续。
         /// </summary>
-        private void EnforceCaptionButtonStyles(nint lParam)
+        private int ApplyCaptionButtonRules(int style)
         {
-            var ss = (STYLESTRUCT)Marshal.PtrToStructure(lParam, typeof(STYLESTRUCT));
-            int style = ss.styleNew;
             style = WantMinimizeBox ? (style | WS_MINIMIZEBOX) : (style & ~WS_MINIMIZEBOX);
-            style = WantMaximizeBox ? (style | WS_MAXIMIZEBOX) : (style & ~WS_MAXIMIZEBOX);
-            ss.styleNew = style;
-            Marshal.StructureToPtr(ss, lParam, false);
+            return WantMaximizeBox ? (style | WS_MAXIMIZEBOX) : (style & ~WS_MAXIMIZEBOX);
         }
 
         private static void OnCaptionButtonChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

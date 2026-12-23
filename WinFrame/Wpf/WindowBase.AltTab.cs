@@ -81,19 +81,14 @@ namespace WinFrame
             // Shell 不监听样式位变更：隐藏→改位→显示 强制重枚举
             if (refreshShell)
             {
-                NativeMethods.SetWindowPos(_hwnd, 0, 0, 0, 0, 0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
-                    SWP_NOSENDCHANGING | SWP_HIDEWINDOW);
+                HideWindowNoActivate(noSendChanging: true);
             }
 
             NativeMethods.SetWindowLongPtr(_hwnd, GWL_EXSTYLE, (nint)target);
 
             // 工具窗样式改变非客户区（标题栏图标/三键）：强制重算；刷新路径顺带
-            // 重新显示（SWP_NOACTIVATE 不抢焦点）
-            uint flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
-                         SWP_NOSENDCHANGING | SWP_FRAMECHANGED;
-            if (refreshShell) flags |= SWP_SHOWWINDOW;
-            NativeMethods.SetWindowPos(_hwnd, 0, 0, 0, 0, 0, flags);
+            // 重新显示（不抢焦点，见 RefreshNonClientFrame）
+            RefreshNonClientFrame(showWindow: refreshShell, noSendChanging: true);
         }
 
         /// <summary>

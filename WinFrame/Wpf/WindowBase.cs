@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -381,11 +382,19 @@ namespace WinFrame
                     // WPF 的 ResizeMode 变更重算样式位会冲掉按钮属性的写入，
                     // 按属性覆写 min/max 能力位；WindowStyle/ShowInTaskbar
                     // 变更重算扩展样式，按 ShowInAltTab 覆写 TOOLWINDOW/
-                    // APPWINDOW（不吞，系统按修正后样式继续）
+                    // APPWINDOW（不吞，系统按修正后样式继续）。GWL_STYLE 的
+                    // 三条规则一次 Marshal 往返跑完，写回仅在有变化时
                     if (wParam == (nint)GWL_STYLE)
                     {
-                        EnforceCaptionButtonStyles(lParam);
-                        EnforceChromeStyles(lParam);
+                        var ss = (STYLESTRUCT)Marshal.PtrToStructure(lParam, typeof(STYLESTRUCT));
+                        int style = ss.styleNew;
+                        style = ApplyCaptionButtonRules(style);
+                        style = ApplyChromeStyleRules(style);
+                        if (style != ss.styleNew)
+                        {
+                            ss.styleNew = style;
+                            Marshal.StructureToPtr(ss, lParam, false);
+                        }
                     }
                     else if (wParam == (nint)GWL_EXSTYLE)
                         EnforceAltTabStyles(lParam);
@@ -438,13 +447,15 @@ namespace WinFrame
             => IntPtr.Zero;
 
         /// <summary>
-        /// GWL_STYLE 写入前的窗口类型专属修正（WM_STYLECHANGING 提议样式，
-        /// 默认无操作）。WPF 的 WindowStyle/ResizeMode 变更会**重算样式位**，
+        /// GWL_STYLE 提议样式的窗口类型专属规则（WM_STYLECHANGING 提议值，
+        /// 默认原样返回）。WPF 的 WindowStyle/ResizeMode 变更会**重算样式位**，
         /// 把子类在句柄就绪时剥掉/补上的位一起冲掉——不在此重做，那些修正
         /// 只活到第一次样式变更（ChromeWindow：剥 WS_SYSMENU/DLGFRAME）。
+        /// 基座统一 Marshal 一次、依次跑各规则后写回（见 WndProc 分支）。
         /// </summary>
-        private protected virtual void EnforceChromeStyles(nint lParam)
+        private protected virtual int ApplyChromeStyleRules(int style)
         {
+            return style;
         }
     }
 }

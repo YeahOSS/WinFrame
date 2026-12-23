@@ -120,7 +120,7 @@ namespace WinFrame
         /// 规则作用于**当前**样式位（句柄就绪时一次）。启动这一次接不到
         /// WM_STYLECHANGING——初始样式由 CreateWindowEx 的 dwStyle 直接给定、
         /// 不发该消息（实测：去掉这里的剥位，「保持 WS_SYSMENU 剥离」的契约
-        /// 测试即失败），故与 <see cref="EnforceChromeStyles"/> 各司其职。
+        /// 测试即失败），故与 <see cref="ApplyChromeStyleRules"/> 各司其职。
         /// </summary>
         private void ApplyChromeStyleMasks()
         {
@@ -136,12 +136,10 @@ namespace WinFrame
         /// None 再还原后出现白色厚边框，焦点变化触发 NC 重绘时呈 Classic 样式）。
         /// 走提议修正而非写入后再剥，避免「加了又剥」的中间态闪烁。
         /// </summary>
-        private protected override void EnforceChromeStyles(nint lParam)
+        private protected override int ApplyChromeStyleRules(int style)
         {
             GetChromeStyleMasks(out int removeMask, out int addMask);
-            var ss = (STYLESTRUCT)Marshal.PtrToStructure(lParam, typeof(STYLESTRUCT));
-            ss.styleNew = (ss.styleNew & ~removeMask) | addMask;
-            Marshal.StructureToPtr(ss, lParam, false);
+            return (style & ~removeMask) | addMask;
         }
 
         /// <summary>

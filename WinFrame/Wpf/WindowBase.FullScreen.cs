@@ -276,11 +276,15 @@ namespace WinFrame
                 NativeMethods.SetWindowLongPtr(_hwnd, GWL_EXSTYLE, (nint)newExStyle);
         }
 
-        // 样式变更后 NC 重算/框架重申（SWP_FRAMECHANGED，零几何变化）
-        private void RefreshNonClientFrame()
+        // 样式变更后 NC 重算/框架重申（SWP_FRAMECHANGED，零几何变化）。
+        // showWindow=true 顺带重新显示（Shell 重枚举路径）；noSendChanging
+        // 供「隐藏→改位→显示」成对路径抑制 WM_WINDOWPOSCHANGING 通知
+        private void RefreshNonClientFrame(bool showWindow = false, bool noSendChanging = false)
         {
-            NativeMethods.SetWindowPos(_hwnd, 0, 0, 0, 0, 0,
-                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            uint flags = SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
+            if (noSendChanging) flags |= SWP_NOSENDCHANGING;
+            if (showWindow) flags |= SWP_SHOWWINDOW;
+            NativeMethods.SetWindowPos(_hwnd, 0, 0, 0, 0, 0, flags);
         }
 
         // ── 命令（手势外置）──

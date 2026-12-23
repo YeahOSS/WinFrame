@@ -83,6 +83,16 @@ namespace WinFrame
             DwmWindow.SetCloaked(_hwnd, IsDwmCloaked);
         }
 
+        // 不抢激活地隐藏窗口（SWP 通道，不动 WPF 可见性状态）。noSendChanging
+        // 供「隐藏→改位→显示」成对路径抑制 WM_WINDOWPOSCHANGING 通知
+        //（AltTab 强制重枚举复用）
+        private void HideWindowNoActivate(bool noSendChanging = false)
+        {
+            uint flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW;
+            if (noSendChanging) flags |= SWP_NOSENDCHANGING;
+            NativeMethods.SetWindowPos(_hwnd, 0, 0, 0, 0, 0, flags);
+        }
+
         private void ApplyCaptureProtection()
         {
             DisplayAffinity.Apply(_hwnd, (uint)CaptureProtection);
