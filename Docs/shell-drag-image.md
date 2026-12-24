@@ -279,7 +279,7 @@ WindowBase 句柄就绪（ShowShellDragImage 默认 true）
        ├─ DragEnter：GetCursorPos（屏幕物理像素）→ helper.DragEnter(hwnd, 数据对象, effect)
        ├─ DragOver ：描述变化才写 DropDescription → helper.DragOver(pt, effect)
        ├─ Drop     ：写描述 → helper.Drop(pt, effect)
-       └─ DragLeave：光标确已离开窗口才 helper.DragLeave()
+       └─ DragLeave：拖动仍在接收区（左键按住）才保持会话；否则 helper.DragLeave()
 ```
 
 | 项 | 处理 |
@@ -308,13 +308,24 @@ WindowBase 句柄就绪（ShowShellDragImage 默认 true）
 
 窗口内多个 `AllowDrop` 元素之间切换时，WPF 会在旧元素上引发
 `DragLeave`——本库按「光标是否仍在本窗口之上」（`WindowFromPoint` +
-顶层窗口比较，被其它窗口覆盖同样判为已离开）区分：
+顶层窗口比较，被其它窗口覆盖同样判为已离开）**且拖动仍在进行**
+（左键按住，`KeyStates` 含 `LeftMouseButton`）区分：
 
-| 光标位置 | 处理 |
+| 光标位置 / 时机 | 处理 |
 | --- | --- |
 | 窗口外 | 结束会话（`helper.DragLeave()`） |
-| 窗口内、仍落在接收区（点命中 `AllowDrop` 元素） | 保持会话：`DragEnter` 不重建 helper、描述不重写 |
+| 窗口内、仍落在接收区（点命中 `AllowDrop` 元素）且左键按住 | 保持会话：`DragEnter` 不重建 helper、描述不重写 |
 | 窗口内、不接收的区域 | 结束会话（图像消失）——那里没有拖放事件再驱动拖放窗口，保持会话会让图像停在原地不跟随光标；光标禁止由系统按 `effect = None` 显示。移回接收区会重新 `DragEnter` |
+| 禁止放下/取消时松手 | 结束会话——OLE 不发 `Drop` 而直接发 `DragLeave`，光标还在接收区上但左键已抬起 |
+
+**禁止放下为什么靠键态区分**：窗口内切换接收区引发的 `DragLeave` 来自
+WPF `OleDragOver`，键态是 OLE 传入的真实键态（拖动中必含
+`LeftMouseButton`）；禁止放下/取消时 OLE 不调用 `Drop`，而是直接调用
+`OleDragLeave`，WPF 固定传 0 键态（`KeyStates = None`）。早先只按
+「光标仍在接收区」判保持会话，松手后被误判为接收区切换、
+`helper.DragLeave()` 从未调用，拖放窗口（`SysDragImage`）残留
+（Win10/Win11 均复现，非系统差异）。判据封装在
+`ShellDropTarget.ShouldKeepDragLeaveSession`。
 
 （Demo「局部拖放示例窗」即此场景：窗口 `AllowDrop = false`，两个
 `Border` 接收区各自定制文案，区域外图像消失。）
@@ -369,7 +380,7 @@ Shell 集成面」（见开篇定位）：源端不挂钩窗口，目标端天�
 | `DragImageWindowTests`（2 条） | 图像窗口创建/移动/隐藏/释放、退化输入返回空（光标由 WPF 系统光标提供，不在此测） |
 | `ShellDragSourceTests`（2 条） | `InitializeFromBitmap` 写回 `DragImageBits`、WPF DataObject 桥接同一实例 |
 | `ShellDropDescriptionTests`（4 条） | `DROPDESCRIPTION` 往返、效果→图标映射、清除语义、超长截断 259 |
-| `ShellDropTargetTests`（3 条） | 构造不碰 `AllowDrop`、`IsSupported`、释放幂等、null 校验、修饰键效果推导（含不允许 → None） |
+| `ShellDropTargetTests`（4 条） | 构造不碰 `AllowDrop`、`IsSupported`、释放幂等、null 校验、修饰键效果推导（含不允许 → None）、DragLeave 会话保持判定（窗口内切换 vs 禁止放下松手） |
 | `WindowShellDropImageTests`（1 条） | 内置落点默认开关、不改 `AllowDrop`、开关往返 |
 
 手工：拖动示例卡片到资源管理器/桌面（图像与文件落位），到 Outlook
@@ -379,7 +390,10 @@ Shell 集成面」（见开篇定位）：源端不挂钩窗口，目标端天�
 目标端：从资源管理器拖文件到落点示例窗（Shell 图像 + 中文描述，
 插入文案蓝色高亮）；按住 Ctrl / Shift / Ctrl+Shift 应看到描述图标
 （复制/移动/链接）与文案跟随；取消 `ShowDragImage` 后无图像
-无描述，`Drop` 事件照常收到文件。
+无描述，`Drop` 事件照常收到文件。禁止放下后松手：拖非 FileDrop 数据
+（如桌面回收站/此电脑）到「文件拖放示例窗」（`DragOver` 置 `None`）
+松手，图像消失无残留；局部拖放示例窗内同一接收区移动保持会话
+（图像不重建），移到不接收区域或松手后图像消失。
 
 ## 安全边界
 

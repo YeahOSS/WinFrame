@@ -213,20 +213,38 @@ namespace WinFrame
                 if (_disposed) return;
 
                 // 局部拖放：窗口内切换接收区时也会引发 DragLeave——此时
-                // 光标仍落在某个 AllowDrop 元素上，保持会话（DragEnter
-                // 不重建、描述不重写）。其余一律结束会话：离开窗口，或
-                // 移到不接收的区域——那里不再有拖放事件驱动拖放窗口，
-                // 保持会话会让图像停在原地不跟随光标（光标禁止由系统
-                // 按 effect=None 显示）
+                // 光标仍落在某个 AllowDrop 元素上、左键仍按住（拖动进行中），
+                // 保持会话（DragEnter 不重建、描述不重写）。
+                // 其余一律结束会话：离开窗口、移到不接收的区域，或禁止
+                // 放下/取消（OLE 不发 Drop 直接发 DragLeave，左键已抬起）
+                // ——保持会话会让拖放窗口残留或停在原地不跟随光标
                 if (_active && _helper != null
-                    && GetCursorZone(new WindowInteropHelper(_target).Handle)
-                        == CursorZone.DropTarget)
+                    && ShouldKeepDragLeaveSession(
+                        GetCursorZone(new WindowInteropHelper(_target).Handle),
+                        e.KeyStates))
                     return;
                 EndSession();
             }
             catch (Exception)
             {
             }
+        }
+
+        /// <summary>
+        /// DragLeave 是否保持拖放会话（局部拖放：窗口内接收区之间切换）。
+        /// 判据：光标仍在接收区（AllowDrop 元素）**且左键仍按住**——
+        /// 窗口内切换的 DragLeave 来自 WPF 的 OleDragOver，键态是 OLE 的
+        /// 真实键态（拖动中含 LeftMouseButton）；禁止放下/取消时 OLE 不发
+        /// Drop 而直接调 OleDragLeave，WPF 固定传 0 键态（左键已抬起），
+        /// 必须结束会话，否则拖放窗口残留（对照实测 Win10/Win11 均如此，
+        /// 与系统版本无关）。不在接收区一律结束：那里没有拖放事件驱动
+        /// 拖放窗口，保持会话会让图像停在原地不跟随光标。
+        /// </summary>
+        internal static bool ShouldKeepDragLeaveSession(
+            CursorZone zone, DragDropKeyStates keyStates)
+        {
+            return zone == CursorZone.DropTarget
+                && (keyStates & DragDropKeyStates.LeftMouseButton) != 0;
         }
 
         private void OnDrop(object sender, DragEventArgs e)

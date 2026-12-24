@@ -61,5 +61,30 @@ namespace WinFrame.Tests
             Assert.Equal(DragDropEffects.None, ShellDropTarget.GetKeyStateEffect(
                 DragDropKeyStates.ShiftKey, DragDropEffects.Copy));
         }
+
+        [Fact]
+        public void Drag_leave_keeps_session_only_while_dragging_in_drop_zone()
+        {
+            // 窗口内切换接收区：左键仍按住（WPF OleDragOver 传真实键态）→ 保持
+            Assert.True(ShellDropTarget.ShouldKeepDragLeaveSession(
+                ShellDropTarget.CursorZone.DropTarget,
+                DragDropKeyStates.LeftMouseButton));
+            Assert.True(ShellDropTarget.ShouldKeepDragLeaveSession(
+                ShellDropTarget.CursorZone.DropTarget,
+                DragDropKeyStates.LeftMouseButton | DragDropKeyStates.ControlKey));
+
+            // 禁止放下松手：OLE 不发 Drop 直接发 DragLeave，WPF OleDragLeave
+            // 固定传 0 键态 → 必须结束会话（否则拖放窗口残留）
+            Assert.False(ShellDropTarget.ShouldKeepDragLeaveSession(
+                ShellDropTarget.CursorZone.DropTarget, DragDropKeyStates.None));
+            Assert.False(ShellDropTarget.ShouldKeepDragLeaveSession(
+                ShellDropTarget.CursorZone.DropTarget, DragDropKeyStates.ControlKey));
+
+            // 不在接收区（窗口内非接收区 / 窗口外）→ 结束会话
+            Assert.False(ShellDropTarget.ShouldKeepDragLeaveSession(
+                ShellDropTarget.CursorZone.Inside, DragDropKeyStates.LeftMouseButton));
+            Assert.False(ShellDropTarget.ShouldKeepDragLeaveSession(
+                ShellDropTarget.CursorZone.Outside, DragDropKeyStates.LeftMouseButton));
+        }
     }
 }
