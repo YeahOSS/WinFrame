@@ -1,7 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Windows.Media;
-using System.Windows.Threading;
 using WinFrame.Interop;
 using WinFrame.Native;
 using Xunit;
@@ -85,14 +84,14 @@ namespace WinFrame.Tests
                 window.Show();
                 try
                 {
-                    PumpForRender();
-                    byte[] before = CapturePixels(window.Handle, out int width);
+                    PixelCapture.PumpForRender();
+                    byte[] before = PixelCapture.Capture(window.Handle, out int width);
                     Assert.NotEmpty(before);
                     Assert.True(SentinelRatio(before, width) > 0.9);
 
                     NativeMethods.SendMessage(window.Handle, NativeConstants.WM_NCACTIVATE, 0, 0);
-                    PumpForRender();
-                    byte[] after = CapturePixels(window.Handle, out _);
+                    PixelCapture.PumpForRender();
+                    byte[] after = PixelCapture.Capture(window.Handle, out _);
 
                     Assert.Equal(before.Length, after.Length);
                     Assert.True(SentinelRatio(after, width) > 0.9);
@@ -395,61 +394,6 @@ namespace WinFrame.Tests
                     window.Close();
                 }
             });
-        }
-
-        // PrintWindow 全内容模式（Win8.1+，走 DWM 合成路径才抓得到 WPF 内容；
-        // 库自身不用它，测试本地声明）
-        private const uint PW_RENDERFULLCONTENT = 0x00000002;
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool PrintWindow(nint hwnd, nint hdcBlt, uint nFlags);
-
-        // 排一个 300ms 的 Dispatcher 帧：WPF 渲染与 DWM 合成落地（抓帧前/发消息后）
-        private static void PumpForRender()
-        {
-            var frame = new DispatcherFrame();
-            var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Normal,
-                (s, e) => frame.Continue = false, Dispatcher.CurrentDispatcher);
-            timer.Start();
-            Dispatcher.PushFrame(frame);
-            timer.Stop();
-        }
-
-        // 抓窗口合成帧（BGRA 字节，top-down）；失败返回空数组
-        private static byte[] CapturePixels(nint hwnd, out int width)
-        {
-            NativeMethods.GetWindowRect(hwnd, out RECT rect);
-            width = rect.right - rect.left;
-            int height = rect.bottom - rect.top;
-            if (width <= 0 || height <= 0) return Array.Empty<byte>();
-
-            var info = new BITMAPINFOHEADER
-            {
-                biSize = (uint)Marshal.SizeOf(typeof(BITMAPINFOHEADER)),
-                biWidth = width,
-                biHeight = -height, // 负值 = top-down，行序与屏幕一致
-                biPlanes = 1,
-                biBitCount = 32,
-                biCompression = 0, // BI_RGB
-            };
-            nint hdc = NativeMethods.CreateCompatibleDC(0);
-            nint hBitmap = NativeMethods.CreateDIBSection(hdc, ref info, 0, out nint bits, 0, 0);
-            nint hOld = NativeMethods.SelectObject(hdc, hBitmap);
-            try
-            {
-                if (hBitmap == 0 || !PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT))
-                    return Array.Empty<byte>();
-                var pixels = new byte[width * height * 4];
-                Marshal.Copy(bits, pixels, 0, pixels.Length);
-                return pixels;
-            }
-            finally
-            {
-                if (hOld != 0) NativeMethods.SelectObject(hdc, hOld);
-                if (hBitmap != 0) NativeMethods.DeleteObject(hBitmap);
-                NativeMethods.DeleteDC(hdc);
-            }
         }
 
         // 标题栏带洋红哨兵（#FFFF00FF）占比：取 y=4..20、x=10..W-10——避开

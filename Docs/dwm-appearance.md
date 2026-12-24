@@ -47,6 +47,12 @@ Win10 设置属性后**不自动重绘标题栏**。补偿做法：`WM_NCACTIVAT
 补偿只在 `HasNativeTitleBar` 为 true 时执行：无原生 chrome 的窗口类型
 （自定义标题栏）覆写为 false，补偿对其无意义。
 
+补偿发的翻转消息在 `KeepActiveVisuals` 开启时同样要被默认处理——基座的
+`KeepActiveVisuals` 拦截把 wParam 固定成 1，状态不翻转默认处理就不重绘
+（运行时切 `DwmUseDarkMode` 标题栏不更新）。补偿期间置位内部标志放行原样
+转发，且序列固定 `0→1` 结束在激活态（窗口恒呈激活观感，按真实激活态发
+`1→0` 会在真实失活时把失活观感画上标题栏）；见「失活观感」。
+
 诊断开关 `LegacyNcRefresh`（internal，默认开）：Demo 里可关，供老系统
 对比「补偿与否」的实际差异；Win11 上无视觉效果差异。
 
@@ -156,7 +162,6 @@ SystemWindow 上拦掉的是整个 inactive 渲染（标题栏前景/背景、�
 - **收益随主题、代价不对称**：恢复出的顶线 = 激活线浓淡（本机浅色主题下仅
   ≈6% 黑），同时把失活态原本可辨的侧/底线（`#A5A5A5`）一并拉淡——顶淡侧
   深，四边不再同调；
-- 有代价面：Win10 上运行时切 `DwmUseDarkMode` 标题栏不重绘（见下「已知限制」）；
 - 手法未文档化（`WM_NCACTIVATE` 假报 wParam=1），随系统实现变动风险自担。
 
 干净的修法是在 WPF 层自绘失活顶线（未做；落点与颜色约束见
@@ -170,10 +175,10 @@ SystemWindow 上拦掉的是整个 inactive 渲染（标题栏前景/背景、�
 | 有原生标题栏（SystemWindow） | 原样转发 | 默认处理的重绘是 NC 观感兜底（Win10 深色刷新补偿发的也是这组消息） |
 | 无原生标题栏（ChromeWindow） | 恒 `-1` | 默认处理会按经典主题重绘 NC 带，而这类窗口的 NC 带已被接管（客户区顶到窗口顶）——重绘落在标题栏位置上就是闪现一条 Classic 标题栏（Win10 实测：顶部约 20 余像素带被整块重绘）；`-1` 的「跳过重绘、按 wParam 走的激活态处理照常」语义 MSDN 未文档化（称 lParam 未使用），与 WPF `WindowChromeWorker` 同款手法 |
 
-> 已知限制（Win10 实测 19044）：拦截把翻转消息的 wParam 也固定成 1，
-> 状态不翻转即不重绘——开着 `KeepActiveVisuals` 时运行时切
-> `DwmUseDarkMode`，标题栏不重绘（深色属性已写入、读回为真，截帧仍是
-> 浅色；激活态往返后依旧）。与 Classic 标题栏修复不同源，待修。
+> Win10 深色刷新补偿发的翻转消息在补偿期间绕过拦截原样转发（否则
+> wParam 被固定成 1、状态不翻转，运行时切 `DwmUseDarkMode` 标题栏不重绘
+> ——深色属性已写入、读回为真，截帧仍是浅色）；`KeepActiveVisuals` 下
+> 补偿序列固定 `0→1`，终态仍是激活观感。见「Win10 的刷新补偿」。
 
 材质亮暗另受 `DwmUseDarkMode` 影响（深色模式渲染深材质、浅色模式渲染浅
 材质），与激活态叠加决定最终观感。
@@ -212,6 +217,10 @@ SystemWindow 上拦掉的是整个 inactive 渲染（标题栏前景/背景、�
 
 ### 验证
 
+- `DwmAppearanceTests.Keep_active_visuals_dark_mode_toggle_repaints_title_bar`：
+  开 `KeepActiveVisuals` 的 SystemWindow 运行时切 `DwmUseDarkMode` 深/浅，
+  PrintWindow 抓帧断言标题栏带平均亮度随之变暗/变亮（Win10 补偿失效时亮度
+  不变；Win11 自动重绘同样通过）。
 - `DwmBackdropTests`：默认值（含 `DwmExtendFrameToClient`/`KeepActiveVisuals`）、
   读回 attr 38 断言 Mica/None 切换与 `IsBackdropActive`（22H2+）；更早系统
   读回失败即走静默跳过分支。

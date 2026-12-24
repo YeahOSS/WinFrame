@@ -149,6 +149,10 @@ namespace WinFrame
         // 合成状态采集结果，采集点见 UpdateDwmComposition
         private bool _isDwmEnabled;
 
+        // Win10 深色刷新补偿发送 WM_NCACTIVATE 翻转期间置位：WndProc 的
+        // KeepActiveVisuals 拦截对这两条消息放行（wParam 翻转才能触发重绘）
+        private bool _ncRefreshInProgress;
+
         /// <summary>
         /// DWM 合成是否启用。Win8+ 合成在设计上不可被应用禁用，但 DWM
         /// 重启等窗口期会短暂为 false（见 <see cref="DwmWindow.IsCompositionEnabled"/>）；
@@ -166,7 +170,17 @@ namespace WinFrame
             if (!_isDwmEnabled) return;
             bool needsRefresh = DwmWindow.ApplyDarkMode(_hwnd, DwmUseDarkMode);
             if (needsRefresh && HasNativeTitleBar)
-                DwmWindow.RefreshNcTitleBar(_hwnd);
+            {
+                _ncRefreshInProgress = true;
+                try
+                {
+                    DwmWindow.RefreshNcTitleBar(_hwnd, KeepActiveVisuals);
+                }
+                finally
+                {
+                    _ncRefreshInProgress = false;
+                }
+            }
             _ = DwmWindow.ApplyCornerPreference(_hwnd, DwmCorner);
             _ = DwmWindow.ApplyColor(_hwnd, DWMWA_BORDER_COLOR, DwmBorderColor);
             _ = DwmWindow.ApplyColor(_hwnd, DWMWA_CAPTION_COLOR, DwmCaptionColor);

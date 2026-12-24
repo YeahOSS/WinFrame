@@ -66,10 +66,14 @@ namespace WinFrame.Native
         /// 强制标题栏重绘：WM_NCACTIVATE 按当前激活态翻转一次。
         /// Win10 设置深色后不自动重绘，需此补偿；
         /// 比 SetWindowPos(SWP_FRAMECHANGED) 轻（不触发整个非客户区重算）。
+        /// keepActive（KeepActiveVisuals）：窗口恒呈激活观感（外部失活通知
+        /// 被拦），翻转序列固定 0→1 结束在激活态——若按真实激活态发 1→0，
+        /// 真实失活时会把失活观感画上标题栏。调用方须让这两条消息绕过
+        /// KeepActiveVisuals 拦截（wParam 被改成 1 就不翻转、不重绘）。
         /// </summary>
-        internal static void RefreshNcTitleBar(nint hwnd)
+        internal static void RefreshNcTitleBar(nint hwnd, bool keepActive)
         {
-            bool isActive = NativeMethods.GetActiveWindow() == hwnd;
+            bool isActive = keepActive || NativeMethods.GetActiveWindow() == hwnd;
             NativeMethods.SendMessage(hwnd, NativeConstants.WM_NCACTIVATE, isActive ? 0 : 1, 0);
             NativeMethods.SendMessage(hwnd, NativeConstants.WM_NCACTIVATE, isActive ? 1 : 0, 0);
         }

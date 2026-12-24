@@ -436,7 +436,11 @@ namespace WinFrame
                     // 照常（MSDN 未文档化，与 WPF WindowChromeWorker 同款）。
                     // 有原生标题栏的窗口原样转发：默认处理的重绘是 NC 观感兜底，
                     // Win10 深色刷新补偿发的也是这组消息（见 DwmWindow.RefreshNcTitleBar）
-                    if (KeepActiveVisuals)
+                    // ——补偿期间（_ncRefreshInProgress）放行原样转发：拦截把翻转
+                    // wParam 固定成 1，状态不翻转默认处理就不重绘，Win10 运行时切
+                    // DwmUseDarkMode 标题栏不更新；补偿序列在 KeepActiveVisuals 下
+                    // 固定 0→1，终态仍是激活观感
+                    if (KeepActiveVisuals && !_ncRefreshInProgress)
                     {
                         handled = true;
                         return NativeMethods.DefWindowProc(_hwnd, WM_NCACTIVATE, 1,
