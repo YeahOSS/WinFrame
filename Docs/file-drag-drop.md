@@ -8,6 +8,8 @@
 本篇只覆盖**接收**的数据与事件。接收时显示 Shell 拖放图像与「复制/移动」
 描述（目标端 `ShellDropTarget`）见 [shell-drag-image.md](shell-drag-image.md)；
 把文件/数据拖出去（Shell 拖放图像与完整 Shell 语义）同样见该篇。
+非 `FileDrop` 的 Shell 虚拟项（回收站/此电脑/开始菜单磁贴等，
+`Shell IDList Array`）的只读解析见 [shell-drop-data.md](shell-drop-data.md)。
 
 | 成员 | 类型 | 说明 |
 | --- | --- | --- |
@@ -317,6 +319,12 @@ UIPI 会拦掉中/低完整性进程发给提权窗口的拖放消息。Win32 �
   且只在提权进程的 Win32 路径上发生，Ole 窗口不放行。
 - `WM_COPYDATA` / `WM_COPYGLOBALDATA` 可携带任意载荷：接收方必须校验路径
   与内容，不能因「来自 Shell」就信任。
+
+## 相关
+
+- [shell-drag-image.md](shell-drag-image.md)：Shell 拖放图像与描述（源端/目标端）
+- [shell-drop-data.md](shell-drop-data.md)：Shell 拖放项解析（`ShellDropData`）
+- [uipi-message-filter.md](uipi-message-filter.md)：提权放行（`AllowElevatedFileDrop`）
 - 默认放行扩大了提权窗口的消息攻击面。敏感窗口显式设
   `AllowElevatedFileDrop = false`；不需要文件拖放的窗口也可关闭。
 - 库只把路径交给处理器，**不自动打开/执行/解析**拖入文件。

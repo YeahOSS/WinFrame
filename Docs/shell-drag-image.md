@@ -405,3 +405,4 @@ Shell 集成面」（见开篇定位）：源端不挂钩窗口，目标端天�
 ## 相关
 
 - [file-drag-drop.md](file-drag-drop.md)：接收侧（`FileDropMode` / `AllowElevatedFileDrop`）
+- [shell-drop-data.md](shell-drop-data.md)：Shell 拖放项解析（回收站/此电脑等虚拟项，`ShellDropData`）

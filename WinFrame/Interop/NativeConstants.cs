@@ -351,6 +351,12 @@ namespace WinFrame.Interop
         // ── 已知文件夹（SHGetSpecialFolderLocation） ──
         public const int CSIDL_DESKTOP = 0x0000;
 
+        // ── Shell 项名称形态（SHGetNameFromIDList 的 SIGDN 枚举，值取自
+        // Windows SDK shobjidl_core.h） ──
+        public const int SIGDN_NORMALDISPLAY = 0x00000000;
+        public const int SIGDN_DESKTOPABSOLUTEPARSING = unchecked((int)0x80028000);
+        public const int SIGDN_FILESYSPATH = unchecked((int)0x80058000);
+
         // ── 拖放窗口刷新（发给 Shell 的 DragWindow） ──
         public const uint DDWM_UPDATEWINDOW = 0x0403;
 

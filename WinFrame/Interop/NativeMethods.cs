@@ -562,6 +562,18 @@ namespace WinFrame.Interop
         [DllImport("shell32.dll", ExactSpelling = true)]
         internal static extern void ILFree(nint pidl);
 
+        // 合并两个 PIDL（父 + 相对/绝对子 → 绝对 PIDL；调用方 ILFree 释放）。
+        // Shell IDList Array 的子 PIDL 常是相对父 PIDL，直接解析会被当成
+        // 桌面下的项（静默解析成错误路径）
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        internal static extern nint ILCombine(nint pidl1, nint pidl2);
+
+        // PIDL → 名称（sigdn 选形态，见 NativeConstants.SIGDN_*；ppszName
+        // 用 CoTaskMemFree 释放）。Vista+，XP 无此导出
+        [DllImport("shell32.dll", ExactSpelling = true)]
+        internal static extern int SHGetNameFromIDList(
+            nint pidl, int sigdnName, out nint ppszName);
+
         // 已知文件夹 PIDL（CSIDL_DESKTOP=0；调用方 ILFree 释放）
         [DllImport("shell32.dll", ExactSpelling = true)]
         internal static extern int SHGetSpecialFolderLocation(

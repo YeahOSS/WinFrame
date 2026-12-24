@@ -589,6 +589,16 @@ namespace WinFrame.Demo
                 Margin = new Thickness(0, 6, 0, 0),
             };
 
+            var shellCheck = new System.Windows.Controls.CheckBox
+            {
+                Content = "解析 Shell 虚拟项（ShellDropData；非 FileDrop 也可放下并记录解析结果）",
+                IsChecked = false,
+                Margin = new Thickness(0, 6, 0, 0),
+                ToolTip = "仅 Ole 路径生效：回收站/此电脑/开始菜单磁贴等只给 "
+                          + "Shell IDList Array（无 FileDrop），勾选后经 ShellDropData.Read "
+                          + "解析出项才放行；虚拟项没有文件系统路径",
+            };
+
             var hint = new System.Windows.Controls.TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
@@ -606,14 +616,14 @@ namespace WinFrame.Demo
                 Owner = this,
                 Title = "文件拖放示例（实时切换）",
                 Width = 480,
-                Height = 402,
+                Height = 436,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 FileDropMode = initialMode,
                 AllowElevatedFileDrop = elevatedFilter,
                 Content = new System.Windows.Controls.StackPanel
                 {
                     Margin = new Thickness(16),
-                    Children = { modeRow, elevatedCheck, hint, log },
+                    Children = { modeRow, elevatedCheck, shellCheck, hint, log },
                 },
             };
 
@@ -622,18 +632,35 @@ namespace WinFrame.Demo
             w.AllowDrop = true;
             w.DragOver += (s2, e2) =>
             {
-                e2.Effects = e2.Data.GetDataPresent(DataFormats.FileDrop)
-                    ? DragDropEffects.Copy
+                bool accept = e2.Data.GetDataPresent(DataFormats.FileDrop)
+                    || (shellCheck.IsChecked == true
+                        && ShellDropData.Read(e2.Data).Length > 0);
+                // 目标效果必须落在源端允许范围内（回收站/此电脑只允许
+                // Move|Link，硬编码 Copy 会让源端视为无效、松手不发 Drop）
+                e2.Effects = accept
+                    ? ShellDropTarget.GetKeyStateEffect(e2.KeyStates, e2.AllowedEffects)
                     : DragDropEffects.None;
                 e2.Handled = true;
             };
             w.Drop += (s2, e2) =>
             {
-                var files = e2.Data.GetData(DataFormats.FileDrop) as string[];
-                if (files == null) return;
                 Point point = e2.GetPosition(w);
-                for (int i = 0; i < files.Length; i++)
-                    log.Items.Add($"[Ole] {files[i]}  @ ({point.X:0},{point.Y:0})");
+                var files = e2.Data.GetData(DataFormats.FileDrop) as string[];
+                if (files != null)
+                {
+                    for (int i = 0; i < files.Length; i++)
+                        log.Items.Add($"[Ole] {files[i]}  @ ({point.X:0},{point.Y:0})");
+                    return;
+                }
+                if (shellCheck.IsChecked != true) return;
+                ShellDropItem[] items = ShellDropData.Read(e2.Data);
+                for (int i = 0; i < items.Length; i++)
+                {
+                    ShellDropItem item = items[i];
+                    log.Items.Add($"[Ole·Shell] {item.DisplayName} | {item.ParsingName} | "
+                        + (item.FileSystemPath ?? "(虚拟项，无文件系统路径)")
+                        + $"  @ ({point.X:0},{point.Y:0})");
+                }
             };
             w.FileDrop += (s2, e2) =>
             {
@@ -669,6 +696,11 @@ namespace WinFrame.Demo
                 log.Items.Add("—— 提权放行 = false ——");
             };
 
+            shellCheck.Checked += (s2, e2) =>
+                log.Items.Add("—— 解析 Shell 虚拟项 = true ——");
+            shellCheck.Unchecked += (s2, e2) =>
+                log.Items.Add("—— 解析 Shell 虚拟项 = false ——");
+
             BindSampleFromMain(w);
             ApplyHideDemoState(w);
             w.Show();
@@ -685,7 +717,10 @@ namespace WinFrame.Demo
                   + "提权且关时 Explorer 拖入光标仍为可接受，但消息被拦、无事件）。"
                 : "FileDropMode=Ole（WPF AllowDrop/Drop）：拖入文件触发 Drop（日志前缀 [Ole]）。"
                   + "本模式不放行提权拖放消息（OLE 跨完整性被 COM 代理拦截）；"
-                  + "管理员启动的进程请切到 Win32。提权放行开关在 Ole 下不生效。";
+                  + "管理员启动的进程请切到 Win32。提权放行开关在 Ole 下不生效。"
+                  + "勾选『解析 Shell 虚拟项』后，非 FileDrop 的 Shell 数据"
+                  + "（回收站/此电脑/开始菜单磁贴等，Shell IDList Array）经 "
+                  + "ShellDropData.Read 解析出项才放行并记录（前缀 [Ole·Shell]）。";
         }
 
         // Shell 拖放图像示例窗：按住卡片拖到资源管理器 / 桌面 / Outlook，
