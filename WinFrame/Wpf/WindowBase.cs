@@ -428,12 +428,19 @@ namespace WinFrame
                     // KeepActiveVisuals：按激活态转发，拦掉整个 inactive
                     // 渲染——初衷是材质不转暗淡；SystemWindow 的标题栏/
                     // 阴影/边框连带保持（副作用，Win10 同样生效；ChromeWindow
-                    // 不复刻标题栏部分）。wParam 固定 1 转发默认处理，
-                    // lParam 原样保留
+                    // 不复刻标题栏部分）。wParam 固定 1 转发默认处理；lParam
+                    // 无原生标题栏的窗口恒 -1：默认处理会按经典主题重绘 NC 带，
+                    // 而这类窗口的 NC 带已被接管（客户区顶到窗口顶），重绘落在
+                    // 标题栏位置上就是一条 Classic 标题栏（Win10 实测：激活态
+                    // 变化即闪）；-1 只跳过这次重绘，按 wParam 走的激活态处理
+                    // 照常（MSDN 未文档化，与 WPF WindowChromeWorker 同款）。
+                    // 有原生标题栏的窗口原样转发：默认处理的重绘是 NC 观感兜底，
+                    // Win10 深色刷新补偿发的也是这组消息（见 DwmWindow.RefreshNcTitleBar）
                     if (KeepActiveVisuals)
                     {
                         handled = true;
-                        return NativeMethods.DefWindowProc(_hwnd, WM_NCACTIVATE, 1, lParam);
+                        return NativeMethods.DefWindowProc(_hwnd, WM_NCACTIVATE, 1,
+                            HasNativeTitleBar ? lParam : (nint)(-1));
                     }
                     break;
 

@@ -132,14 +132,48 @@ DWMWINDOWATTRIBUTE 对 DWMWA_SYSTEMBACKDROP_TYPE 标注
 ### 失活观感
 
 失活时 DWM 整体转 inactive 渲染：材质变暗淡、标题栏前景/背景变灰、
-阴影变淡变收、边框变灰。`KeepActiveVisuals`（bool，默认 false）拦
-`WM_NCACTIVATE` 按激活态（wParam=1）转发默认处理。属性初衷是背景
-特效：失活时材质保持亮暗。SystemWindow 上拦掉的是整个 inactive
-渲染，标题栏前景色、阴影等一并无变化——副作用而非目标；ChromeWindow
-不复刻（自绘标题栏失活转灰走 `TitleBar.InactiveForeground` 触发器，
-背景默认透明不随激活变化——原生无材质两态同色）。观感保持不与
-系统版本耦合（Win10 同样生效），材质亮暗为
-Win11 能力。
+阴影变淡变收、边框变灰。
+
+**Win10 的缺口：无标题栏窗口失活后顶边线缺失**——DWM 只在激活态为顶边
+出线，失活顶带 1px 无任何原生绘制、透出窗口背后（实测：顶带像素 = 窗口
+背后内容本身——白底内容窗取到背后终端的 `#FFFFFF`、绿底内容窗取到桌面
+`#F5F5F5`）；侧/右/底线不受影响，色固定 `#A5A5A5`（实测与窗口内容无关：
+白底/绿底两窗同值）。又因激活线本身极淡（本机浅色主题实测：白底 `#F0F0F0`
+≈6% 黑叠加、浅灰桌面背景下 `#E7E7E7`），浅色背景下"失活顶界"只剩窗口
+阴影的暗环可辨——**关掉系统窗口阴影即彻底消失**（库不自绘边框，线由 DWM
+出）。详见 [chrome-window.md](chrome-window.md)「失活顶边线」。
+
+`KeepActiveVisuals`（bool，默认 false）拦 `WM_NCACTIVATE` 按激活态
+（wParam=1）转发默认处理：属性初衷是背景特效（失活时材质保持亮暗），
+SystemWindow 上拦掉的是整个 inactive 渲染（标题栏前景/背景、阴影、边框
+一并不变——副作用而非目标）；ChromeWindow 不复刻自绘标题栏（失活转灰走
+`TitleBar.InactiveForeground` 触发器，背景默认透明不随激活变化——原生无
+材质两态同色），但边框/阴影同为 DWM 帧，随转发一并保持激活观感。**它是
+顶边线缺失的现成变通，不是正解**：
+
+- 拦的是**整个** inactive 渲染，不是只留一条顶边线——SystemWindow 失活反馈
+  全丢；ChromeWindow 自绘标题栏仍转灰而 DWM 边框保持激活，两套观感不同步；
+- **收益随主题、代价不对称**：恢复出的顶线 = 激活线浓淡（本机浅色主题下仅
+  ≈6% 黑），同时把失活态原本可辨的侧/底线（`#A5A5A5`）一并拉淡——顶淡侧
+  深，四边不再同调；
+- 有代价面：Win10 上运行时切 `DwmUseDarkMode` 标题栏不重绘（见下「已知限制」）；
+- 手法未文档化（`WM_NCACTIVATE` 假报 wParam=1），随系统实现变动风险自担。
+
+干净的修法是在 WPF 层自绘失活顶线（未做；落点与颜色约束见
+[chrome-window.md](chrome-window.md)「失活顶边线」）。观感保持不与系统版本
+耦合（Win10 同样生效），材质亮暗为 Win11 能力。
+
+转发参数：wParam 恒 1，lParam 按 `HasNativeTitleBar` 分岔：
+
+| 窗口类型 | lParam | 理由 |
+| --- | --- | --- |
+| 有原生标题栏（SystemWindow） | 原样转发 | 默认处理的重绘是 NC 观感兜底（Win10 深色刷新补偿发的也是这组消息） |
+| 无原生标题栏（ChromeWindow） | 恒 `-1` | 默认处理会按经典主题重绘 NC 带，而这类窗口的 NC 带已被接管（客户区顶到窗口顶）——重绘落在标题栏位置上就是闪现一条 Classic 标题栏（Win10 实测：顶部约 20 余像素带被整块重绘）；`-1` 的「跳过重绘、按 wParam 走的激活态处理照常」语义 MSDN 未文档化（称 lParam 未使用），与 WPF `WindowChromeWorker` 同款手法 |
+
+> 已知限制（Win10 实测 19044）：拦截把翻转消息的 wParam 也固定成 1，
+> 状态不翻转即不重绘——开着 `KeepActiveVisuals` 时运行时切
+> `DwmUseDarkMode`，标题栏不重绘（深色属性已写入、读回为真，截帧仍是
+> 浅色；激活态往返后依旧）。与 Classic 标题栏修复不同源，待修。
 
 材质亮暗另受 `DwmUseDarkMode` 影响（深色模式渲染深材质、浅色模式渲染浅
 材质），与激活态叠加决定最终观感。
@@ -181,6 +215,11 @@ Win11 能力。
 - `DwmBackdropTests`：默认值（含 `DwmExtendFrameToClient`/`KeepActiveVisuals`）、
   读回 attr 38 断言 Mica/None 切换与 `IsBackdropActive`（22H2+）；更早系统
   读回失败即走静默跳过分支。
+- `ChromeWindowTests.Keep_active_visuals_deactivation_does_not_repaint_chrome`：
+  开 `KeepActiveVisuals` 的 ChromeWindow 发 `WM_NCACTIVATE`（wParam=0）前后
+  PrintWindow 全内容抓帧，标题栏带洋红哨兵占比 > 0.9（未被 Classic 标题栏
+  重绘盖住）。**不逐字节比对**——并行测试的窗口开关会改真实激活态（DWM
+  边框环/前景色变），但不碰标题栏带底色；无对照组用例。
 - Demo：背景材质下拉切换 + 「材质扩展至客户区」勾选对比全窗/仅标题栏
   （窗口 `Background="Transparent"` 已配），建议同时勾选深色标题栏观察
   Mica 深/浅两种渲染；勾「失活保持激活观感」后点其他窗口对比失活观感。

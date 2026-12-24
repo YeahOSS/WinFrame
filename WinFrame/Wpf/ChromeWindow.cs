@@ -211,7 +211,8 @@ namespace WinFrame
 
                 case WM_NCACTIVATE:
                     // lParam=-1 转 DefWindowProc：防激活切换画经典蓝框
-                    //（Win10 实测 lParam=0 会闪蓝框）
+                    //（Win10 实测 lParam=0 会闪蓝框）。KeepActiveVisuals 时
+                    // 基座先拦，按同款 -1 转发（wParam 固定 1）
                     handled = true;
                     return NativeMethods.DefWindowProc(Handle, WM_NCACTIVATE, wParam, -1);
 

@@ -1,5 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Windows.Media;
+using System.Windows.Threading;
 using WinFrame.Interop;
 using WinFrame.Native;
 using Xunit;
@@ -53,6 +55,47 @@ namespace WinFrame.Tests
                     // NCACTIVATE 走 lParam=-1 转发，消息可发不炸
                     NativeMethods.SendMessage(window.Handle, NativeConstants.WM_NCACTIVATE, 0, 0);
                     NativeMethods.SendMessage(window.Handle, NativeConstants.WM_NCACTIVATE, 1, 0);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        // KeepActiveVisuals 拦 WM_NCACTIVATE 转默认处理时，无原生标题栏的窗口
+        // 必须传 lParam=-1（Win32 未文档化语义：跳过 NC 重绘而激活态处理照常；
+        // MSDN 称 lParam 未使用）。原样转发时默认处理会按经典主题重绘，而本类
+        // NC 带已被接管（客户区顶到窗口顶），重绘落在标题栏位置上就是一条
+        // Classic 标题栏（本机 Win10 19044 实测：顶部约 20 余像素带被整块重绘）。
+        // 判据：窗口铺洋红哨兵底（模板 Border 的 Background，自绘标题栏透明
+        // 背后透出），标题栏带哨兵占比高 = 没被经典重绘盖住。不逐字节比对——
+        // 并行测试的窗口开关会改真实激活态（DWM 边框环/前景色变），但不碰
+        // 标题栏带底色
+        [Fact]
+        public void Keep_active_visuals_deactivation_does_not_repaint_chrome()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var window = new ChromeWindow
+                {
+                    Width = 300, Height = 200, Title = string.Empty,
+                    Background = Brushes.Magenta, KeepActiveVisuals = true,
+                };
+                window.Show();
+                try
+                {
+                    PumpForRender();
+                    byte[] before = CapturePixels(window.Handle, out int width);
+                    Assert.NotEmpty(before);
+                    Assert.True(SentinelRatio(before, width) > 0.9);
+
+                    NativeMethods.SendMessage(window.Handle, NativeConstants.WM_NCACTIVATE, 0, 0);
+                    PumpForRender();
+                    byte[] after = CapturePixels(window.Handle, out _);
+
+                    Assert.Equal(before.Length, after.Length);
+                    Assert.True(SentinelRatio(after, width) > 0.9);
                 }
                 finally
                 {
@@ -352,6 +395,79 @@ namespace WinFrame.Tests
                     window.Close();
                 }
             });
+        }
+
+        // PrintWindow 全内容模式（Win8.1+，走 DWM 合成路径才抓得到 WPF 内容；
+        // 库自身不用它，测试本地声明）
+        private const uint PW_RENDERFULLCONTENT = 0x00000002;
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool PrintWindow(nint hwnd, nint hdcBlt, uint nFlags);
+
+        // 排一个 300ms 的 Dispatcher 帧：WPF 渲染与 DWM 合成落地（抓帧前/发消息后）
+        private static void PumpForRender()
+        {
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Normal,
+                (s, e) => frame.Continue = false, Dispatcher.CurrentDispatcher);
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+            timer.Stop();
+        }
+
+        // 抓窗口合成帧（BGRA 字节，top-down）；失败返回空数组
+        private static byte[] CapturePixels(nint hwnd, out int width)
+        {
+            NativeMethods.GetWindowRect(hwnd, out RECT rect);
+            width = rect.right - rect.left;
+            int height = rect.bottom - rect.top;
+            if (width <= 0 || height <= 0) return Array.Empty<byte>();
+
+            var info = new BITMAPINFOHEADER
+            {
+                biSize = (uint)Marshal.SizeOf(typeof(BITMAPINFOHEADER)),
+                biWidth = width,
+                biHeight = -height, // 负值 = top-down，行序与屏幕一致
+                biPlanes = 1,
+                biBitCount = 32,
+                biCompression = 0, // BI_RGB
+            };
+            nint hdc = NativeMethods.CreateCompatibleDC(0);
+            nint hBitmap = NativeMethods.CreateDIBSection(hdc, ref info, 0, out nint bits, 0, 0);
+            nint hOld = NativeMethods.SelectObject(hdc, hBitmap);
+            try
+            {
+                if (hBitmap == 0 || !PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT))
+                    return Array.Empty<byte>();
+                var pixels = new byte[width * height * 4];
+                Marshal.Copy(bits, pixels, 0, pixels.Length);
+                return pixels;
+            }
+            finally
+            {
+                if (hOld != 0) NativeMethods.SelectObject(hdc, hOld);
+                if (hBitmap != 0) NativeMethods.DeleteObject(hBitmap);
+                NativeMethods.DeleteDC(hdc);
+            }
+        }
+
+        // 标题栏带洋红哨兵（#FFFF00FF）占比：取 y=4..20、x=10..W-10——避开
+        // 四周 DWM 边框环，且稳落在标题栏带内（带高 30 DIP 以上，含高 DPI）
+        private static double SentinelRatio(byte[] pixels, int width)
+        {
+            int matched = 0, total = 0;
+            for (int y = 4; y < 20; y++)
+            {
+                for (int x = 10; x < width - 10; x++)
+                {
+                    int i = (y * width + x) * 4;
+                    total++;
+                    if (pixels[i] == 255 && pixels[i + 1] == 0 && pixels[i + 2] == 255)
+                        matched++;
+                }
+            }
+            return total == 0 ? 0 : (double)matched / total;
         }
 
         // 客户区矩形转到屏幕坐标（GetClientRect 自 0,0 起，需 ClientToScreen）

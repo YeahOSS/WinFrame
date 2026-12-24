@@ -198,7 +198,7 @@ ESC 取消），求助经帮助请求管线派发：
 | --- | --- |
 | SetWindowThemeAttribute(WTA_NONCLIENT, NODRAWCAPTION/NODRAWICON/NOSYSMENU) | 主题引擎不画原生标题栏内容（文字/图标）且不显示原生系统菜单 |
 | 吞 WM_NCPAINT（Win10）/ WM_NCUAHDRAWCAPTION / WM_NCUAHDRAWFRAME | 主题/DWM 在 NC 带的残余绘制不落屏（Win11 NCPAINT 不动，默认路径无害） |
-| WM_NCACTIVATE lParam=-1 转 DefWindowProc | 防激活切换画经典蓝框（Win10 实测 lParam=0 会闪） |
+| WM_NCACTIVATE lParam=-1 转 DefWindowProc | 防激活切换画经典蓝框/Classic 标题栏（Win10 实测 lParam=0 会闪）；`KeepActiveVisuals` 时由基座先拦，同样以 lParam=-1 转发（wParam 固定 1，见 `dwm-appearance.md`「失活观感」） |
 | Win10：剥 WS_DLGFRAME | 消白头条/对话框粗边框（保留 WS_BORDER）；Win11 DWM 不看这套样式，不动。**样式位变更后必须重剥**——WPF 的 WindowStyle/ResizeMode 变更重算样式位会把位加回来，Win10 的 DWM 随即重按 WS_CAPTION 合成白头条（消费侧实测：切 WindowStyle=None 再还原后出现白色厚边框，焦点变化触发 NC 重绘时呈 Classic 样式）。落点见下节「样式重剥」 |
 | Win10：NoResize 补 WS_THICKFRAME | DWM 阴影依据（Win10 只为带 thickframe 的窗口画阴影） |
 | WM_NCCALCSIZE 四边内缩（恒接管，不走 DefWindowProc） | 标题栏**空间**移除：默认处理按 WS_CAPTION 留顶带，接管后客户区顶到窗口顶（Win11）/顶 1px（Win10）；左右底内缩出隐形 resize 边框（系统边框+padding 厚度**减 1**，DPI 感知；减 1 的由来见「NC 几何细节」）。返回 0 不用 WVR_\*（防主题/解锁切换整窗重绘致内容瞬移一帧，消费侧实测） |
@@ -285,11 +285,52 @@ WS_DLGFRAME、NoResize 补 WS_THICKFRAME。走提议修正而非写入后再剥�
 「返回 0」），与拖拽抖动机理不同，勿混归因。region 纪律（交互 resize
 期间不动区域，防左缘 resize 振荡）随「DWM 框架与区域」包落地。
 
-验证：ChromeWindowTests——WTNCA 设置成功（属性只写，uxtheme 无
-GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、
-分 OS 样式断言、NCCALCSIZE 几何契约（标题栏空间移除/NoResize 顶锚/
-最大化客户区=工作区）、最大化矩形契约（Resizable/NoResize/剥 WS_DLGFRAME
-模拟 Win10 样式三例逐值一致），8 条全绿。
+验证：ChromeWindowTests 11 条——WTNCA 设置成功（属性只写，uxtheme 无
+GetWindowThemeAttribute 导出，不可读回）、NC 绘制消息吞 smoke、分 OS 样式
+断言、`KeepActiveVisuals` 的 NCACTIVATE 重绘守卫（判据见
+[dwm-appearance.md](dwm-appearance.md)「验证」）、NCCALCSIZE 几何契约（标题栏
+空间移除/NoResize 顶锚/最大化客户区=工作区）、最大化矩形契约（Resizable/
+NoResize/剥 WS_DLGFRAME 模拟 Win10 样式三例逐值一致，另按相对显示器原点报
+位置）、客户区内缩恰留 1px 框架带、样式重剥（SYSMENU/DLGFRAME 各自剥净），
+全绿。
+
+### 失活顶边线（Win10，已知缺陷）
+
+Win10 上 ChromeWindow 失活后**四边里唯独顶边没有线**：DWM 只在激活态为顶边
+出线，失活态顶带是无绘制的 1px（透出窗口背后）；侧/右/底线两态都有，色固定
+`#A5A5A5`（实测与窗口内容无关——白底/绿底两窗同值）。库不自绘边框，线由 DWM
+出，故顶界只剩窗口阴影的暗环提供对比——**关掉系统窗口阴影时顶界直接消失**。
+
+几何与剖面（本机 Win10 19044 / 96dpi / 浅色主题实测；偏移以窗口矩形为 0，
+取样=屏幕 DC `GetPixel`）：
+
+| 层 | 左/右/底 | 顶 |
+| --- | --- | --- |
+| 窗口矩形 → 可见窗（`EXTENDED_FRAME_BOUNDS`） | 6px 隐形 resize 边距（不参与合成） | 0 |
+| 可见窗 → 客户区 | 1px 框架带（原生线所在） | 1px 框架带 |
+
+```
+失活 左缘（自外向内）： 桌面 #EEEEEE | 阴影渐变 #EAEAEA…#D8D8D8 ×6 | #A5A5A5 原生线 | 客户区
+失活 顶缘（自上而下）： 桌面 #DFDFDF | +0 #F5F5F5（透出背后） | 客户区 ← 无任何原生绘制
+激活 顶缘/左缘（同点）： #F0F0F0（白底内容窗）/ #E7E7E7（浅灰桌面背景下）——≈6% 黑叠加，肉眼近乎不可辨
+```
+
+即**缺的只有"失活 × 顶边"这一格**；激活态四边都有线但极淡，浓淡随主题/accent
+（本机浅色主题 ≈6% 黑叠加）。现成变通是 `KeepActiveVisuals`（失活按激活态
+渲染 → 顶边线随之出现），收益与代价见
+[dwm-appearance.md](dwm-appearance.md)「失活观感」。
+
+干净的修法是在 WPF 层自绘这条失活顶线（未做），落地要点：
+
+- 落点只有一处：**客户区外缘 1px**（NC 带画不进——WPF 不渲染该带、GDI 直写
+  窗口 DC 不落屏、子窗口被裁到父窗口客户区）；
+- **只画顶边**：侧/底线已有原生线，四边都画会在失活态与原生线相邻叠成 2px
+  双线（实测：四边自绘环的左/右/底 = 原生线 + 自绘线各 1px 并列）；
+- 颜色取**不透明**固定灰、对齐原生 `#A5A5A5`；不要半透明——原生线色实测与
+  内容/背景无关，半透明在深色内容上会走样；
+- 显隐判据：Win10 且失活且非最大化/全屏（最大化客户区=工作区、全屏盖满整窗，
+  两态都无顶带）；与 `KeepActiveVisuals` **择一**——同开则顶边两条线（DWM 按
+  激活画的淡线 + 自绘线）浓淡不一。
 
 ## 标题栏按钮支持
 

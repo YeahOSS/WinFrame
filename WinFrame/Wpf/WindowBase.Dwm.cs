@@ -141,7 +141,8 @@ namespace WinFrame
 
         /// <summary>
         /// 窗口类型是否带原生标题栏。无原生 chrome 的类型（如自定义标题栏窗口）
-        /// 覆写为 false：Win10 路径的标题栏刷新补偿对它无意义。
+        /// 覆写为 false：Win10 路径的标题栏刷新补偿对它无意义；KeepActiveVisuals
+        /// 拦 WM_NCACTIVATE 时的 lParam 转发也随之分岔（见 WndProc 分支注释）。
         /// </summary>
         private protected virtual bool HasNativeTitleBar => true;
 
@@ -210,7 +211,10 @@ namespace WinFrame
                 var target = HwndSource.FromHwnd(_hwnd)?.CompositionTarget;
                 // 扩帧失败（DWM 瞬时不稳）保持白底：透明清屏色配不上材质
                 // 会合成出黑窗；下一轮合成状态变化重放再试
-                target?.BackgroundColor = extend && extended ? Colors.Transparent : SystemColors.WindowColor;
+                if (target != null)
+                {
+                    target.BackgroundColor = extend && extended ? Colors.Transparent : SystemColors.WindowColor;
+                }
             }
 
             if (DwmWindow.TryGetBackdrop(_hwnd, out int actual))

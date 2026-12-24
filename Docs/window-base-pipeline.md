@@ -52,7 +52,7 @@ flowchart LR
 | `WM_DPICHANGED` | DPI 复查（**不指望它到 hook**）：WPF 在调 hook 之前就消费本消息——实测同窗口发自定义消息能到 hook、`SendMessage` 模拟的 WM_DPICHANGED 到不了（真实消息走同一窗口过程）。不吞 |
 | `WM_WINDOWPOSCHANGED` | **DPI 复查的可靠时机**（跨屏移动/缩放必过）：按句柄 `GetDpiForWindow` 与上次值比较，变化时执行子类钩子 `OnDpiChanged` 并按新 DPI 重解析图标。**不提供公开的 DPI 变化事件**：net6/net8 用 WPF 原生的 `Window.DpiChanged`；net30 的 WPF 是 DPI unaware（per-monitor 支持要 .NET Framework 4.6.2+），窗口 DPI 恒为系统值、`WM_DPICHANGED` 不会到达，补事件也永不触发（见 [WindowBase.Dpi.cs](../WinFrame/Wpf/WindowBase.Dpi.cs)） |
 | `WM_DWMCOMPOSITIONCHANGED` | DWM 合成可用性变化（DWM 重启/会话切换等异常态；Win8+ 官方称不再发送，实测仍会到达）：Dispatcher Background 异步重采 `IsDwmEnabled` 并重放 DWM 外观（见 [dwm-appearance.md](dwm-appearance.md)）；排队期间窗口销毁则跳过 |
-| `WM_NCACTIVATE` | `KeepActiveVisuals`：wParam 固定 1 转 DefWindowProc（失活保持激活观感） |
+| `WM_NCACTIVATE` | `KeepActiveVisuals`：wParam 固定 1 转 DefWindowProc（失活保持激活观感）；lParam 无原生标题栏窗口恒 -1（免默认处理重绘出 Classic 标题栏），有原生标题栏原样转发（见 [dwm-appearance.md](dwm-appearance.md)「失活观感」） |
 
 > 系统菜单总阀 `IsSystemMenuEnabled=false` 时弹出类入口（SC_KEYMENU/
 > SC_MOUSEMENU、WM_NCRBUTTONUP 标题栏命中、WM_CONTEXTMENU 标题栏带内、
@@ -72,7 +72,7 @@ flowchart LR
 | `WM_NCLBUTTONDOWN`/`WM_NCLBUTTONUP`/`WM_NCLBUTTONDBLCLK`/`WM_NCMOUSELEAVE` | NC 三键捕获-释放判定与 hover/pressed 状态机（HTSYSMENU 图标路径由基座先拦） |
 | `WM_MOUSEMOVE`/`WM_LBUTTONUP` | `SetCapture` 后 NC 族停发、鼠标消息以客户区形式进来：捕获期接管按钮释放与 hover 重查（图标捕获期由基座先拦） |
 | `WM_NCPAINT`、`WM_NCUAHDRAWCAPTION`、`WM_NCUAHDRAWFRAME` | 吞掉主题/DWM 在 NC 带的残余绘制（Win10 恒吞 NCPAINT；全屏非最大化时亦吞） |
-| `WM_NCACTIVATE` | `lParam=-1` 转 DefWindowProc（防激活切换画经典蓝框；`KeepActiveVisuals` 时基座已拦） |
+| `WM_NCACTIVATE` | `lParam=-1` 转 DefWindowProc（防激活切换画经典蓝框；`KeepActiveVisuals` 时基座先拦并按同款 -1 转发，wParam 固定 1） |
 | `WM_GETTITLEBARINFOEX` | 汇报自绘标题栏元素矩形（Win11 Snap Layout 浮窗锚点） |
 
 ## API 面
