@@ -188,7 +188,7 @@
             <Button x:Name="OpenSizeToContentButton" Content="打开 SizeToContent 示例（窗口按内容自适应）" Padding="12,4" Margin="0,4" />
             <!-- DwmUseDarkMode 演示：切换后标题栏/边框换深色、系统菜单换深色（右键标题栏验证），
                  Win11 上 DWM 阴影随之变深变大（Win10 无此变化）；
-                 Win10 设完不自动重绘（21H2 实测），NC 刷新补偿供老系统对比，Win11 已自动重绘 -->
+                 Win10 设完不自动重绘（21H2 实测），库自动做 NC 刷新补偿；Win11 自动重绘 -->
             <CheckBox x:Name="DarkModeCheck" Content="深色窗口（DwmUseDarkMode：标题栏+系统菜单）" Margin="0,8,0,0" />
             <!-- 应用主题三态：浅/深/跟随系统——窗口深色（一体开关）+ 叠层色联动演示；
                  感知示例在 SystemThemeWatcher（不进库），此处是消费侧接法 -->

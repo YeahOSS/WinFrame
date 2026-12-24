@@ -25,7 +25,7 @@ namespace WinFrame.Tests
         [Fact]
         public void Allow_succeeds_on_real_window()
         {
-            // 开发机均为 Win7+：窗口级放行应成功（Snap 浮窗同路径）
+            // 测试环境均为 Win7+：窗口级放行应成功（Snap 浮窗同路径）
             StaTestRunner.Run(() =>
             {
                 var window = new ChromeWindow { Width = 300, Height = 200 };

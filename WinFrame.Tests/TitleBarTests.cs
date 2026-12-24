@@ -91,16 +91,14 @@ namespace WinFrame.Tests
         [Fact]
         public void Top_edge_resize_band_compensates_zero_anchor()
         {
-            // Win11 顶锚 0px（无 NC 顶带）：补偿带自窗口顶向下延伸一个边框厚，
-            // 顶边仍可 resize（三键上方除外）
+            // 顶锚 0/1px（Win11 0px / Win10 1px）：补偿带自窗口顶向下延伸一个
+            // 边框厚，顶边仍可 resize（三键上方除外）
             StaTestRunner.Run(() =>
             {
                 var window = new ChromeWindow { Width = 400, Height = 260 };
                 window.Show();
                 try
                 {
-                    if (!OsInfo.IsWin11OrNewer) return; // Win10 顶锚 1px，补偿带差异待实测
-
                     NativeMethods.GetWindowRect(window.Handle, out RECT wr);
                     // 靠左的顶边点（避开三键/角区）：补偿带判 HTTOP
                     Point topPoint = new Point(wr.left + 120, wr.top + 1);

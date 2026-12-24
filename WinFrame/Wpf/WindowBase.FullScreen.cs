@@ -225,7 +225,8 @@ namespace WinFrame
             TaskbarList.MarkFullscreenWindow(_hwnd, false);
 
             // 样式+几何还原后重申 DWM 框架：退到 Normal 时没有状态变化事件，
-            // 翻转不重做则阴影丢失（Win10）；材质路径此刻窗口仍在全屏几何
+            // 原判不重做则阴影丢失（Win10；19044 复测禁用后阴影仍在，
+            // 触发条件未复现，保留作防御）；材质路径此刻窗口仍在全屏几何
             //（收缩被推迟），重申产生的框架绘制同样在屏幕边缘不可见
             ApplyDwmAppearance();
             RefreshNonClientFrame();

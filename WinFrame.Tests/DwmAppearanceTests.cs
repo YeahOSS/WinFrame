@@ -74,8 +74,8 @@ namespace WinFrame.Tests
 
         // 开 KeepActiveVisuals 时 Win10 深色刷新补偿必须仍能重绘标题栏：补偿发
         // 的 WM_NCACTIVATE 翻转消息若被 KeepActiveVisuals 拦截成 wParam=1，状态
-        // 不翻转默认处理就不重绘——属性读回已变深，标题栏像素仍是浅色（本机
-        // Win10 19044 实测）。判据：切深/浅后标题栏带平均亮度随之变暗/变亮。
+        // 不翻转默认处理就不重绘——属性读回已变深，标题栏像素仍是浅色（Win10
+        // 19044 实测）。判据：切深/浅后标题栏带平均亮度随之变暗/变亮。
         // KeepActiveVisuals 下补偿序列固定 0→1，终态仍是激活观感
         [Fact]
         public void Keep_active_visuals_dark_mode_toggle_repaints_title_bar()

@@ -70,7 +70,8 @@ window.InputBindings.Add(new KeyBinding(WindowBase.ExitFullScreenCommand, new Ke
 | 其他 | 无材质：同步收缩回还原矩形；**材质路径把收缩推迟一帧**（50ms，版本号防连切串扰）——同步收缩则合成时窗口已在屏幕中央、蓝框可见 |
 
 收尾 `MarkFullscreenWindow(false)` + `SWP_FRAMECHANGED` 重申框架（退到 Normal
-没有状态变化事件，不重申则 Win10 阴影丢失）。
+没有状态变化事件，作防御性刷新；原判 Win10 阴影丢失——本机 Win10 19044 复测
+禁用该步后 ChromeWindow/SystemWindow 阴影仍在，触发条件未复现，保留无害）。
 
 ## 坐标单位（rcNormalPosition）
 

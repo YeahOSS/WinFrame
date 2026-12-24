@@ -19,7 +19,7 @@ namespace WinFrame
         /// 推导——带 WS_CAPTION 的可调整大小窗口=工作区外扩，而 Win10 剥
         /// WS_DLGFRAME（失 WS_CAPTION 语义）/NoResize（无 WS_THICKFRAME）
         /// 时推导成「显示器矩形外扩」：窗口盖住任务栏区域（shell 视作全屏
-        /// 收起任务栏）且客户区外溢出屏、内容四周被裁（本机对照实测）。
+        /// 收起任务栏）且客户区外溢出屏、内容四周被裁（对照实测）。
         /// 这里只改最大化几何，normal 态与 Snap 半屏不受影响。
         /// </summary>
         private void ApplyMaximizedBounds(nint lParam)

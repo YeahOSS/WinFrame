@@ -99,7 +99,8 @@ namespace WinFrame
         ///
         /// **Win10 另剥 WS_DLGFRAME**（保留 WS_BORDER 细边框）消白头条/对话框
         /// 粗边框——主题属性抑制只挡绘制不管框架合成，Win10 DWM 仍按 WS_CAPTION
-        /// 在窗口顶部合成一条原生标题栏高度的白条；DLGFRAME 对话框边框让侧/底边
+        /// 合成原生 chrome（Win10 19044 复测：NC 顶带已收至 1px，露出顶 1px 白线，
+        /// 且 DWM 隐形边距消失/边框变粗）；DLGFRAME 对话框边框让侧/底边
         /// 比顶边粗。Win11 DWM 不看这套样式，不动。**NoResize 时补
         /// WS_THICKFRAME** 作 DWM 阴影依据（Win10 只为带 thickframe 的窗口画
         /// 阴影）；resize 交互由命中测试按 ResizeMode 拦截，样式仅作用于 DWM 合成。
@@ -132,8 +133,8 @@ namespace WinFrame
         /// 规则（见 <see cref="GetChromeStyleMasks"/>）作用于**提议**样式：
         /// WPF 的 WindowStyle/ResizeMode 变更**重算样式位**，把句柄就绪时剥掉的位
         /// 加了回来。不重做则原生菜单/三键重画，且 Win10 的 DWM 会重按 WS_CAPTION
-        /// 在窗口顶部合成一条原生标题栏高度的白条（消费侧实测：WindowStyle 切
-        /// None 再还原后出现白色厚边框，焦点变化触发 NC 重绘时呈 Classic 样式）。
+        /// 合成原生 chrome（消费侧实测：WindowStyle 切 None 再还原后出现白色厚
+        /// 边框，焦点变化触发 NC 重绘时呈 Classic 样式）。
         /// 走提议修正而非写入后再剥，避免「加了又剥」的中间态闪烁。
         /// </summary>
         private protected override int ApplyChromeStyleRules(int style)

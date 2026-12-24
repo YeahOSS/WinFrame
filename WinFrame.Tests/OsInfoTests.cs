@@ -8,7 +8,7 @@ namespace WinFrame.Tests
         [Fact]
         public void RtlGetVersion_returns_real_build_number()
         {
-            // 开发机为 Win10+；RtlGetVersion 不受 manifest 影响，不可能返回 6.x 谎报值
+            // 测试环境为 Win10+；RtlGetVersion 不受 manifest 影响，不可能返回 6.x 谎报值
             Assert.True(OsInfo.IsWin10OrNewer, $"build={OsInfo.BuildNumber}");
         }
 

@@ -12,6 +12,7 @@ net30;net6.0-windows;net8.0-windows。
 
 - net30 不引 polyfill：缺的类型（无参 `Action`、`Func<>`）用自定义委托替代（见 `RelayCommand`）。
 - 库内部分层 `Interop/`（P/Invoke）→ `Native/`（HWND 级，不引用 WPF 类型）→ `Wpf/`（WPF），单向依赖。
+- 代码注释用中性表述：不写「本机」「开发机」等指代当前机器的字样，写实测平台与版本（如「Win10 19044 实测」）或「对照实测」「测试环境」。
 
 ## 测试
 

@@ -66,7 +66,7 @@ namespace WinFrame.Tests
         // 必须传 lParam=-1（Win32 未文档化语义：跳过 NC 重绘而激活态处理照常；
         // MSDN 称 lParam 未使用）。原样转发时默认处理会按经典主题重绘，而本类
         // NC 带已被接管（客户区顶到窗口顶），重绘落在标题栏位置上就是一条
-        // Classic 标题栏（本机 Win10 19044 实测：顶部约 20 余像素带被整块重绘）。
+        // Classic 标题栏（Win10 19044 实测：顶部约 20 余像素带被整块重绘）。
         // 判据：窗口铺洋红哨兵底（模板 Border 的 Background，自绘标题栏透明
         // 背后透出），标题栏带哨兵占比高 = 没被经典重绘盖住。不逐字节比对——
         // 并行测试的窗口开关会改真实激活态（DWM 边框环/前景色变），但不碰
@@ -137,7 +137,8 @@ namespace WinFrame.Tests
         public void Nc_calc_size_removes_caption_band()
         {
             // chrome 移除的几何层：标题栏空间（NC 顶带）不再保留——客户区
-            // 顶到窗口顶（Win11），左右底内缩出隐形 resize 边框
+            // 顶到窗口顶（Win11）或顶 1px（Win10，DWM 激活线/阴影依据），
+            // 左右底内缩出隐形 resize 边框
             StaTestRunner.Run(() =>
             {
                 var window = new ChromeWindow { Width = 300, Height = 200 };
@@ -145,13 +146,9 @@ namespace WinFrame.Tests
                 try
                 {
                     GetClientScreenRect(window.Handle, out RECT client, out RECT wr);
-                    if (OsInfo.IsWin11OrNewer)
-                    {
-                        Assert.Equal(wr.top, client.top);
-                        Assert.True(client.left > wr.left);
-                        Assert.True(client.bottom < wr.bottom);
-                    }
-                    // Win10：顶带 1px（DWM 阴影依据），待 Win10 环境实测
+                    Assert.Equal(OsInfo.IsWin11OrNewer ? wr.top : wr.top + 1, client.top);
+                    Assert.True(client.left > wr.left);
+                    Assert.True(client.bottom < wr.bottom);
                 }
                 finally
                 {
@@ -182,7 +179,14 @@ namespace WinFrame.Tests
                         Assert.Equal(wr.left, client.left);
                         Assert.Equal(wr.bottom, client.bottom);
                     }
-                    // Win10：四边 1px，待 Win10 环境实测
+                    else
+                    {
+                        // Win10：四边 1px
+                        Assert.Equal(wr.top + 1, client.top);
+                        Assert.Equal(wr.left + 1, client.left);
+                        Assert.Equal(wr.right - 1, client.right);
+                        Assert.Equal(wr.bottom - 1, client.bottom);
+                    }
                 }
                 finally
                 {
@@ -225,7 +229,7 @@ namespace WinFrame.Tests
             // （系统基准）逐值一致：系统按窗口样式推导，Win10 剥
             // WS_DLGFRAME（失 WS_CAPTION 语义）/NoResize（无 WS_THICKFRAME）
             // 时推成「显示器矩形外扩」——盖住任务栏区域且客户区外溢出屏、
-            // 内容四周被裁（本机对照实测）。剥样式一例即 Win10 分支等效回归
+            // 内容四周被裁（对照实测）。剥样式一例即 Win10 分支等效回归
             StaTestRunner.Run(() =>
             {
                 RECT baseline;
@@ -363,9 +367,9 @@ namespace WinFrame.Tests
         }
 
         // 样式位写入前修正的契约：WindowStyle 变更让 WPF **重算样式位**，本类
-        // 恒剥的位必须跟着重剥——不重剥则 Win10 的 DWM 重按 WS_CAPTION 在窗口
-        // 顶部合成原生标题栏白条（消费侧实测：切 None 再还原后出现白色厚边框，
-        // 焦点变化触发 NC 重绘时呈 Classic 样式）。Win11 只断言恒剥的 WS_SYSMENU
+        // 恒剥的位必须跟着重剥——不重剥则 Win10 的 DWM 重按 WS_CAPTION 合成
+        // 原生 chrome（消费侧实测：切 None 再还原后出现白色厚边框，焦点变化
+        // 触发 NC 重绘时呈 Classic 样式）。Win11 只断言恒剥的 WS_SYSMENU
         [Fact]
         public void Style_change_re_strips_native_chrome_bits()
         {

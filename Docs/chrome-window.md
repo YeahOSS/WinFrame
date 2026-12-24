@@ -199,12 +199,12 @@ ESC 取消），求助经帮助请求管线派发：
 | SetWindowThemeAttribute(WTA_NONCLIENT, NODRAWCAPTION/NODRAWICON/NOSYSMENU) | 主题引擎不画原生标题栏内容（文字/图标）且不显示原生系统菜单 |
 | 吞 WM_NCPAINT（Win10）/ WM_NCUAHDRAWCAPTION / WM_NCUAHDRAWFRAME | 主题/DWM 在 NC 带的残余绘制不落屏（Win11 NCPAINT 不动，默认路径无害） |
 | WM_NCACTIVATE lParam=-1 转 DefWindowProc | 防激活切换画经典蓝框/Classic 标题栏（Win10 实测 lParam=0 会闪）；`KeepActiveVisuals` 时由基座先拦，同样以 lParam=-1 转发（wParam 固定 1，见 `dwm-appearance.md`「失活观感」） |
-| Win10：剥 WS_DLGFRAME | 消白头条/对话框粗边框（保留 WS_BORDER）；Win11 DWM 不看这套样式，不动。**样式位变更后必须重剥**——WPF 的 WindowStyle/ResizeMode 变更重算样式位会把位加回来，Win10 的 DWM 随即重按 WS_CAPTION 合成白头条（消费侧实测：切 WindowStyle=None 再还原后出现白色厚边框，焦点变化触发 NC 重绘时呈 Classic 样式）。落点见下节「样式重剥」 |
+| Win10：剥 WS_DLGFRAME | 消白头条/对话框粗边框（保留 WS_BORDER）；Win11 DWM 不看这套样式，不动。**样式位变更后必须重剥**——WPF 的 WindowStyle/ResizeMode 变更重算样式位会把位加回来，Win10 的 DWM 随即重按 WS_CAPTION 合成原生 chrome（消费侧实测：切 WindowStyle=None 再还原后出现白色厚边框，焦点变化触发 NC 重绘时呈 Classic 样式；本机 19044 复测：顶带已收至 1px，露出顶 1px 白线 + 框架隐形边距消失/边框变粗）。落点见下节「样式重剥」 |
 | Win10：NoResize 补 WS_THICKFRAME | DWM 阴影依据（Win10 只为带 thickframe 的窗口画阴影） |
 | WM_NCCALCSIZE 四边内缩（恒接管，不走 DefWindowProc） | 标题栏**空间**移除：默认处理按 WS_CAPTION 留顶带，接管后客户区顶到窗口顶（Win11）/顶 1px（Win10）；左右底内缩出隐形 resize 边框（系统边框+padding 厚度**减 1**，DPI 感知；减 1 的由来见「NC 几何细节」）。返回 0 不用 WVR_\*（防主题/解锁切换整窗重绘致内容瞬移一帧，消费侧实测） |
 | WM_GETMINMAXINFO 改写 ptMaxSize/ptMaxPosition（恒接管，**不吞**） | 最大化矩形统一为「工作区外扩一圈系统边框」。系统按窗口样式推导最大化矩形：带头样式（WS_CAPTION+WS_THICKFRAME）的可调整大小窗口=工作区外扩；Win10 剥 WS_DLGFRAME（失 WS_CAPTION 语义）或 NoResize（无 WS_THICKFRAME）时=**显示器矩形外扩**——窗口盖住任务栏区域（shell 视作全屏收起任务栏）、客户区外溢出屏、内容四周被裁（本机对照实测：同一窗口剥/不剥 WS_DLGFRAME，最大化矩形底边 1159 ↔ 1209）。改写后矩形只跟工作区走，normal 态与 Snap 半屏不受影响；不吞消息（WPF 的 Min/MaxWidth 约束照常）。ptMaxPosition 按**相对显示器原点**的偏移给——系统换算时内部再叠显示器原点，给虚拟屏幕绝对坐标会叠两次，副屏原点为负时窗口甩出屏外（实测副屏在左时左移到 -4809、屏上只剩窄条） |
 
-主题属性抑制只挡绘制、不动框架合成，Win10 残留的框架白条由样式修正处理；
+主题属性抑制只挡绘制、不动框架合成，Win10 残留的框架合成由样式修正处理；
 标题栏空间由 NCCALCSIZE 收掉（绘制+空间合起来才是完整的 chrome 移除）。
 
 NC 几何细节（system 模式恒定，双策略延后）：
@@ -245,9 +245,10 @@ NC 几何细节（system 模式恒定，双策略延后）：
 句柄就绪时剥的样式位（WS_SYSMENU 恒剥、Win10 的 WS_DLGFRAME）**活不过一次
 WindowStyle/ResizeMode 变更**：WPF 变更时重算样式位，把剥掉的位按新样式加回来
 （实测切 None 再还原后，GWL_STYLE 又带上 WS_CAPTION|WS_DLGFRAME，而 Win11 上
-DWM 不看这套样式位、复现不出症状）。Win10 的 DWM 随即重按 WS_CAPTION 在窗口
-顶部合成一条原生标题栏高度的白条——消费侧看到的就是「白色厚边框」，焦点变化
-触发 NC 重绘后呈 Classic 样式。
+DWM 不看这套样式位、复现不出症状）。Win10 的 DWM 随即重按 WS_CAPTION 合成原生
+chrome——消费侧看到的就是「白色厚边框」，焦点变化触发 NC 重绘后呈 Classic
+样式（本机 19044 复测：NC 顶带已被 NCCALCSIZE 收至 1px，露出的是顶 1px 白线 +
+框架隐形边距消失/边框变粗）。
 
 落点是 WindowBase 在 WM_STYLECHANGING 调的钩子 `EnforceChromeStyles`（官方
 钦定入口，可修改**提议**样式）：ChromeWindow 在此重剥 WS_SYSMENU，Win10 另剥
@@ -297,8 +298,10 @@ NoResize/剥 WS_DLGFRAME 模拟 Win10 样式三例逐值一致，另按相对显
 ### 失活顶边线（Win10，已知缺陷）
 
 Win10 上 ChromeWindow 失活后**四边里唯独顶边没有线**：DWM 只在激活态为顶边
-出线，失活态顶带是无绘制的 1px（透出窗口背后）；侧/右/底线两态都有，色固定
-`#A5A5A5`（实测与窗口内容无关——白底/绿底两窗同值）。库不自绘边框，线由 DWM
+出线，失活态顶带是无绘制的 1px（透出窗口背后；本机 19044 复测：绿底垫窗在
+背后时顶行 = 纯绿 `#00FF00`）；侧/右/底线两态都有（本机桌面底实测 `#A5A5A5`，
+与窗口**自身**内容无关——白底/绿底两窗同值；但随**背后**内容混合：绿底垫窗
+背后实测 `#2BAA2B` ≈ 33% 黑叠加）。库不自绘边框，线由 DWM
 出，故顶界只剩窗口阴影的暗环提供对比——**关掉系统窗口阴影时顶界直接消失**。
 
 几何与剖面（本机 Win10 19044 / 96dpi / 浅色主题实测；偏移以窗口矩形为 0，
@@ -326,8 +329,9 @@ Win10 上 ChromeWindow 失活后**四边里唯独顶边没有线**：DWM 只在�
   窗口 DC 不落屏、子窗口被裁到父窗口客户区）；
 - **只画顶边**：侧/底线已有原生线，四边都画会在失活态与原生线相邻叠成 2px
   双线（实测：四边自绘环的左/右/底 = 原生线 + 自绘线各 1px 并列）；
-- 颜色取**不透明**固定灰、对齐原生 `#A5A5A5`；不要半透明——原生线色实测与
-  内容/背景无关，半透明在深色内容上会走样；
+- 颜色按**半透明**对齐原生失活线（实测 ≈33% 黑叠加：桌面底得 `#A5A5A5`、
+  绿底垫窗背后得 `#2BAA2B`）；不要取不透明固定灰——原生线随背后内容混合，
+  固定灰在非桌面背景下会走样；
 - 显隐判据：Win10 且失活且非最大化/全屏（最大化客户区=工作区、全屏盖满整窗，
   两态都无顶带）；与 `KeepActiveVisuals` **择一**——同开则顶边两条线（DWM 按
   激活画的淡线 + 自绘线）浓淡不一。
