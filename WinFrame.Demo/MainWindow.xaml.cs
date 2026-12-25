@@ -599,6 +599,51 @@ namespace WinFrame.Demo
                           + "解析出项才放行；虚拟项没有文件系统路径",
             };
 
+            var zoneCheck = new System.Windows.Controls.CheckBox
+            {
+                Content = "启用文件拖放热区（FileDropZone；覆盖窗 WM_DROPFILES，与主窗 Ole 共存）",
+                IsChecked = true,
+                Margin = new Thickness(0, 6, 0, 0),
+                ToolTip = "主窗保持当前 FileDropMode（Ole 时 OLE 目标/控件级拖放照常）："
+                          + "热区是独立顶层覆盖窗（无 OLE 目标），只对下面元素矩形接收 "
+                          + "WM_DROPFILES，普通点击穿透到主窗；日志前缀 [Zone]。"
+                          + "管理员启动时热区可收文件、主窗 Ole 收不到；切到 Win32 后"
+                          + "整窗已收文件，热区多余。",
+            };
+
+            var zoneButton = new System.Windows.Controls.Button
+            {
+                Content = "点我（穿透验证）",
+                Padding = new Thickness(8, 2, 8, 2),
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            System.Windows.Automation.AutomationProperties.SetAutomationId(zoneButton, "ZoneProbeButton");
+            var zoneBorder = new System.Windows.Controls.Border
+            {
+                Height = 46,
+                Margin = new Thickness(0, 6, 0, 0),
+                BorderThickness = new Thickness(1),
+                BorderBrush = SystemColors.ControlDarkBrush,
+                Background = SystemColors.ControlBrush,
+                Child = new System.Windows.Controls.StackPanel
+                {
+                    Orientation = System.Windows.Controls.Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Children =
+                    {
+                        new System.Windows.Controls.TextBlock
+                        {
+                            Text = "文件拖放热区（拖文件到这里 → [Zone]；框外 → [Ole]）",
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Foreground = SystemColors.ControlTextBrush,
+                        },
+                        zoneButton,
+                    },
+                },
+            };
+
             var hint = new System.Windows.Controls.TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
@@ -608,7 +653,7 @@ namespace WinFrame.Demo
 
             var log = new System.Windows.Controls.ListBox
             {
-                Height = 190,
+                Height = 170,
                 Margin = new Thickness(0, 8, 0, 0),
             };
             var w = new SystemWindow
@@ -616,14 +661,14 @@ namespace WinFrame.Demo
                 Owner = this,
                 Title = "文件拖放示例（实时切换）",
                 Width = 480,
-                Height = 436,
+                Height = 532,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 FileDropMode = initialMode,
                 AllowElevatedFileDrop = elevatedFilter,
                 Content = new System.Windows.Controls.StackPanel
                 {
                     Margin = new Thickness(16),
-                    Children = { modeRow, elevatedCheck, shellCheck, hint, log },
+                    Children = { modeRow, elevatedCheck, shellCheck, zoneCheck, hint, zoneBorder, log },
                 },
             };
 
@@ -671,6 +716,31 @@ namespace WinFrame.Demo
                 }
             };
 
+            // 文件拖放热区：主窗保持当前 FileDropMode（Ole 时 OLE 目标保留），
+            // 热区另开独立覆盖窗走 WM_DROPFILES（见 Docs/file-drop-zone.md）
+            var zone = new FileDropZone(w, zoneBorder);
+            zone.IsEnabled = zoneCheck.IsChecked == true;
+            zone.Drop += (s2, e2) =>
+            {
+                for (int i = 0; i < e2.Files.Length; i++)
+                {
+                    log.Items.Add(
+                        $"[Zone] {e2.Files[i]}  @ ({e2.Position.X:0},{e2.Position.Y:0})");
+                }
+            };
+            zoneCheck.Checked += (s2, e2) =>
+            {
+                zone.IsEnabled = true;
+                log.Items.Add("—— 文件拖放热区 = true ——");
+            };
+            zoneCheck.Unchecked += (s2, e2) =>
+            {
+                zone.IsEnabled = false;
+                log.Items.Add("—— 文件拖放热区 = false ——");
+            };
+            // 热区覆盖窗对普通鼠标呈 HTTRANSPARENT：点热区里的按钮应照常触发
+            zoneButton.Click += (s2, e2) => log.Items.Add("—— 热区下方按钮点击 ——");
+
             modeBox.SelectionChanged += (s2, e2) =>
             {
                 if (!(modeBox.SelectedItem is FileDropMode selected)) return;
@@ -715,12 +785,16 @@ namespace WinFrame.Demo
                   + "提权放行=" + (allowElevated ? "开" : "关")
                   + "（仅提权进程生效；非提权无 UIPI 过滤面，切换无可见差别；"
                   + "提权且关时 Explorer 拖入光标仍为可接受，但消息被拦、无事件）。"
+                  + "『文件拖放热区』在 Win32 下多余（整窗已收文件）；勾选时覆盖窗仍优先"
+                  + "接收框内落点（前缀 [Zone]）。"
                 : "FileDropMode=Ole（WPF AllowDrop/Drop）：拖入文件触发 Drop（日志前缀 [Ole]）。"
                   + "本模式不放行提权拖放消息（OLE 跨完整性被 COM 代理拦截）；"
                   + "管理员启动的进程请切到 Win32。提权放行开关在 Ole 下不生效。"
                   + "勾选『解析 Shell 虚拟项』后，非 FileDrop 的 Shell 数据"
                   + "（回收站/此电脑/开始菜单磁贴等，Shell IDList Array）经 "
-                  + "ShellDropData.Read 解析出项才放行并记录（前缀 [Ole·Shell]）。";
+                  + "ShellDropData.Read 解析出项才放行并记录（前缀 [Ole·Shell]）。"
+                  + "『文件拖放热区』勾选时热区由独立覆盖窗走 Win32 路径（前缀 [Zone]），"
+                  + "主窗 OLE 目标与控件级拖放不受影响；取消勾选则热区让位给主窗。";
         }
 
         // Shell 拖放图像示例窗：按住卡片拖到资源管理器 / 桌面 / Outlook，

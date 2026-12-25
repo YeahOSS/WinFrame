@@ -11,15 +11,6 @@ namespace WinFrame
     // 卡在 COM 代理，消息放行无效，不放行也不扩大攻击面。
     public abstract partial class WindowBase
     {
-        // Win32 路径提权接收需要放行的三条消息（WM_COPYGLOBALDATA 是
-        // 跨完整性传递全局内存的未公开消息）
-        private static readonly uint[] ElevatedFileDropMessages =
-        {
-            NativeConstants.WM_DROPFILES,
-            NativeConstants.WM_COPYGLOBALDATA,
-            NativeConstants.WM_COPYDATA,
-        };
-
         // WPF 的 OLE 拖放注册是无状态的：DragDrop.RegisterDropTarget(IntPtr)
         // （internal）每次都新建 OleDropTarget 并 RegisterDragDrop，与
         // HwndSource 构造时同一路径。反射缓存该方法用于 Win32 → Ole 恢复；
@@ -109,7 +100,7 @@ namespace WinFrame
             if (shouldAllow)
             {
                 if (!ProcessElevation.IsElevated || _elevatedFileDropAllowed) return;
-                if (WindowMessageFilter.AllowAll(_hwnd, ElevatedFileDropMessages))
+                if (WindowMessageFilter.AllowAll(_hwnd, Win32FileDrop.ElevatedMessages))
                     _elevatedFileDropAllowed = true;
                 return;
             }
@@ -117,7 +108,7 @@ namespace WinFrame
             // 只撤销本库放行过的窗口：系统无引用计数，对未放行窗口
             // 调 RevokeAll 会误伤其他组件的放行位
             if (!_elevatedFileDropAllowed) return;
-            WindowMessageFilter.RevokeAll(_hwnd, ElevatedFileDropMessages);
+            WindowMessageFilter.RevokeAll(_hwnd, Win32FileDrop.ElevatedMessages);
             _elevatedFileDropAllowed = false;
         }
 

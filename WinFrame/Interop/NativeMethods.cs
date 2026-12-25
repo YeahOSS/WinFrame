@@ -50,6 +50,10 @@ namespace WinFrame.Interop
                 ? SetWindowLongPtrW(hWnd, nIndex, dwNewLong)
                 : (nint)SetWindowLongW(hWnd, nIndex, (int)dwNewLong);
 
+        // 取 z 序相邻窗口（GW_HWNDPREV=上方邻居；热区覆盖窗插到主窗上方用）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern nint GetWindow(nint hWnd, uint uCmd);
+
         // GetClassLongPtrW 仅 64 位系统导出，32 位进程只有 GetClassLongW
         //（同 GetWindowLongPtr 范式）。图标类索引 GCLP_HICON/GCLP_HICONSM
         [DllImport("user32.dll", EntryPoint = "GetClassLongPtrW", ExactSpelling = true)]
@@ -150,6 +154,19 @@ namespace WinFrame.Interop
         // 模板，读文案后即毁）；hInstance 系统类传 0
         [DllImport("user32.dll", EntryPoint = "CreateWindowExW", ExactSpelling = true, CharSet = CharSet.Unicode)]
         internal static extern nint CreateWindowEx(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle, int x, int y, int nWidth, int nHeight, nint hWndParent, nint hMenu, nint hInstance, nint lpParam);
+
+        // 注册窗口类（返回 ATOM，0=失败）；热区覆盖窗自注册类
+        [DllImport("user32.dll", EntryPoint = "RegisterClassExW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+        internal static extern ushort RegisterClassEx(ref WNDCLASSEX lpwcx);
+
+        // 分层窗口属性（热区覆盖窗整体 alpha=1 视觉不可见；可命中拖动）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool SetLayeredWindowAttributes(nint hWnd, uint crKey, byte bAlpha, uint dwFlags);
+
+        // 模块句柄（注册窗口类的 hInstance）；lpModuleName=null 取主模块
+        [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        internal static extern nint GetModuleHandle(string lpModuleName);
 
         // layered 窗口内容更新：hdcSrc 的 32bpp 位图按 per-pixel alpha
         // 合成到屏幕，SourceConstantAlpha 再整体乘一层；pptDst 为屏幕坐标
@@ -525,6 +542,17 @@ namespace WinFrame.Interop
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool IsWindow(nint hWnd);
+
+        // 真实可见位（WS_VISIBLE）：owned 窗口被 owner 最小化隐藏时 WPF 的
+        // IsVisible 不变，只有这里查得到（热区覆盖窗显隐判据）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool IsWindowVisible(nint hWnd);
+
+        // 最小化状态（最小化窗口的 WS_VISIBLE 仍置位，须单独判断）
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool IsIconic(nint hWnd);
 
         // 格式名 → 剪贴板格式号（自定义格式注册；同进程内重复注册返回同值）
         [DllImport("user32.dll", EntryPoint = "RegisterClipboardFormatW", ExactSpelling = true, CharSet = CharSet.Unicode)]

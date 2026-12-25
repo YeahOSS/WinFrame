@@ -236,6 +236,30 @@ namespace WinFrame.Interop
         public byte AlphaFormat;
     }
 
+    // 窗口类注册（RegisterClassEx）：自注册窗口类用（热区覆盖窗）
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    internal struct WNDCLASSEX
+    {
+        public uint cbSize;
+        public uint style;
+        public nint lpfnWndProc;
+        public int cbClsExtra;
+        public int cbWndExtra;
+        public nint hInstance;
+        public nint hIcon;
+        public nint hCursor;
+        public nint hbrBackground;
+        [MarshalAs(UnmanagedType.LPWStr)]
+        public string lpszMenuName;
+        [MarshalAs(UnmanagedType.LPWStr)]
+        public string lpszClassName;
+        public nint hIconSm;
+    }
+
+    // 类窗口过程（RegisterClassEx lpfnWndProc）：调用方持有 delegate 实例防 GC
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate nint WindowProcDelegate(nint hWnd, uint msg, nint wParam, nint lParam);
+
     // 钩子过程（SetWindowsHookEx lpfn）：调用方持有 delegate 实例防 GC
     internal delegate nint HookProc(int nCode, nint wParam, nint lParam);
 

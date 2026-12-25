@@ -38,6 +38,10 @@
 - 只要接收文件、且需要提权可靠性时用 `Win32`。`Win32 → Ole` 可运行时
   切回（库恢复 WPF 原生 OLE 目标），但恢复依赖 WPF internal 注册方法，
   旧运行时可能降级为不可恢复（见下）。
+- 需要**同时保留主窗 Ole（控件级拖放）与部分区域的 Win32 文件接收**
+  （典型是提权窗口）时用第三种方案 [`FileDropZone`](file-drop-zone.md)：
+  主窗仍保持 `Ole`，热区另开独立顶层覆盖窗收 `WM_DROPFILES`，不改
+  `FileDropMode`、不撤销主窗 OLE 目标。
 
 ## 机制：OLE 目标与 WM_DROPFILES 互斥
 
@@ -324,6 +328,7 @@ UIPI 会拦掉中/低完整性进程发给提权窗口的拖放消息。Win32 �
 
 - [shell-drag-image.md](shell-drag-image.md)：Shell 拖放图像与描述（源端/目标端）
 - [shell-drop-data.md](shell-drop-data.md)：Shell 拖放项解析（`ShellDropData`）
+- [file-drop-zone.md](file-drop-zone.md)：文件拖放热区（`FileDropZone`，覆盖窗 Win32 接收，与 Ole 共存）
 - [uipi-message-filter.md](uipi-message-filter.md)：提权放行（`AllowElevatedFileDrop`）
 - 默认放行扩大了提权窗口的消息攻击面。敏感窗口显式设
   `AllowElevatedFileDrop = false`；不需要文件拖放的窗口也可关闭。

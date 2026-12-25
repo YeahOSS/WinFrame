@@ -9,6 +9,15 @@ namespace WinFrame.Native
     /// </summary>
     internal static class Win32FileDrop
     {
+        // 提权接收需要放行的三条消息：WM_DROPFILES 本体、跨完整性传递
+        // 全局内存的未公开 WM_COPYGLOBALDATA、Shell/拖放组件的数据块
+        internal static readonly uint[] ElevatedMessages =
+        {
+            NativeConstants.WM_DROPFILES,
+            NativeConstants.WM_COPYGLOBALDATA,
+            NativeConstants.WM_COPYDATA,
+        };
+
         /// <summary>
         /// 撤销 WPF 在 HwndSource 创建时无条件注册的 OLE 拖放目标。
         /// 撤销后该窗口的 OLE 拖放（含控件级）失效；切回 Ole 时由

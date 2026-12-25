@@ -176,4 +176,5 @@ FileDrop 也可放下并记录解析结果）」（默认不勾）：
 ## 相关
 
 - [file-drag-drop.md](file-drag-drop.md)：接收侧事件与 `FileDropMode`
+- [file-drop-zone.md](file-drop-zone.md)：文件拖放热区（`FileDropZone`，只有 HDROP，不支持 Shell 虚拟项）
 - [shell-drag-image.md](shell-drag-image.md)：Shell 拖放图像与描述（源端/目标端）

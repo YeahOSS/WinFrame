@@ -4,7 +4,14 @@ namespace WinFrame.Interop
     internal static class NativeConstants
     {
         // ── Window messages ──
+        // 尺寸变化（wParam=SIZE_*）：热区覆盖窗复查主窗最小化/还原的时机
+        public const uint WM_SIZE = 0x0005;
+        // 激活/失活（wParam=WA_*）：还原激活时主窗 z 序置顶，覆盖窗重插的时机
+        public const uint WM_ACTIVATE = 0x0006;
         public const uint WM_ENABLE = 0x000A;
+        // 显示/隐藏（wParam=是否显示）：owned 窗口随 owner 最小化被系统
+        // 隐藏/还原时只有它到达，WPF 可见性属性不随之变化
+        public const uint WM_SHOWWINDOW = 0x0018;
         // 系统关窗协议（关机/任务管理器/Close() 同路径）：SC_CLOSE 的
         // 默认处理即发本消息，三键能力闸拦 SC_CLOSE、不拦本消息
         public const uint WM_CLOSE = 0x0010;
@@ -99,8 +106,10 @@ namespace WinFrame.Interop
         // MAKEINTRESOURCE(32512)：默认应用图标（lpIconName 走整数资源 ID）
         public const int IDI_APPLICATION = 32512;
 
-        // NCHITTEST 码不走常量：公开枚举 HitTestCode 即完整码表（值一致），
-        // 内外共用一套（见 Wpf/HitTestCode.cs）
+        // NCHITTEST 码主表走公开枚举 HitTestCode（见 Wpf/HitTestCode.cs）；
+        // 热区覆盖窗的命中穿透（HTTRANSPARENT=-1）在 Native 层单列
+        // （Native 不引用 Wpf）
+        public const int HTTRANSPARENT = -1;
 
         // ── TrackMouseEvent ──
         public const uint TME_LEAVE = 0x00000002;
@@ -122,6 +131,10 @@ namespace WinFrame.Interop
         // ── 窗口样式（Get/SetWindowLongPtr 的 nIndex）──
         public const int GWL_STYLE = -16;
         public const int GWL_EXSTYLE = -20;
+        // 窗口用户数据（热区覆盖窗存实例句柄）
+        public const int GWLP_USERDATA = -21;
+        // GetWindow 方向：z 序前一个（位于指定窗口上方的邻居）
+        public const uint GW_HWNDPREV = 3;
         // WS_CAPTION = WS_BORDER|WS_DLGFRAME；剥 DLGFRAME 保留 BORDER 细边框
         public const int WS_CAPTION = 0x00C00000;
         public const int WS_THICKFRAME = 0x00040000;
@@ -157,6 +170,9 @@ namespace WinFrame.Interop
         public const int WS_EX_CLIENTEDGE = 0x00000200;
         public const int WS_EX_STATICEDGE = 0x00020000;
 
+        // 接收 WM_DROPFILES 的扩展样式位（DragAcceptFiles 自动置/摘；
+        // 热区覆盖窗另用 WndProc 的 HTTRANSPARENT 穿透，不置 TRANSPARENT）
+        public const int WS_EX_ACCEPTFILES = 0x00000010;
         // 拖放图像窗口（DragImageWindow）：layered + 命中穿透（目标端
         // 判定不受遮挡）+ 不抢焦点 + 置顶（不主动激活）
         public const int WS_EX_LAYERED = 0x00080000;
@@ -390,6 +406,10 @@ namespace WinFrame.Interop
 
         // ── 线程钩子（SetWindowsHookEx idHook）──
         public const int WH_MOUSE = 7;
+
+        // ── SetLayeredWindowAttributes ──
+        // LWA_ALPHA：按整体 alpha 混合（热区覆盖窗 alpha=1 视觉不可见仍可命中）
+        public const uint LWA_ALPHA = 0x00000002;
 
         // ── UpdateLayeredWindow（拖放图像窗口）──
         public const uint ULW_ALPHA = 0x00000002;
