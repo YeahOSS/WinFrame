@@ -1,0 +1,62 @@
+# 推送 v* tag 即发布到 nuget.org。
+#
+# 凭证走 Trusted Publishing：由 GitHub 签发 OIDC token，nuget.org 按
+# Trusted Publishing policy 校验后换发一次性临时 API key（1 小时有效），
+# 仓库里不存任何长期密钥。
+#
+# nuget.org 侧 policy 必须与本文件对得上，缺一不可：
+#   Repository Owner = YeahOSS
+#   Repository       = WinFrame
+#   Workflow File    = release.yml   ← 改名要同步改 policy
+#
+# 不在此流程里跑单元测试：库的测试大量依赖真实窗口、前台焦点与消息泵，
+# 在 runner 上属已知不稳定族（详见 Docs 与测试注释）。测试在本地提交前跑，
+# 本 workflow 只负责「按 tag 出包并发布」。
+
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    permissions:
+      id-token: write    # 允许本 job 申请 OIDC token（Trusted Publishing 的前提）
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # MinVer 靠 tag 历史推导版本，浅克隆拿不到 tag 会退化成 0.0.0-alpha.0.0
+          fetch-depth: 0
+
+      # MinVer 以独立任务宿主运行，其目标框架随 runner 的 MSBuild 版本变
+      # （17.12+ 取 net9.0、18.0+ 取 net10.0），两个运行时都备上，免得镜像换代后空跑
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+
+      - uses: microsoft/setup-msbuild@v2
+
+      # 与本地同一套命令：net30 参考程序集、三档 TFM 一把过
+      - name: 打包（三档 TFM）
+        run: msbuild WinFrame\WinFrame.csproj -restore -t:Pack -p:Configuration=Release
+
+      # 换临时 key：一次性（一个 token 换一个 key）、有效期 1 小时，
+      # 所以必须紧挨着 push，不能提前换
+      - name: 换取临时 API key（OIDC → nuget.org）
+        uses: NuGet/login@v1
+        id: login
+        with:
+          # nuget.org 的用户名（profile name），不是邮箱；值存仓库 Secret
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: 推送到 nuget.org
+        run: >
+          dotnet nuget push artifacts\*.nupkg
+          --api-key ${{ steps.login.outputs.NUGET_API_KEY }}
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate

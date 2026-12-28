@@ -4,5 +4,8 @@ obj/
 *.user
 *_wpftmp.csproj
 
+# 打包输出（MSBuild -t:Pack）
+artifacts/
+
 # 本机 UI 诊断脚本与截图（powershell 探针，不进提交）
 tools/

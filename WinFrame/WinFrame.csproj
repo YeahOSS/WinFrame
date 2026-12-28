@@ -8,6 +8,35 @@
     <Description>Windows 窗口 chrome 库：无边框、自定义标题栏、背景材质、全屏</Description>
   </PropertyGroup>
 
+  <!-- NuGet 包元数据。版本号由 MinVer 从 git tag 推导（见文件末尾），此处不写 Version -->
+  <PropertyGroup>
+    <PackageId>WinFrame</PackageId>
+    <Authors>YeahOSS</Authors>
+    <Copyright>Copyright (c) 2025-2026 YeahOSS</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/YeahOSS/WinFrame</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/YeahOSS/WinFrame.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>wpf;windows;window;chrome;titlebar;caption;borderless;acrylic;mica;dwm;darkmode;fullscreen</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+
+    <!-- dll 的 AssemblyInformationalVersion 不带 +<commit sha>：sha 由 SDK 的
+         AddSourceRevisionToInformationalVersion 追加，非 MinVer 行为 -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+
+    <!-- 包统一落到仓库根 artifacts/，发布脚本不必拼 TFM 与配置名 -->
+    <PackageOutputPath>$(MSBuildThisFileDirectory)..\artifacts\</PackageOutputPath>
+  </PropertyGroup>
+
+  <!-- 包内 README 复用仓库根 README.md（同一份真源，避免两处漂移）。
+       文件在项目目录之外：默认 None glob 只覆盖项目目录内的文件，
+       故用 Include 显式加入；链接须为绝对 URL，NuGet 不解析相对路径 -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)..\README.md"
+          Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
 
   <!-- 标题栏图标字体：Fluent System Icons 五字形子集（MIT，microsoft/fluentui-system-icons），
        开源字体子集工具裁剪产物；WPF 资源嵌入，经 pack URI 相对路径加载 -->
@@ -19,5 +48,19 @@
   <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework'">
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
+
+  <!-- 版本号真值取 git tag；未打 tag 的提交产出 0.0.0-alpha.0.<提交数>。
+       只作用于打包与程序集版本属性，不进包依赖 -->
+  <ItemGroup>
+    <PackageReference Include="MinVer" Version="8.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- MinVer 默认无 tag 前缀：不声明这项，v0.1.0 会被判为「非版本 tag」并静默
+         退化成 0.0.0-alpha.0.<提交数>（实测 MinVer 8.0.0 打印 "Ignoring non-version
+         tag"）。与 .github/workflows/release.yml 的 v* 触发条件、README 的版本说明
+         同属一套约定，三者要一起改 -->
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+  </PropertyGroup>
 
 </Project>
