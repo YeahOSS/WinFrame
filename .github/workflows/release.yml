@@ -51,8 +51,10 @@ jobs:
         uses: NuGet/login@v1
         id: login
         with:
-          # nuget.org 的用户名（profile name），不是邮箱；值存仓库 Secret
-          user: ${{ secrets.NUGET_USER }}
+          # nuget.org 的 profile name（不是邮箱）。它是公开信息（包页与 policy 页都显示），
+          # 写死省一个仓库 Secret；若要改用 Secret，换成 ${{ secrets.NUGET_USER }} 并
+          # 在仓库 Settings → Secrets and variables → Actions 里补上同名 Secret
+          user: YeahOSS
 
       - name: 推送到 nuget.org
         run: >
